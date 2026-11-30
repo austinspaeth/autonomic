@@ -2,9 +2,9 @@
 title: "Is ADHD Linked to POTS?"
 slug: is-adhd-linked-to-pots
 published: true
-date: 2026-11-26
-updated: 2026-11-26
-reviewed: 2026-11-26
+date: 2026-11-30
+updated: 2026-11-30
+reviewed: 2026-11-30
 author: "Austin Spaeth"
 question: "Is ADHD linked to POTS?"
 summary: "Many people with POTS struggle to focus, and many wonder whether it is ADHD. Research points to a real overlap, partly through joint hypermobility, but also shows that POTS itself causes attention problems that look like ADHD. Here is what the studies show, how brain fog and ADHD differ day to day, how ADHD medicines affect heart rate in POTS and what to ask your doctor."
