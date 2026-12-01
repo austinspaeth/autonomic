@@ -19,10 +19,10 @@ import { useData } from '../lib/data';
 import { addDays, dayDate, shortDate } from '../lib/dates';
 import { int } from '../lib/format';
 import type { Fault } from '../lib/types';
-import { compareVersions, isFailure, rangeDays } from '../lib/usage';
+import { compareVersions, faultLaunch, isFailure, rangeDays } from '../lib/usage';
 import { C, num } from '../theme';
 
-type Sort = 'installs' | 'often' | 'recent' | 'new' | 'fatal';
+type Sort = 'installs' | 'often' | 'recent' | 'new' | 'fatal' | 'bg';
 type Group = {
   key: string;
   tag: string;
@@ -98,6 +98,8 @@ function FaultRows({ title, groups, lead = 'phones' }: { title?: string; groups:
                     <View style={s.tagRow}>
                       {g.fatal ? <Pill label="CRASH" color={C.down} /> : null}
                       {g.isNew ? <Pill label="NEW" color="#c98500" /> : null}
+                      {faultLaunch(g) === 'background' ? <Pill label="BACKGROUND" color={C.dim} />
+                        : faultLaunch(g) === 'opened' ? <Pill label="BG LAUNCH" color={C.muted} /> : null}
                       <Text style={s.tag} numberOfLines={1}>
                         {g.tag}
                       </Text>
@@ -262,6 +264,8 @@ export function ErrorsView({ dk, range, platform }: { dk: string; range: '7' | '
     else if (sort === 'recent') l.sort((a, b) => b.last.localeCompare(a.last) || b.installs - a.installs);
     else if (sort === 'new') return l.filter((g) => g.isNew).sort((a, b) => b.installs - a.installs);
     else if (sort === 'fatal') return l.filter((g) => g.fatal).sort((a, b) => b.installs - a.installs);
+    // A filter, like New: background-launch rows are few and would sit under the backlog.
+    else if (sort === 'bg') return l.filter((g) => faultLaunch(g)).sort((a, b) => b.installs - a.installs);
     else l.sort((a, b) => b.installs - a.installs || b.occurrences - a.occurrences);
     return l;
   }, [m.list, sort]);
@@ -287,6 +291,8 @@ export function ErrorsView({ dk, range, platform }: { dk: string; range: '7' | '
         { label: 'Times per phone', value: total ? (t.times / total).toFixed(1) : '–' },
         { label: fatalOnly ? 'Distinct crashes' : 'Distinct failures', value: int(rows.length) },
         { label: 'New in this range', value: int(rows.filter((g) => g.isNew).length) },
+        // Phones (install-days) whose failure came from a process iOS launched in the background.
+        { label: 'In a background launch', value: int(rows.filter((g) => faultLaunch(g) === 'background').reduce((n, g) => n + g.installs, 0)) },
       ],
       splits: [
         {
@@ -368,6 +374,7 @@ export function ErrorsView({ dk, range, platform }: { dk: string; range: '7' | '
                 { key: 'recent', label: 'Most recent' },
                 { key: 'new', label: 'New' },
                 { key: 'fatal', label: 'Crashes' },
+                { key: 'bg', label: 'Background' },
               ]}
               value={sort}
               onChange={setSort}

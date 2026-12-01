@@ -1087,6 +1087,27 @@ check('reading rows that never named a sensor leave the breakdown empty',
   A.hrvMethodKnown(anon, LAST) === false &&
   JSON.stringify(A.hrvMethodsOver(anon, A.range(FIRST, LAST))) === '{}');
 
+/* ------------------------------------------------ background launches
+   The app files an iOS crash from a scene-less (background) launch as
+   native.bgCrash / native.bgHang, and one launched that way but opened later
+   as native.crash ending "[bg launch, opened]". */
+
+check('a background tag reads as background',
+  A.faultLaunch({ tag: 'native.bgCrash', msg: 'SIGTRAP' }) === 'background' &&
+  A.faultLaunch({ tag: 'native.bgHang', msg: 'Hang' }) === 'background');
+check('an opened background launch reads as opened, off the message',
+  A.faultLaunch({ tag: 'native.crash', msg: 'SIGSEGV: x [v2.1.0] [bg launch, opened]' }) === 'opened');
+check('an ordinary crash is neither',
+  A.faultLaunch({ tag: 'native.crash', msg: 'SIGSEGV: x [v2.1.0]' }) === null &&
+  A.faultLaunch(null) === null);
+const bgSummary = A.faultSummary([
+  { tag: 'native.bgCrash', msg: 'a', fatal: true, installDays: 2, occurrences: 2, firstDay: LAST, lastDay: LAST },
+  { tag: 'native.bgHang', msg: 'b', fatal: false, installDays: 1, occurrences: 1, firstDay: LAST, lastDay: LAST },
+  { tag: 'native.crash', msg: 'c [bg launch, opened]', fatal: true, installDays: 1, occurrences: 1, firstDay: LAST, lastDay: LAST },
+], LAST);
+check('only a FATAL pure-background row counts toward bgFatal',
+  bgSummary.fatal === 2 && bgSummary.bgFatal === 1, JSON.stringify(bgSummary));
+
 /* -------------------------------------------------------------- report */
 
 let failed = 0;

@@ -2627,13 +2627,34 @@ window.Analytics = (function () {
    * a backlog; one that appeared this morning on the build that shipped
    * yesterday is a release going wrong, and the two look identical in a total.
    */
+  /**
+   * Did this failure happen in a process iOS launched in the BACKGROUND?
+   *
+   * The app files a native crash from a scene-less launch (HealthKit
+   * background delivery, a BGTask: the path behind pacing alerts and the
+   * background widget refresh) under its own tags, `native.bgCrash` /
+   * `native.bgHang`; one from a process launched that way and opened LATER
+   * keeps `native.crash` and ends its message "[bg launch, opened]"
+   * (mobile/src/lib/diagnostics/nativeCrash.ts). Returns 'background',
+   * 'opened' or null. Mirrored by `faultLaunch` in the phone dashboard's
+   * lib/usage.ts; move both.
+   */
+  var BG_FAULT_TAGS = { 'native.bgCrash': 1, 'native.bgHang': 1 };
+  function faultLaunch(g) {
+    if (!g) return null;
+    if (BG_FAULT_TAGS[g.tag]) return 'background';
+    if (/\[bg launch, opened\]/.test(g.msg || '')) return 'opened';
+    return null;
+  }
+
   function faultSummary(groups, lastDay) {
-    var out = { signatures: 0, installDays: 0, occurrences: 0, fatal: 0, fresh: 0, live: 0 };
+    var out = { signatures: 0, installDays: 0, occurrences: 0, fatal: 0, fresh: 0, live: 0, bgFatal: 0 };
     (groups || []).forEach(function (g) {
       out.signatures += 1;
       out.installDays += g.installDays;
       out.occurrences += g.occurrences;
       if (g.fatal) out.fatal += 1;
+      if (g.fatal && faultLaunch(g) === 'background') out.bgFatal += 1;
       if (lastDay && g.firstDay === lastDay) out.fresh += 1;
       if (lastDay && g.lastDay === lastDay) out.live += 1;
     });
@@ -2731,7 +2752,7 @@ window.Analytics = (function () {
     offerDay: offerDay, offerDays: offerDays, errorInstalls: errorInstalls,
 
     // faults — not a counter; see the block above `export`
-    faultGroups: faultGroups, faultsOn: faultsOn, faultSummary: faultSummary,
+    faultGroups: faultGroups, faultsOn: faultsOn, faultSummary: faultSummary, faultLaunch: faultLaunch,
     faultDay: faultDay, faultDaysOver: faultDaysOver, crashesOn: crashesOn,
     faultTopVersion: faultTopVersion, faultIntensity: faultIntensity,
 

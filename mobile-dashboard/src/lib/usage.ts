@@ -843,6 +843,16 @@ export const PPI_TAG = { started: 'ble.ppi', failed: 'ble.ppiFail' } as const;
 const EVENT_TAGS = new Set<string>([CAPTURE_TAG.attempt, CAPTURE_TAG.filed, CAPTURE_TAG.salvaged, GARMIN_TAG.reading, PPI_TAG.started]);
 export const isFailure = (f: Pick<Fault, 'tag'>) => !EVENT_TAGS.has(f.tag);
 
+/** Native crash/hang tags for a process iOS launched in the BACKGROUND and nobody
+ *  opened (HealthKit delivery, a BGTask). Mirrors `NATIVE_BG_*_TAG` in the app's
+ *  lib/diagnostics/nativeCrash.ts. */
+export const BG_FAULT_TAGS = new Set<string>(['native.bgCrash', 'native.bgHang']);
+/** 'background' (never opened), 'opened' (launched in the background, opened later:
+ *  ordinary tag, "[bg launch, opened]" in the message) or null. Mirrors
+ *  `faultLaunch` in landing/master/analytics.js; move both. */
+export const faultLaunch = (f: { tag: string; msg?: string | null }): 'background' | 'opened' | null =>
+  BG_FAULT_TAGS.has(f.tag) ? 'background' : /\[bg launch, opened\]/.test(f.msg || '') ? 'opened' : null;
+
 type Split = { n: number; I: number; A: number; U: number };
 const split = (): Split => ({ n: 0, I: 0, A: 0, U: 0 });
 

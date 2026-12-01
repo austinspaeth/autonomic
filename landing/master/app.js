@@ -10100,6 +10100,11 @@
       groups = groups.filter(function (g) { return last && g.firstDay === last; });
     } else if (pingUI.fltSort === 'fatal') {
       groups = groups.filter(function (g) { return g.fatal; });
+    } else if (pingUI.fltSort === 'bg') {
+      /* Everything from a process iOS launched in the background (HealthKit
+         delivery, a BGTask), including one opened later. A filter, like New:
+         these are few and would otherwise sit under the foreground backlog. */
+      groups = groups.filter(function (g) { return A.faultLaunch(g); });
     }
     return groups;
   }
@@ -10142,6 +10147,7 @@
            took the app down in front of somebody. It is a different severity
            from a swallowed error and is never pooled with one. */
         meta: 'uncaught — the app went down'
+          + (s.bgFatal ? ' · ' + fmtInt(s.bgFatal) + ' in a background launch' : '')
       }),
       tile({
         label: 'Failing installs on ' + (last ? labelDay(last) : 'the last day'),
@@ -10200,7 +10206,9 @@
           ? 'Nothing new on the last day — every failure in this range was already known.'
           : pingUI.fltSort === 'fatal'
             ? 'No crashes in this range. Every failure here was caught and handled.'
-            : 'No failures reported in this range.') + '</div>';
+            : pingUI.fltSort === 'bg'
+              ? 'Nothing from a background launch in this range.'
+              : 'No failures reported in this range.') + '</div>';
       return;
     }
 
@@ -10241,6 +10249,8 @@
         return '<tr>' +
           '<td><code>' + esc(g.msg) + '</code>' +
           (g.fatal ? ' <span class="pill bad">crash</span>' : '') +
+          (A.faultLaunch(g) === 'background' ? ' <span class="pill" title="iOS launched the app in the background and it was never opened">background</span>'
+            : A.faultLaunch(g) === 'opened' ? ' <span class="pill" title="Launched in the background, opened later">bg launch</span>' : '') +
           (last && g.firstDay === last ? ' <span class="pill warn">new</span>' : '') + '</td>' +
           '<td><code class="note">' + esc(g.tag) + '</code></td>' +
           '<td class="num"><b>' + fmtInt(g.installDays) + '</b></td>' +

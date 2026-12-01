@@ -1084,6 +1084,7 @@
           <button data-v="recent" aria-pressed="false">Most recent</button>
           <button data-v="new" aria-pressed="false">New</button>
           <button data-v="fatal" aria-pressed="false">Crashes</button>
+          <button data-v="bg" aria-pressed="false">Background</button>
         </div>
         <button class="btn sm" id="fltExport">Export CSV</button></header>
       <p class="hint">One row per <b>distinct failure</b> — the same message at the same call site, however many days it has been happening. <b>Two numbers, read together:</b> <b>Times</b> is how often it actually happened — every occurrence is counted, so a retry loop shows its real volume — and <b>Installs</b> is install-days, how many phone-days saw it. Neither means much alone: occurrences cannot tell one device in a loop from a bug everybody has, and install-days cannot tell a single glitch from a hundred-a-minute storm. A row firing many times per install is flagged as such.</p>
