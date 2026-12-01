@@ -161,6 +161,25 @@ describe('first launch of the two-copy code on an existing install', () => {
   });
 });
 
+describe('an update rolled back and published again', () => {
+  it('does not ignore what the older build saved into copy A', () => {
+    existingInstall(12);
+    let s = launch();
+    s.mutate((st) => { st.days['2026-12-01'] = s.blankDay(); });
+    s.flushSave();                                   // new code: newest is B, 13 days
+    // The older build runs for a while. It reads and writes copy A only.
+    mockDisk.get(SECURE)!.data.set(KEY, journal(20, '2026-12-05T10:00:00.000Z'));
+    s = launch();
+    expect(dayCount(s)).toBe(20);
+    expect(s.storeLoadFacts()).toMatchObject({ slot: 'a', how: 'foreign' });
+    // And the next save does not land on it.
+    const a = copy(SECURE);
+    s.mutate((st) => { st.days['2026-12-06'] = s.blankDay(); });
+    s.flushSave();
+    expect(copy(SECURE)).toBe(a);
+  });
+});
+
 describe('a torn write', () => {
   it('loses only the copy being written: the other one loads', () => {
     existingInstall(12);

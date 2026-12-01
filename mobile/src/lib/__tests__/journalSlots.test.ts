@@ -28,7 +28,7 @@ function disk(init?: { a?: string; b?: string; marker?: Marker | null }) {
  *  models what MMKV does to a file whose write was cut off: it reads empty. */
 function save(
   t: ReturnType<typeof disk>,
-  at: { slot: Slot | null; gen: number },
+  at: { slot: Slot | null; gen: number; stamps?: Marker['stamps'] },
   stamp: string,
   die?: 'beforeData' | 'duringData' | 'afterData',
 ): Marker | null {
@@ -37,6 +37,7 @@ function save(
     return writeJournal({
       current: at.slot,
       gen: at.gen,
+      stamps: at.stamps,
       raw: journal(stamp),
       stamp,
       writeMarker: (raw) => {
@@ -57,7 +58,7 @@ function save(
 
 describe('parseMarker', () => {
   it('reads back what encodeMarker wrote', () => {
-    const m: Marker = { cur: 'b', gen: 7, writing: { slot: 'a', stamp: '2026-01-01T00:00:00.000Z' } };
+    const m: Marker = { cur: 'b', gen: 7, writing: { slot: 'a', stamp: '2026-01-01T00:00:00.000Z' }, stamps: { a: 'x', b: 'y' } };
     expect(parseMarker(encodeMarker(m))).toEqual(m);
   });
   it('treats anything unreadable as no marker', () => {
@@ -90,7 +91,7 @@ describe('migration from the single-copy layout', () => {
     const t = disk({ a: before });
     const r = t.load();
     const m = save(t, { slot: r.slot, gen: r.gen }, '2026-12-01T09:00:00.000Z');
-    expect(m).toEqual({ cur: 'b', gen: 1, writing: null });
+    expect(m).toMatchObject({ cur: 'b', gen: 1, writing: null });
     expect(t.d.a).toBe(before);
     expect(t.load().slot).toBe('b');
   });
@@ -211,7 +212,7 @@ describe('writeJournal', () => {
     }
     expect(targets).toEqual(['a', 'b', 'a', 'b']);
     expect(at.gen).toBe(4);
-    expect(parseMarker(t.d.marker)).toEqual({ cur: 'b', gen: 4, writing: null });
+    expect(parseMarker(t.d.marker)).toMatchObject({ cur: 'b', gen: 4, writing: null });
   });
 
   it('a failed write is retried on the SAME copy, never over the last good one', () => {
@@ -263,5 +264,74 @@ describe('writeJournal', () => {
         }
       }
     }
+  });
+});
+
+describe('an older build that wrote copy A behind the marker', () => {
+  const t0 = '2026-11-28T10:00:00.000Z';
+  const t1 = '2026-11-29T10:00:00.000Z';
+
+  /** This code loads a single-copy install and saves once, so B is current. */
+  function onNewCode() {
+    const t = disk({ a: journal(t0, 10) });
+    const r = t.load();
+    const m = save(t, { slot: r.slot, gen: r.gen, stamps: r.stamps }, t1)!;
+    expect(m).toMatchObject({ cur: 'b', stamps: { a: t0, b: t1 } });
+    return t;
+  }
+
+  it('an untouched A leaves B current, and A is never decoded', () => {
+    const t = onNewCode();
+    let decodes = 0;
+    const r = loadJournal({
+      marker: parseMarker(t.d.marker), read: (s: Slot) => t.d[s],
+      decode: (raw) => { decodes++; return decode(raw); }, stampOf,
+    });
+    expect(r.slot).toBe('b');
+    expect(r.how).toBe('marker');
+    expect(decodes).toBe(1);
+  });
+
+  it('an A rewritten by the older build is the newest copy', () => {
+    const t = onNewCode();
+    t.d.a = journal('2026-11-30T08:00:00.000Z', 14);   // rolled back: saves went to A only
+    const r = t.load();
+    expect(r.slot).toBe('a');
+    expect(r.how).toBe('foreign');
+    expect(Object.keys(r.value!.days)).toHaveLength(14);
+  });
+
+  it('is decided by the recorded stamp, not the clock: an A stamped EARLIER still wins', () => {
+    const t = onNewCode();
+    t.d.a = journal('2020-01-01T00:00:00.000Z', 14);   // the older build ran with the clock wrong
+    expect(t.load().slot).toBe('a');
+  });
+
+  it('a clock once set ahead cannot make a stale A win', () => {
+    // A was written by THIS code with a future stamp, then B with the clock corrected.
+    const t = disk();
+    let at: { slot: Slot | null; gen: number; stamps?: Marker['stamps'] } = { slot: null, gen: 0 };
+    for (const stamp of ['2031-01-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z']) {
+      const m = save(t, at, stamp)!;
+      at = { slot: m.cur, gen: m.gen, stamps: m.stamps };
+    }
+    const r = t.load();
+    expect(r.slot).toBe('b');
+    expect(stampOf(r.value!)).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it('goes on alternating from the adopted copy', () => {
+    const t = onNewCode();
+    t.d.a = journal('2026-11-30T08:00:00.000Z', 14);
+    const r = t.load();
+    const m = save(t, { slot: r.slot, gen: r.gen, stamps: r.stamps }, '2026-12-01T00:00:00.000Z')!;
+    expect(m.cur).toBe('b');
+    expect(t.load()).toMatchObject({ slot: 'b', how: 'marker' });
+  });
+
+  it('a torn A is not mistaken for a foreign write', () => {
+    const t = onNewCode();
+    t.d.a = undefined;
+    expect(t.load()).toMatchObject({ slot: 'b', how: 'marker' });
   });
 });

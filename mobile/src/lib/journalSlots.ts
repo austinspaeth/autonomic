@@ -32,7 +32,13 @@ export type Marker = {
   cur: Slot | null;
   gen: number;
   writing: { slot: Slot; stamp: string } | null;
+  /** The stamp each copy carried when THIS code last wrote or loaded it. A
+   *  copy whose stamp no longer matches was written by something that does not
+   *  keep the marker, which is an older build (see `loadJournal`). */
+  stamps?: Stamps;
 };
+
+export type Stamps = Partial<Record<Slot, string>>;
 
 export const BLANK_MARKER: Marker = { cur: null, gen: 0, writing: null };
 
@@ -50,7 +56,12 @@ export function parseMarker(raw: string | undefined | null): Marker | null {
     const w = m.writing;
     const writing = w && isSlot(w.slot) ? { slot: w.slot as Slot, stamp: typeof w.stamp === 'string' ? w.stamp : '' } : null;
     if (!cur && !writing) return null;
-    return { cur, gen, writing };
+    const stamps: Stamps = {};
+    if (m.stamps && typeof m.stamps === 'object') {
+      if (typeof m.stamps.a === 'string') stamps.a = m.stamps.a;
+      if (typeof m.stamps.b === 'string') stamps.b = m.stamps.b;
+    }
+    return { cur, gen, writing, stamps };
   } catch {
     return null;
   }
@@ -71,8 +82,11 @@ export type LoadResult<T> = {
   interrupted: boolean;
   /** The copy the marker named could not be used and the other one was. */
   fellBack: boolean;
-  /** How the copy was chosen. */
-  how: 'marker' | 'compare' | 'single' | 'none';
+  /** How the copy was chosen. 'foreign' is copy A rewritten by an older build
+   *  after the marker last saw it. */
+  how: 'marker' | 'compare' | 'single' | 'foreign' | 'none';
+  /** Each copy's stamp as now known, to carry into the next write's marker. */
+  stamps: Stamps;
   /** The generation to continue from (the next write is `gen + 1`). */
   gen: number;
 };
@@ -90,6 +104,13 @@ type Read<T> = { raw: string | undefined; value: T | null; bad: boolean };
  *   (MMKV discarded it, so it reads empty) or complete (the NEWEST save, the
  *   kill landed after the data and before the marker was cleared). It is the
  *   newest only if it decodes AND carries the stamp the marker recorded.
+ * - An OLDER BUILD writes copy A and knows nothing of the marker. If one runs
+ *   for a while (an update rolled back) and this code then returns to a marker
+ *   saying B is current, B is stale and A holds everything saved since. So
+ *   with B current, A is checked against the stamp the marker recorded for it,
+ *   and an A that no longer carries that stamp is the newest copy. This is
+ *   deliberately NOT a comparison of the two stamps: a phone whose clock was
+ *   once set ahead would then prefer a stale copy on every launch.
  * - No marker (first launch of this code, or the marker itself was lost):
  *   compare. One copy alone is used as it is, which is the whole migration
  *   from the single-copy layout: the existing journal IS copy A.
@@ -122,13 +143,15 @@ export function loadJournal<T>(opts: {
   const gen = marker?.gen ?? 0;
   const used = (slot: Slot, how: LoadResult<T>['how'], fellBack: boolean): LoadResult<T> => {
     const r = get(slot);
-    return { kind: 'ok', slot, value: r.value, raw: r.raw, interrupted, fellBack, how, gen };
+    const stamps: Stamps = { ...(marker?.stamps || {}) };
+    if (r.value != null) stamps[slot] = opts.stampOf(r.value);
+    return { kind: 'ok', slot, value: r.value, raw: r.raw, interrupted, fellBack, how, gen, stamps };
   };
   const nothing = (): LoadResult<T> => {
     const bad = (['a', 'b'] as Slot[]).map(get).find((r) => r.bad);
     return {
       kind: bad ? 'corrupt' : 'fresh', slot: null, value: null, raw: bad?.raw,
-      interrupted, fellBack: false, how: 'none', gen,
+      interrupted, fellBack: false, how: 'none', gen, stamps: {},
     };
   };
 
@@ -149,6 +172,18 @@ export function loadJournal<T>(opts: {
   }
 
   if (marker?.cur) {
+    // Copy A is the only one an older build can write.
+    const knownA = marker.cur === 'b' ? marker.stamps?.a : undefined;
+    if (knownA) {
+      let rawA: string | undefined;
+      try { rawA = opts.read('a') || undefined; } catch { rawA = undefined; }
+      // The cheap test first: an untouched A still contains its recorded stamp,
+      // so an ordinary launch never decodes it.
+      if (rawA && !rawA.includes(`"lastUpdated":"${knownA}"`)) {
+        const a = get('a');
+        if (a.value != null && opts.stampOf(a.value) !== knownA) return used('a', 'foreign', false);
+      }
+    }
     if (get(marker.cur).value != null) return used(marker.cur, 'marker', false);
     if (get(otherSlot(marker.cur)).value != null) return used(otherSlot(marker.cur), 'marker', true);
     return nothing();
@@ -193,16 +228,18 @@ export function writeJournal(opts: {
   gen: number;
   raw: string;
   stamp: string;
+  /** Each copy's stamp as known so far (`LoadResult.stamps`, then each marker returned here). */
+  stamps?: Stamps;
   write: (slot: Slot, raw: string) => void;
   writeMarker: (raw: string) => void;
 }): Marker {
   const target = nextTarget(opts.current);
   const gen = opts.gen + 1;
   try {
-    opts.writeMarker(encodeMarker({ cur: opts.current, gen: opts.gen, writing: { slot: target, stamp: opts.stamp } }));
+    opts.writeMarker(encodeMarker({ cur: opts.current, gen: opts.gen, writing: { slot: target, stamp: opts.stamp }, stamps: opts.stamps }));
   } catch { /* the copies are still told apart by their stamps */ }
   opts.write(target, opts.raw);
-  const done: Marker = { cur: target, gen, writing: null };
+  const done: Marker = { cur: target, gen, writing: null, stamps: { ...(opts.stamps || {}), [target]: opts.stamp } };
   try { opts.writeMarker(encodeMarker(done)); } catch { /* next load sees an interrupted write and resolves it */ }
   return done;
 }

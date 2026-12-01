@@ -25,7 +25,7 @@ import { logError } from '../lib/diagnostics/errorLog';
 import { interruptedMessage } from '../lib/errorReport';
 import { migrateLegacyJournal, type KVStore } from '../lib/storeMigration';
 import { keyErrorWord, resolveKey, type KeyOutcome } from '../lib/journalKey';
-import { loadJournal, parseMarker, writeJournal, type Marker, type Slot } from '../lib/journalSlots';
+import { loadJournal, parseMarker, writeJournal, type Marker, type Slot, type Stamps } from '../lib/journalSlots';
 import { plainFallbackChosen, setPlainFallbackChosen } from '../lib/storeMemory';
 import { stampImportedHrvCoverage } from '../lib/hrvQuality';
 import { pruneDue } from '../lib/waveformPrune';
@@ -268,10 +268,11 @@ const pickCopy = (s: JournalStores) => loadJournal({
 });
 
 /** One save into whichever copy is NOT the newest, marker before and after. */
-function writeCopy(s: JournalStores, at: { slot: Slot | null; gen: number }, raw: string, stamp: string): Marker {
+function writeCopy(s: JournalStores, at: { slot: Slot | null; gen: number; stamps?: Stamps }, raw: string, stamp: string): Marker {
   return writeJournal({
     current: at.slot,
     gen: at.gen,
+    stamps: at.stamps,
     raw,
     stamp,
     write: (slot, r) => slotStore(s, slot).set(STORAGE_KEY, r),
@@ -288,7 +289,7 @@ function asKVStore(s: JournalStores): KVStore {
       const cur = pickCopy(s);
       let stamp = '';
       try { stamp = stampOf(decodeJournal(v)); } catch { /* written as it is */ }
-      writeCopy(s, { slot: cur.slot, gen: cur.gen }, v, stamp);
+      writeCopy(s, { slot: cur.slot, gen: cur.gen, stamps: cur.stamps }, v, stamp);
     },
     clearAll: () => {
       s.a.clearAll();
@@ -537,7 +538,7 @@ export let loadIssue: { kind: 'fresh' | 'corrupt' | 'locked' | 'keyLost'; raw?: 
 /** Which copy the journal in memory came from, and the write generation to
  *  continue from. `slot` is the copy holding the NEWEST save, so the next
  *  write goes to the other one. */
-let copyNow: { slot: Slot | null; gen: number } = { slot: null, gen: 0 };
+let copyNow: { slot: Slot | null; gen: number; stamps?: Stamps } = { slot: null, gen: 0 };
 
 /**
  * What the last load found, for the support dump and the `store.vanished` /
@@ -564,7 +565,7 @@ export type StoreLoadFacts = {
   writing: Slot | null;
   /** The copy used. */
   slot: Slot | null;
-  how: 'marker' | 'compare' | 'single' | 'none';
+  how: 'marker' | 'compare' | 'single' | 'foreign' | 'none';
   fellBack: boolean;
   /** Load attempts this process, the successful one included. */
   attempts: number;
@@ -643,14 +644,14 @@ function loadState(): AppState {
   try {
     picked = pickCopy(s);
   } catch {
-    picked = { kind: 'fresh', slot: null, value: null, interrupted: false, fellBack: false, how: 'none', gen: 0 };
+    picked = { kind: 'fresh', slot: null, value: null, interrupted: false, fellBack: false, how: 'none', gen: 0, stamps: {} };
   }
-  copyNow = { slot: picked.slot, gen: picked.gen };
+  copyNow = { slot: picked.slot, gen: picked.gen, stamps: picked.stamps };
   noteLoadFacts(s, marker, picked);
   // A write that was cut off, or a copy that had to be passed over, is the
   // event this layout exists for. Said once, after the module graph has
   // settled: this runs at module load.
-  if (picked.interrupted || picked.fellBack) {
+  if (picked.interrupted || picked.fellBack || picked.how === 'foreign') {
     const msg = interruptedMessage({
       writing: marker?.writing?.slot ?? null,
       used: picked.slot,
@@ -709,7 +710,7 @@ function loadState(): AppState {
     if (movedWaveforms || stampedHrv || filledBands || !(parsed.meta && parsed.meta.sleepReframed)) {
       try {
         const m = writeCopy(s, copyNow, JSON.stringify(migrated), migrated.meta?.lastUpdated || '');
-        copyNow = { slot: m.cur, gen: m.gen };
+        copyNow = { slot: m.cur, gen: m.gen, stamps: m.stamps };
       } catch { /* keep in memory */ }
     }
     return migrated;
@@ -795,7 +796,7 @@ function persistNow() {
     const m = writeCopy(s, copyNow, JSON.stringify(state), state.meta?.lastUpdated || '');
     // Only a write that returned moves on. After a throw `copyNow` still names
     // the last good copy, so the retry goes to the same target again.
-    copyNow = { slot: m.cur, gen: m.gen };
+    copyNow = { slot: m.cur, gen: m.gen, stamps: m.stamps };
   } catch (e) {
     // storage error — state stays in memory. Worth recording: a journal that
     // silently stops persisting looks exactly like one that lost a day's

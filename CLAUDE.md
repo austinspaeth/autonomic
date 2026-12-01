@@ -760,7 +760,13 @@ old web app so old `export.json` files import directly.
   comparing clocks, and files `store.interrupted` (a save that was cut off and
   cost nothing). **There is no migration to run**: the journal on a phone IS
   copy A, loading writes nothing, the first save lands in B, and an older build
-  still reads A. Nothing else may be stored beside the journal key (the recovery
+  still reads A. **An older build writes A and knows nothing of the marker**, so
+  an update rolled back and published again would return to a marker naming a
+  stale B: the marker therefore records each copy's stamp, and an A that no
+  longer carries its recorded stamp is the newest copy (`how: 'foreign'`). It is
+  the RECORDED stamp that decides, never a comparison of the two, or a phone
+  whose clock was once set ahead would prefer a stale copy on every launch.
+  Nothing else may be stored beside the journal key (the recovery
   blob moved to its own store): a second key changes MMKV's write path. Same
   harness on this layout: 299 of 300 survived with one copy torn in 291, and the
   one loss was a kill inside the first write of an install with nothing in it.
