@@ -328,6 +328,42 @@ export async function repairSplitNights(): Promise<number> {
   return repaired;
 }
 
+/* ---------- one-time repair of nights stitched across sources ---------- */
+
+// Before 2.1 iOS unioned every app's sleep samples into one night, so a
+// second sleep app (Bevel, AutoSleep, a ring) writing the same night as the
+// watch stretched it at both ends: a 4h night filed as 11:42pm to 9:48am, and
+// the year backfill, which buckets samples by their END, let one written
+// across the previous day put bedtime on the morning before (5:42am to 5:22am,
+// filed as 23h40m). New reads take one source (`summarizeNight`); this re-reads
+// the filed ones ONCE. `sleepToFile` cannot do it, because it only ever
+// accepts a LONGER night and these are too long. Only imported, unedited
+// nights, and only where the new rule reads different times. One range query
+// finds them; just those pay for a full read with the overnight series.
+// Never requests a permission.
+const KEY_SLEEP_SOURCE_REPAIRED = 'sleepSourceRepaired';
+const SOURCE_REPAIR_DAYS = 400;
+
+export async function repairMixedSourceNights(): Promise<number> {
+  const api = health();
+  if (!api.available || !getState().settings.healthEnabled || !api.readSleepTimes) return 0;
+  try { if (seenStore()?.getBoolean(KEY_SLEEP_SOURCE_REPAIRED)) return 0; } catch { return 0; }
+  const today = todayKey();
+  let repaired = 0;
+  try {
+    const times = await api.readSleepTimes(addDays(today, -SOURCE_REPAIR_DAYS), today);
+    for (const t of times) {
+      const night = getState().days[t.dayKey]?.sleep;
+      if (!night?.imported || night.edited) continue;
+      if (night.bed === t.bed && night.wake === t.wake) continue;
+      const sleep = await api.readSleep(t.dayKey);
+      if (sleep) repaired += importUpdates({ ...emptyUpdateSet(t.dayKey), sleep }, null).added;
+    }
+  } catch (e) { logError('health.repairSleepSource', e); return repaired; }
+  try { seenStore()?.set(KEY_SLEEP_SOURCE_REPAIRED, true); } catch { /* runs again next launch */ }
+  return repaired;
+}
+
 /* ---------- one-time repair of watch readings filed twice ---------- */
 
 // Before 1.41 a heartbeat series had no single identity, so the watch-sync card

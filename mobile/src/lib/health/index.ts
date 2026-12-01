@@ -34,7 +34,7 @@ import {
 import { noteMedPicker } from './medPickerMemory';
 import { reportFault } from '../../store/errorReport';
 import { ecgNative } from '../../../modules/ecg-health';
-import { groupNights, summarizeSleep, type StageSpan } from './sleepSummary';
+import { groupNights, isAppleWatchSleep, nightWindow, summarizeNight, type SleepSample, type StageSpan } from './sleepSummary';
 import { SYMPTOM_IMPORT, SYMPTOM_READ_IDS, symptomSeverity } from './symptomMap';
 import { medAmountText } from './medications';
 import { thinSeries, type HrPoint, type RespPoint } from '../sleep/night';
@@ -110,6 +110,13 @@ export interface HealthApi {
   readWorkouts(dk: string): Promise<ImportedWorkout[]>;
   /** Read the night that *ends* on `dk` (spans the prior evening → this morning). */
   readSleep(dk: string): Promise<SleepImport | null>;
+  /**
+   * Bed and wake of every night ending between `fromDk` and `toDk`, from ONE
+   * range query and no heart-rate reads — what a repair needs to find which
+   * filed nights a new rule would read differently, before paying for a full
+   * `readSleep` of just those. iOS only; absent elsewhere.
+   */
+  readSleepTimes?(fromDk: string, toDk: string): Promise<{ dayKey: string; bed: string; wake: string }[]>;
   /**
    * One-shot historical import across a date range (used once, from onboarding):
    * readings (RR-based HRV, blood pressure, resting heart rate), nights of
@@ -507,7 +514,7 @@ export async function revokeHealthAuth(): Promise<boolean> {
  * Loosely-typed surface over the healthkit module (v8). Queries/saves take Date
  * objects; requestAuthorization is (read, write).
  */
-type SourceRev = { source?: { bundleIdentifier?: string; name?: string } };
+type SourceRev = { source?: { bundleIdentifier?: string; name?: string }; productType?: string };
 type QSample = { quantity: number; startDate: Date; endDate: Date; uuid?: string; sourceRevision?: SourceRev };
 type CSample = { value: number; startDate: Date; endDate: Date; uuid?: string; sourceRevision?: SourceRev; metadata?: Record<string, unknown> };
 type Heartbeat = { timeSinceSeriesStart: number; precededByGap?: boolean };
@@ -542,6 +549,17 @@ interface HkModule {
   saveCategorySample?: (id: string, value: number, opts?: Record<string, unknown>) => Promise<boolean>;
   saveCorrelationSample?: (id: string, samples: SaveSample[], opts?: Record<string, unknown>) => Promise<boolean>;
 }
+
+/** A sleep sample with the source it came from, so a night is never stitched
+ *  across two apps (see `summarizeNight`). */
+const toSleepSample = (r: CSample): SleepSample => {
+  const bundle = r.sourceRevision?.source?.bundleIdentifier;
+  return {
+    value: r.value, startDate: r.startDate, endDate: r.endDate,
+    source: bundle || r.sourceRevision?.source?.name || '',
+    watch: isAppleWatchSleep(bundle, r.sourceRevision?.productType, r.value),
+  };
+};
 
 /** True when a HealthKit sample was authored by this app (skip re-importing). */
 const isOwnSample = (rev?: SourceRev): boolean => {
@@ -1227,9 +1245,9 @@ function makeReal(mod: HkModule): HealthApi {
       step('Sleep');
       try {
         const rows = (await mod.queryCategorySamples?.(CID.sleep, { from, to, limit: 100000 })) || [];
-        const nights = groupNights(rows);
+        const nights = groupNights(rows.map(toSleepSample));
         out.sleep = await mapPooled(nights, 6, async ({ dayKey, rows: night }) => {
-          const sum = summarizeSleep(night);
+          const sum = summarizeNight(night);
           if (!sum || sum.minutesAsleep < HISTORY_SLEEP_MIN_MIN) return null;
           const [hrPts, respPts] = await Promise.all([
             seriesQ(QID.heartRate, sum.bed, sum.wake, sum.bed),
@@ -1427,16 +1445,14 @@ function makeReal(mod: HkModule): HealthApi {
 
     async readSleep(dk) {
       // A night that ends on `dk` usually starts the previous evening. Query a
-      // generous window (prev-day 18:00 → this-day 14:00); summarizeSleep picks
-      // the main session out of it (so a nap doesn't skew bed/wake) and
-      // measures minutes on the interval union (so overlapping iPhone + Watch
-      // samples don't double-count).
-      const [y, m, d] = dk.split('-').map(Number);
-      const from = new Date(y, m - 1, d - 1, 18, 0, 0);
-      const to = new Date(y, m - 1, d, 14, 0, 0);
+      // generous window (prev-day 18:00 → this-day 14:00); summarizeNight
+      // takes ONE source's night out of it (the watch's when there is one, so
+      // a sleep app writing the same night never stretches it), then the main
+      // session of that source (so a nap doesn't skew bed/wake).
+      const { from, to } = nightWindow(dk);
       try {
-        const rows = (await mod.queryCategorySamples?.(CID.sleep, { from, to, limit: 400 })) || [];
-        const night = summarizeSleep(rows);
+        const rows = (await mod.queryCategorySamples?.(CID.sleep, { from, to, limit: 0 })) || [];
+        const night = summarizeNight(rows.map(toSleepSample), { from, to });
         if (!night) return null;
         const [hrPts, respPts] = await Promise.all([
           seriesQ(QID.heartRate, night.bed, night.wake, night.bed),
@@ -1460,6 +1476,20 @@ function makeReal(mod: HkModule): HealthApi {
           spans: night.spans,
         };
       } catch { return null; }
+    },
+
+    async readSleepTimes(fromDk, toDk) {
+      const from = nightWindow(fromDk).from;
+      const to = nightWindow(toDk).to;
+      try {
+        const rows = (await mod.queryCategorySamples?.(CID.sleep, { from, to, limit: 0 })) || [];
+        const out: { dayKey: string; bed: string; wake: string }[] = [];
+        for (const { dayKey, rows: night } of groupNights(rows.map(toSleepSample))) {
+          const sum = summarizeNight(night);
+          if (sum) out.push({ dayKey, bed: hhmm(sum.bed), wake: hhmm(sum.wake) });
+        }
+        return out;
+      } catch { return []; }
     },
 
     async writeHrvSession({ sdnnMs, avgHr, startISO, durationSec }) {

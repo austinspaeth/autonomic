@@ -4,7 +4,7 @@
  * (union, not sum) and naps inside the evening→afternoon query window
  * (main session, not earliest→latest).
  */
-import { groupNights, nightKeyOf, summarizeHcSessions, summarizeSleep, type HcSleepSession, SleepSample } from '../sleepSummary';
+import { groupNights, isAppleWatchSleep, nightKeyOf, nightWindow, summarizeHcSessions, summarizeNight, summarizeSleep, type HcSleepSession, SleepSample } from '../sleepSummary';
 
 // HKCategoryValueSleepAnalysis values.
 const IN_BED = 0;
@@ -189,6 +189,91 @@ describe('groupNights', () => {
       sd(ASLEEP, [10, '23:00'], [11, '07:00']),
     ]);
     expect(out.map((n) => n.dayKey)).toEqual(['2026-01-10', '2026-01-11', '2026-01-12']);
+  });
+});
+
+describe('summarizeNight (several apps writing one night)', () => {
+  const WATCH = 'com.apple.health.ABC';
+  const PHONE = 'com.apple.health.XYZ';
+  const BEVEL = 'com.bevel.app';
+  const w = (value: number, a: string, b: string): SleepSample => ({ ...s(value, a, b), source: WATCH, watch: true });
+  const app = (value: number, a: string, b: string, source = BEVEL): SleepSample => ({ ...s(value, a, b), source });
+
+  it('takes the watch night and never lets another app stretch it', () => {
+    // A user report, 22 Nov: the watch saw 05:42-09:48, a second source had
+    // the evening before. Unioned, that filed 11:42pm-9:48am, "10h 6m".
+    const out = summarizeNight([
+      w(CORE, '05:42', '07:00'), w(DEEP, '07:00', '07:30'), w(REM, '07:30', '09:48'),
+      app(ASLEEP, '23:42', '01:30', PHONE), app(ASLEEP, '01:30', '05:42', PHONE),
+      app(CORE, '05:40', '09:45'),
+    ])!;
+    expect(out.bed).toEqual(at('05:42'));
+    expect(out.wake).toEqual(at('09:48'));
+    expect(out.minutesAsleep).toBe(246);
+  });
+
+  it('prefers the watch even when another app saw more', () => {
+    const out = summarizeNight([
+      w(CORE, '23:00', '06:00'),
+      app(CORE, '22:00', '08:00'),
+    ])!;
+    expect(out.bed).toEqual(at('23:00'));
+  });
+
+  it('without a watch, prefers a staged app over an unstaged one, then the most sleep', () => {
+    const staged = summarizeNight([app(CORE, '00:00', '06:00'), app(ASLEEP, '22:00', '08:00', 'com.other')])!;
+    expect(staged.bed).toEqual(at('00:00'));
+    const most = summarizeNight([app(CORE, '00:00', '06:00'), app(DEEP, '23:00', '07:00', 'com.ring')])!;
+    expect(most.bed).toEqual(at('23:00'));
+  });
+
+  it('clips every sample to the window it is given', () => {
+    // `at` files 17:00 on the morning side, so this sample is built by hand.
+    const early: SleepSample = { value: ASLEEP, startDate: new Date(2026, 0, 10, 17, 0), endDate: at('07:00'), source: BEVEL };
+    const out = summarizeNight([early], { from: at('18:00'), to: at('13:59') })!;
+    expect(out.bed).toEqual(at('18:00'));
+    expect(out.minutesAsleep).toBe(780);
+  });
+
+  it('behaves exactly like summarizeSleep when nothing names a source', () => {
+    const rows = [s(ASLEEP, '23:00', '03:00'), s(ASLEEP, '02:00', '07:00')];
+    expect(summarizeNight(rows)).toEqual(summarizeSleep(rows));
+  });
+});
+
+describe('the year backfill (groupNights + summarizeNight)', () => {
+  const on = (m: number, day: number, hhmm: string): Date => {
+    const [h, mi] = hhmm.split(':').map(Number);
+    return new Date(2026, m, day, h, mi, 0);
+  };
+
+  it('never takes bedtime from a sample that began before the night window', () => {
+    // A user report, 23 Nov: filed 5:42am -> 5:22am, "23h 40m", because one
+    // sample began at 05:42 the morning BEFORE and was bucketed by its end.
+    const rows: SleepSample[] = [
+      { value: ASLEEP, startDate: on(10, 22, '05:42'), endDate: on(10, 23, '05:22'), source: 'com.bevel.app' },
+      { value: CORE, startDate: on(10, 22, '22:56'), endDate: on(10, 23, '05:22'), source: 'com.apple.health.A', watch: true },
+      { value: AWAKE, startDate: on(10, 23, '05:22'), endDate: on(10, 23, '07:22'), source: 'com.apple.health.A', watch: true },
+      { value: CORE, startDate: on(10, 23, '07:22'), endDate: on(10, 23, '08:30'), source: 'com.apple.health.A', watch: true },
+    ];
+    const [night] = groupNights(rows);
+    expect(night.dayKey).toBe('2026-11-23');
+    expect(night.rows.every((r) => r.startDate >= nightWindow('2026-11-23').from)).toBe(true);
+    const out = summarizeNight(night.rows)!;
+    expect(out.bed).toEqual(on(10, 22, '22:56'));
+    expect(out.wake).toEqual(on(10, 23, '08:30'));
+  });
+});
+
+describe('isAppleWatchSleep', () => {
+  it('reads the product type when there is one', () => {
+    expect(isAppleWatchSleep('com.apple.health.X', 'Watch7,1', 1)).toBe(true);
+    expect(isAppleWatchSleep('com.apple.health.X', 'iPhone14,2', 3)).toBe(false);
+  });
+  it('otherwise treats a staged Apple sample as the watch, and nothing else', () => {
+    expect(isAppleWatchSleep('com.apple.health.X', undefined, 4)).toBe(true);
+    expect(isAppleWatchSleep('com.apple.health.X', undefined, 0)).toBe(false);
+    expect(isAppleWatchSleep('com.bevel.app', undefined, 4)).toBe(false);
   });
 });
 

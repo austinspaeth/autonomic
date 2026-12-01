@@ -36,7 +36,7 @@ import { initWidgetSync } from '../src/lib/widgets';
 import { initGiveawaySync } from '../src/store/giveaway';
 import { initAccessCodes } from '../src/store/accessCode';
 import { initBudgetSync } from '../src/store/budget';
-import { repairDuplicateWristReadings, repairSplitNights, repairWorkoutDistances } from '../src/lib/health/updates';
+import { repairDuplicateWristReadings, repairMixedSourceNights, repairSplitNights, repairWorkoutDistances } from '../src/lib/health/updates';
 import { initPressureWatch } from '../src/store/pressure';
 import { initPacingAlertWatcher } from '../src/store/pacingAlerts';
 import { initPacingBackground } from '../src/store/pacingBackground';
@@ -165,7 +165,13 @@ export default function RootLayout() {
     const budgetSync = initBudgetSync();
     // Once per install: re-read recent imported nights that were filed early
     // or as one piece of a split night (see repairSplitNights).
-    repairSplitNights().catch((e) => logError('health.repairSleep', e));
+    // Once per install (iOS): re-read imported nights that were stitched
+    // across two sleep apps (see repairMixedSourceNights). After the split-night
+    // repair, so the two never race on the same night.
+    repairSplitNights()
+      .catch((e) => logError('health.repairSleep', e))
+      .then(() => repairMixedSourceNights())
+      .catch((e) => logError('health.repairSleepSource', e));
     // Once per install (Android): lower workout distances that summed every
     // app's records instead of the session's own (see repairWorkoutDistances).
     repairWorkoutDistances().catch((e) => logError('health.repairDistance', e));

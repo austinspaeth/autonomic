@@ -20,8 +20,12 @@
 import type { SleepStages } from '../types';
 import { keyOf } from '../dates';
 
-/** The slice of an HKCategorySample this module needs. */
-export interface SleepSample { value: number; startDate: Date; endDate: Date }
+/** The slice of an HKCategorySample this module needs. `source` is the
+ *  writing app's bundle identifier (each Apple device has its own
+ *  `com.apple.health.<id>`, so a watch and an iPhone are two sources), and
+ *  `watch` marks an Apple Watch sample (see {@link isAppleWatchSleep}). Both are
+ *  optional: rows with no source are one source, which is how it always was. */
+export interface SleepSample { value: number; startDate: Date; endDate: Date; source?: string; watch?: boolean }
 
 /** The night ending on day X is queried from X-1 18:00 → X 14:00. Both the
  *  per-day reads and the historical sweep use these bounds so a night lands on
@@ -164,6 +168,73 @@ export function summarizeSleep(rows: readonly SleepSample[], gapMs = SESSION_GAP
 }
 
 /**
+ * Whether a HealthKit sleep sample came off an Apple Watch. `productType` says
+ * so outright ("Watch7,1") when the bridge carries it; failing that, an
+ * Apple-authored sample that is STAGED is the watch, since the iPhone never
+ * stages a night (it writes In Bed, from the sleep schedule).
+ */
+export function isAppleWatchSleep(bundleId: string | undefined, productType: string | undefined, value: number): boolean {
+  if (productType) return /^watch/i.test(productType);
+  return !!bundleId && bundleId.startsWith('com.apple.health') && (value === 3 || value === 4 || value === 5);
+}
+
+/** The window a night ending on `dk` is read from (see {@link NIGHT_START_HOUR}). */
+export function nightWindow(dk: string): { from: Date; to: Date } {
+  const [y, m, d] = dk.split('-').map(Number);
+  return { from: new Date(y, m - 1, d - 1, NIGHT_START_HOUR, 0, 0), to: new Date(y, m - 1, d, NIGHT_END_HOUR, 0, 0) };
+}
+
+/**
+ * Summarize the night from samples that may come from SEVERAL apps, without
+ * ever mixing them.
+ *
+ * `summarizeSleep` unions whatever it is given, which is right for one source
+ * and wrong across sources: Apple Health does not add an Apple Watch night to
+ * a third-party sleep app's version of it, it shows the top-priority source
+ * and nothing else. A union across sources let one app's samples extend
+ * another's night at both ends and bridge its gaps, so a 4h night read as 10h
+ * (bed taken from one app, wake from another), and a sample one app wrote
+ * across the previous day put bedtime on the morning BEFORE. This is the
+ * Android rule (`summarizeHcSessions`) brought to iOS: each source is
+ * summarized on its own and one of them is the night.
+ *
+ * Which one: an Apple Watch night first. Apple ships the watch at the top of
+ * the sleep data priority list, nearly everyone leaves it there, and it is the
+ * number the Health app itself headlines; the priority order is not readable
+ * through the API, so this is the closest we can get to agreeing with it.
+ * Then any staged source (a dedicated sleep app or ring), then whatever saw
+ * the most sleep. Within a tier, the most sleep wins.
+ *
+ * Samples are clipped to `window` when one is given, so nothing outside the
+ * night's own window can move its bed or wake.
+ */
+export function summarizeNight(rows: readonly SleepSample[], window?: { from: Date; to: Date }): SleepSummary | null {
+  const lo = window?.from.getTime() ?? -Infinity;
+  const hi = window?.to.getTime() ?? Infinity;
+  const bySource = new Map<string, SleepSample[]>();
+  for (const r of rows) {
+    const start = Math.max(r.startDate.getTime(), lo);
+    const end = Math.min(r.endDate.getTime(), hi);
+    if (!(end > start)) continue;
+    const row = start === r.startDate.getTime() && end === r.endDate.getTime()
+      ? r : { ...r, startDate: new Date(start), endDate: new Date(end) };
+    const k = r.source ?? '';
+    const list = bySource.get(k);
+    if (list) list.push(row); else bySource.set(k, [row]);
+  }
+  let best: { summary: SleepSummary; rank: number } | null = null;
+  for (const list of bySource.values()) {
+    const summary = summarizeSleep(list);
+    if (!summary) continue;
+    const rank = list.some((r) => r.watch) ? 2 : summary.stages ? 1 : 0;
+    if (!best || rank > best.rank || (rank === best.rank && summary.minutesAsleep > best.summary.minutesAsleep)) {
+      best = { summary, rank };
+    }
+  }
+  return best?.summary ?? null;
+}
+
+/**
  * One Health Connect sleep session, reduced to what {@link summarizeHcSessions}
  * needs. `stage` is Health Connect's own constant (1 AWAKE, 2 SLEEPING,
  * 3 OUT_OF_BED, 4 LIGHT, 5 DEEP, 6 REM, 7 AWAKE_IN_BED).
@@ -269,8 +340,13 @@ export function nightKeyOf(end: Date): string | null {
 /**
  * Bucket a long span of sleep samples into nights, so one range query can
  * stand in for a per-day read across months of history. Each bucket is what
- * {@link summarizeSleep} would have received from that day's own window;
+ * {@link summarizeNight} would have received from that day's own window;
  * buckets come back oldest first.
+ *
+ * A sample is bucketed by its END, so one that STARTED before its night's
+ * window (a sample written across the previous day) is dropped here, exactly
+ * as the per-day read's strict query (`.strictStartDate`) never returns it.
+ * Kept, it set bedtime to the morning before and filed a 23h40m night.
  */
 export function groupNights(rows: readonly SleepSample[]): { dayKey: string; rows: SleepSample[] }[] {
   const byDay = new Map<string, SleepSample[]>();
@@ -283,5 +359,9 @@ export function groupNights(rows: readonly SleepSample[]): { dayKey: string; row
   }
   return [...byDay.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([dayKey, list]) => ({ dayKey, rows: list }));
+    .map(([dayKey, list]) => {
+      const from = nightWindow(dayKey).from.getTime();
+      return { dayKey, rows: list.filter((r) => r.startDate.getTime() >= from) };
+    })
+    .filter((n) => n.rows.length > 0);
 }
