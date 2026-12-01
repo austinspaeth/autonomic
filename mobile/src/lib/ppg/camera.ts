@@ -16,9 +16,15 @@
  */
 import { assessPulse, chooseBlueWeight, detectBeats, fingerPresent, pulseGate, type PulseQuality } from './detect';
 import { ppgTrace } from './diagnostics';
+import {
+  EXPOSURE_SETTLE_MS, PPG_SIGNAL_TAG, STREAM_REPORT_MIN_MS, decideExposure, initialExposure, streamSignature,
+  type ExposureRange, type ExposureState,
+} from './exposure';
 import { cameraPermissionStatus, loadPpgModules, requestCameraPermission } from './modules';
 import { createPermissionGate } from './permission';
+import { platformInfo } from '../diagnostics/env';
 import { logError } from '../diagnostics/errorLog';
+import { reportEvent } from '../../store/errorReport';
 import { mean } from '../hrv';
 
 export interface PpgSignal { locked: boolean; quality: PulseQuality }
@@ -94,6 +100,99 @@ let prevRawT: number | null = null;
 // so a rung's whole allowance of refused frames is one line rather than three.
 let lastFrameFault = '';
 
+/* ---------- exposure (see exposure.ts for the why) ---------- */
+
+/** What the mounted camera can do, registered by the view once a session has
+ *  started. Null on iOS and wherever the device offers neither control. */
+export interface ExposureDriver {
+  range: ExposureRange | null;
+  canLock: boolean;
+  setBias(index: number): Promise<void>;
+  lock(): Promise<void>;
+  unlock(): Promise<void>;
+}
+let driver: ExposureDriver | null = null;
+let exposure: ExposureState = initialExposure(null, false);
+/** The compensation the last reading settled on. A phone that clipped at 0
+ *  will clip at 0 again, so the next reading starts where this one ended. */
+let learnedBias = 0;
+/** Camera-clock ms until which frames are settling after an exposure action. */
+let settleUntil = 0;
+let fingerOnAt = 0;
+const EXPOSURE_EVERY_MS = 500;
+const EXPOSURE_MIN_FRAMES = 10;
+const COVERED_MIN_MS = 1500;
+let lvSince = 0;
+let lvN = 0, lvR = 0, lvG = 0, lvB = 0, lvClip = 0, lvClipN = 0;
+
+/* ---------- what the stream looked like, for the report at stop ---------- */
+let streamStartedAt = 0;
+let everCovered = false;
+let coveredMs = 0, goodMs = 0;
+let lastAnalyzeT = 0;
+let covN = 0, covR = 0, covClip = 0, covClipN = 0;
+
+function resetLevels() { lvSince = 0; lvN = 0; lvR = 0; lvG = 0; lvB = 0; lvClip = 0; lvClipN = 0; }
+
+/** Throw away the detector's history: what is in it straddles a step in
+ *  brightness, and the detector would read the step as beats. */
+function dropBuffers() {
+  tBuf = []; vBuf = []; rBuf = []; bBuf = [];
+  recentRr = []; heldRr = []; weakSince = null; pendingGap = true;
+}
+
+function applyExposure(t: number, next: ExposureState, action: NonNullable<ReturnType<typeof decideExposure>['action']>) {
+  const d = driver;
+  if (!d) return;
+  exposure = next;
+  settleUntil = t + EXPOSURE_SETTLE_MS;
+  dropBuffers();
+  resetLevels();
+  ppgTrace.level({ exposure: next.index, exposureLocked: next.locked });
+  if (action.kind === 'bias') {
+    learnedBias = action.index;
+    ppgTrace.note('exposure', `compensation ${action.index}`);
+    d.setBias(action.index).catch((e) => {
+      // Refused: stop searching. Whatever the camera is doing, it is what it
+      // did before this file existed.
+      exposure = { ...exposure, done: true };
+      ppgTrace.note('exposure-refused', String((e as Error)?.message ?? e).split('\n')[0]);
+    });
+  } else if (action.kind === 'lock') {
+    ppgTrace.note('exposure', 'locked');
+    d.lock().catch((e) => {
+      exposure = { ...exposure, locked: false, lockable: false };
+      ppgTrace.level({ exposureLocked: false });
+      ppgTrace.note('lock-refused', String((e as Error)?.message ?? e).split('\n')[0]);
+    });
+  } else {
+    ppgTrace.note('exposure', 'unlocked');
+    d.unlock().catch(() => {});
+  }
+}
+
+/** Judge the levels gathered since the last decision, and act on them. */
+function driveExposure(t: number, searching: boolean) {
+  if (t < settleUntil) { resetLevels(); return; }
+  if (!lvSince) { lvSince = t; return; }
+  if (t - lvSince < EXPOSURE_EVERY_MS || lvN < EXPOSURE_MIN_FRAMES) return;
+  const red = lvR / lvN, green = lvG / lvN, blue = lvB / lvN;
+  const clip = lvClipN ? lvClip / lvClipN : -1;
+  resetLevels();
+  ppgTrace.level({ red: Math.round(red), green: Math.round(green), blue: Math.round(blue), clip: clip < 0 ? null : Math.round(clip * 100) });
+  if (!driver) return;
+  const covered = fingerOn && t - fingerOnAt >= COVERED_MIN_MS;
+  const { state, action } = decideExposure(exposure, driver.range, {
+    red, clip,
+    redDominant: red > 25 && red > 1.4 * green && red > 1.4 * blue,
+    covered,
+    uncovered: !fingerOn,
+    searching: covered && searching,
+  });
+  if (action) applyExposure(t, state, action);
+  else exposure = state;
+}
+
 function resetSignalState() {
   tBuf = [];
   vBuf = [];
@@ -113,6 +212,35 @@ function resetSignalState() {
   tScale = null;
   prevRawT = null;
   lastFrameFault = '';
+  exposure = initialExposure(driver?.range ?? null, !!driver?.canLock, learnedBias);
+  settleUntil = 0;
+  fingerOnAt = 0;
+  resetLevels();
+  streamStartedAt = 0;
+  everCovered = false;
+  coveredMs = 0; goodMs = 0; lastAnalyzeT = 0;
+  covN = 0; covR = 0; covClip = 0; covClipN = 0;
+}
+
+/** One row per camera stream, by phone model — see `streamSignature`. */
+function reportStream() {
+  const t = ppgTrace.snapshot();
+  if (!streamStartedAt || Date.now() - streamStartedAt < STREAM_REPORT_MIN_MS) return;
+  try {
+    const model = platformInfo().model;
+    reportEvent(PPG_SIGNAL_TAG, streamSignature({
+      model: model == null ? null : String(model),
+      frames: t.frames,
+      everCovered,
+      coveredMs, goodMs,
+      red: covN ? covR / covN : null,
+      clip: covClipN ? covClip / covClipN : -1,
+      index: exposure.index,
+      locked: exposure.locked,
+      lockable: exposure.lockable,
+      fps: t.fps,
+    }));
+  } catch { /* reporting must never be a failure */ }
 }
 
 function emitSignal(s: PpgSignal) {
@@ -144,11 +272,15 @@ function analyze(now: number) {
   if (now - lastAnalyzedAt < ANALYZE_EVERY_MS) return;
   lastAnalyzedAt = now;
 
+  const dt = lastAnalyzeT ? Math.min(1000, Math.max(0, now - lastAnalyzeT)) : 0;
+  lastAnalyzeT = now;
+
   if (!fingerOn) {
     pendingGap = true;
     weakSince = null;
     heldRr = [];
     emitSignal({ locked: false, quality: 'none' });
+    driveExposure(now, false);
     return;
   }
 
@@ -159,6 +291,12 @@ function analyze(now: number) {
   const g = pulseGate(quality, weakSince, now, WEAK_GRACE_MS);
   weakSince = g.weakSince;
   const inGrace = g.gate === 'grace';
+  coveredMs += dt;
+  if (g.gate !== 'gap') goodMs += dt;
+  driveExposure(now, g.gate === 'gap');
+  // An action was just taken: the buffers are gone and the frames to come are
+  // the camera settling.
+  if (now < settleUntil) return;
   // A dip still inside its grace keeps the lock, so "Pulse lost" means lost.
   emitSignal({ locked: quality === 'good' || inGrace, quality: inGrace ? 'good' : quality });
 
@@ -210,11 +348,15 @@ export const ppgBridge = {
     runListeners.add(fn);
     return () => { runListeners.delete(fn); };
   },
-  pushFrame(rawT: number, red: number, green: number, blue: number) {
+  /** `clip` is the share of sampled pixels whose red is clipped, or -1 when the
+   *  frame format gave no per-pixel red to count. */
+  pushFrame(rawT: number, red: number, green: number, blue: number, clip = -1) {
     if (!running) return;
     ppgTrace.countFrame();
     const t = normalizeT(rawT);
     if (t == null) return;
+    lvN++; lvR += red; lvG += green; lvB += blue;
+    if (clip >= 0) { lvClip += clip; lvClipN++; }
 
     // Debounced finger presence: a few consecutive agreeing frames flip state,
     // so a single blurry frame doesn't drop the lock.
@@ -224,10 +366,14 @@ export const ppgBridge = {
       fingerOn = present;
       fingerStreak = 0;
       ppgTrace.set({ fingerOn }, 'finger', fingerOn ? 'covered' : 'uncovered');
-      if (fingerOn) ppgTrace.mark('finger-detected');
+      if (fingerOn) { ppgTrace.mark('finger-detected'); fingerOnAt = t; everCovered = true; }
       if (!fingerOn) { tBuf = []; vBuf = []; rBuf = []; bBuf = []; recentRr = []; pendingGap = true; weakSince = null; heldRr = []; }
     }
     if (!fingerOn) { analyze(t); return; }
+    covN++; covR += red;
+    if (clip >= 0) { covClip += clip; covClipN++; }
+    // Settling after an exposure action: judged, but not fed to the detector.
+    if (t < settleUntil) { analyze(t); return; }
 
     tBuf.push(t);
     rBuf.push(red);
@@ -258,6 +404,24 @@ export const ppgBridge = {
    * looking exactly like one that simply never tried — the app degrades
    * invisibly here, which is the case `logError` exists for.
    */
+  /**
+   * The view's camera session has started (or gone): what it can do about
+   * exposure. Called on every session start, so the camera is put back to a
+   * known state — unlocked, at the compensation the reading expects — whatever
+   * the last reading left behind.
+   */
+  setExposureDriver(d: ExposureDriver | null) {
+    driver = d;
+    if (!d) return;
+    exposure = initialExposure(d.range, d.canLock, learnedBias);
+    ppgTrace.level({
+      exposure: exposure.index,
+      exposureRange: d.range ? `${d.range.min}..${d.range.max}` : 'none',
+      exposureLocked: false,
+    });
+    d.unlock().catch(() => {});
+    if (exposure.index !== 0) d.setBias(exposure.index).catch(() => { exposure = { ...exposure, done: true }; });
+  },
   noteFrameFault(why: string) {
     ppgTrace.countFrameFault(why);
     if (why === lastFrameFault) return;
@@ -299,6 +463,7 @@ export function createPpg(): PpgManagerApi {
       ppgTrace.set({ stopped: false }, 'start');
       onSampleCb = onSample;
       onSignalCb = onSignal;
+      streamStartedAt = Date.now();
       running = true;
       runListeners.forEach((fn) => fn(true));
     },
@@ -310,6 +475,7 @@ export function createPpg(): PpgManagerApi {
     },
     async stop() {
       ppgTrace.set({ stopped: true }, 'stop');
+      reportStream();
       running = false;
       onSampleCb = null;
       onSignalCb = null;

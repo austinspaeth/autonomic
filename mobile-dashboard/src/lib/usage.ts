@@ -840,7 +840,10 @@ export const GARMIN_TAG = { reading: 'garmin.reading', noSignal: 'garmin.noSigna
 /** An optical Polar band's PPI stream delivering (an event, model + banded warm-up) and
  *  failing to (a failure). Mirrors `PPI_TAGS` in the app's features/hrv/sessionStore.ts. */
 export const PPI_TAG = { started: 'ble.ppi', failed: 'ble.ppiFail' } as const;
-const EVENT_TAGS = new Set<string>([CAPTURE_TAG.attempt, CAPTURE_TAG.filed, CAPTURE_TAG.salvaged, GARMIN_TAG.reading, PPI_TAG.started]);
+/** One row per camera stream, by phone model: pulse share, red level, exposure. An event.
+ *  Mirrors `PPG_SIGNAL_TAG` in the app's lib/ppg/exposure.ts. */
+export const PPG_SIGNAL_TAG = 'ppg.signal';
+const EVENT_TAGS = new Set<string>([CAPTURE_TAG.attempt, CAPTURE_TAG.filed, CAPTURE_TAG.salvaged, GARMIN_TAG.reading, PPI_TAG.started, PPG_SIGNAL_TAG]);
 export const isFailure = (f: Pick<Fault, 'tag'>) => !EVENT_TAGS.has(f.tag);
 
 /** Native crash/hang tags for a process iOS launched in the BACKGROUND and nobody

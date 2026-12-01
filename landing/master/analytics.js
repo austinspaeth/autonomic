@@ -2454,8 +2454,10 @@ window.Analytics = (function () {
    * `garmin.reading` is the same idea for the watch: one count per reading
    * that arrived from a Garmin, named by model, beside `garmin.noSignal`.
    * `ble.ppi` is an optical Polar band's beat stream starting, beside `ble.ppiFail`.
+   * `ppg.signal` is one row per camera stream, by phone model (pulse share, red
+   * level, exposure): a description of every stream, good or bad.
    */
-  var CAPTURE_EVENT_TAGS = { 'hrv.attempt': 1, 'hrv.filed': 1, 'hrv.salvaged': 1, 'garmin.reading': 1, 'ble.ppi': 1 };
+  var CAPTURE_EVENT_TAGS = { 'hrv.attempt': 1, 'hrv.filed': 1, 'hrv.salvaged': 1, 'garmin.reading': 1, 'ble.ppi': 1, 'ppg.signal': 1 };
   function failuresOf(report) {
     return ((report && report.faults) || []).filter(function (raw) {
       return !(raw && CAPTURE_EVENT_TAGS[raw.tag]);

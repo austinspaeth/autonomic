@@ -187,6 +187,18 @@ export interface PpgTraceState {
   locked: boolean;
   lastError: string | null;
   stopped: boolean;
+  /** Mean channel levels (0-255) over the last half second, finger on or not.
+   *  The only thing in this report that says what the camera actually SAW. */
+  red: number | null;
+  green: number | null;
+  blue: number | null;
+  /** Percent of sampled pixels with red clipped; null when it cannot be counted. */
+  clip: number | null;
+  /** Exposure-compensation index applied, the device's range, and whether
+   *  exposure + white balance are locked — see `exposure.ts`. */
+  exposure: number | null;
+  exposureRange: string | null;
+  exposureLocked: boolean | null;
 }
 
 const MAX_EVENTS = 160;
@@ -219,6 +231,13 @@ function emptyState(): PpgTraceState {
     locked: false,
     lastError: null,
     stopped: false,
+    red: null,
+    green: null,
+    blue: null,
+    clip: null,
+    exposure: null,
+    exposureRange: null,
+    exposureLocked: null,
   };
 }
 
@@ -319,6 +338,11 @@ export const ppgTrace = {
     if (state.lastFrameFault === why) return;
     state.lastFrameFault = why;
     this.note('frame-unreadable', why);
+  },
+  /** Signal levels and exposure state. Silent, like `countFrame`: it is written
+   *  twice a second for the whole reading and nothing subscribes to it. */
+  level(patch: Partial<Pick<PpgTraceState, 'red' | 'green' | 'blue' | 'clip' | 'exposure' | 'exposureRange' | 'exposureLocked'>>) {
+    Object.assign(state, patch);
   },
   /** Cheap read for the frame watchdog — no snapshot allocation. */
   frameCount() { return state.frames; },
@@ -488,6 +512,10 @@ export function formatCameraDiagnostics(d: CameraDiagnostics): string {
   out.push(line('finger detected', yn(t.fingerOn)));
   out.push(line('pulse quality', t.quality));
   out.push(line('pulse locked', yn(t.locked)));
+  out.push(line('red / green / blue', t.red == null ? null : `${t.red} / ${t.green} / ${t.blue}`));
+  out.push(line('red clipped', t.clip == null ? null : `${t.clip}% of pixels`));
+  out.push(line('exposure compensation', t.exposure == null ? null : `${t.exposure} (range ${t.exposureRange ?? '?'})`));
+  out.push(line('exposure locked', t.exposureLocked == null ? null : yn(t.exposureLocked)));
   out.push(line('last error', t.lastError));
   out.push(line('stopped', yn(t.stopped)));
 

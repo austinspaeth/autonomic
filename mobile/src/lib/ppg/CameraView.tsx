@@ -27,8 +27,9 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import type { CameraDevice, Frame } from 'react-native-vision-camera';
-import { ppgBridge } from './camera';
+import type { CameraDevice, CameraRef, Frame } from 'react-native-vision-camera';
+import { ppgBridge, type ExposureDriver } from './camera';
+import { RED_CLIP_AT } from './exposure';
 import { isNotActiveError } from './cameraErrors';
 import {
   ATTEMPT_FRAME_TIMEOUT_MS, ATTEMPT_INIT_TIMEOUT_MS, FRAME_FAULT_LIMIT, PPG_ATTEMPTS, ppgTrace,
@@ -70,8 +71,8 @@ export function probePpgModules(): boolean {
 // worklet below captures them once, and a frame callback whose identity never
 // changes is never re-installed on the camera thread mid-reading.
 
-function pushFrameJS(t: number, r: number, g: number, b: number) {
-  ppgBridge.pushFrame(t, r, g, b);
+function pushFrameJS(t: number, r: number, g: number, b: number, clip: number) {
+  ppgBridge.pushFrame(t, r, g, b, clip);
 }
 
 /** Set by the mounted view: what to do once a rung has spent its allowance. */
@@ -342,6 +343,46 @@ function PpgRung({ device, running, torch, width, height, fps, preview, onStarte
   const android = Platform.OS === 'android';
   const rOff = android ? 0 : 2;
   const bOff = android ? 2 : 0;
+  const clipAt = RED_CLIP_AT;
+
+  // Exposure control (exposure.ts). ANDROID ONLY: that is where the fault log
+  // says camera readings fail for want of signal, and iOS has not been
+  // measured. Registered on every session start and withdrawn with the rung;
+  // every call goes through the controller directly with its own catch, never
+  // the `exposure` prop, whose errors land in `onError` and would be read as
+  // this configuration failing to bind.
+  const cam = useRef<CameraRef>(null);
+  const started = useCallback(() => {
+    onStarted();
+    if (!android) return;
+    try {
+      const range = device.supportsExposureBias && device.minExposureBias < 0
+        ? { min: device.minExposureBias, max: device.maxExposureBias } : null;
+      const ctl = () => {
+        const c = cam.current?.controller;
+        if (!c) throw new Error('no camera controller');
+        return c;
+      };
+      const exposureDriver: ExposureDriver = {
+        range,
+        // CameraX has no capability flag for a metering lock; asking is the
+        // test, and a refusal switches it off for the reading.
+        canLock: true,
+        setBias: async (index) => { await ctl().setExposureBias(index); },
+        // Exposure and white balance, never focus: an autofocus scan against a
+        // fingertip only moves the lens, and with it the brightness.
+        lock: async () => {
+          const point = mods().vc!.VisionCamera.createNormalizedMeteringPoint(0.5, 0.5, 1);
+          await ctl().focusTo(point, { modes: ['AE', 'AWB'], adaptiveness: 'locked', autoResetAfter: null });
+        },
+        unlock: async () => { await ctl().resetFocus(); },
+      };
+      ppgBridge.setExposureDriver(exposureDriver);
+    } catch (e) {
+      ppgTrace.note('exposure-unavailable', describeError(e).split('\n')[0]);
+    }
+  }, [android, device, onStarted]);
+  useEffect(() => () => ppgBridge.setExposureDriver(null), []);
 
   // Identity-stable for the life of the rung: every dependency is a module
   // constant, a platform constant or the rung's own Synchronizable.
@@ -364,6 +405,9 @@ function PpgRung({ device, running, torch, width, height, fps, preview, onStarte
       const x0 = Math.floor(w * 0.1), x1 = Math.floor(w * 0.9);
       const y0 = Math.floor(h * 0.1), y1 = Math.floor(h * 0.9);
       let r = 0, g = 0, b = 0, count = 0;
+      // Sampled pixels whose red is clipped; -1 where the format has no
+      // per-pixel red to count (the YUV fallback). See exposure.ts.
+      let clipped = -1;
 
       // ANDROID READS THE IMAGE PLANES, never `frame.getPixelBuffer()`. The
       // whole-frame read prefers the frame's HardwareBuffer when it claims to
@@ -420,6 +464,7 @@ function PpgRung({ device, running, torch, width, height, fps, preview, onStarte
         // itself and fall back to the declared value only when it's plausible.
         const fromBuf = Math.floor(data.length / h);
         if (!(bpr >= w * 4 && bpr <= fromBuf)) bpr = fromBuf;
+        clipped = 0;
         for (let y = y0; y < y1; y += stride) {
           const row = y * bpr;
           for (let x = x0; x < x1; x += stride) {
@@ -428,14 +473,16 @@ function PpgRung({ device, running, torch, width, height, fps, preview, onStarte
             if (i + 2 < data.length) {
               b += data[i + bOff];
               g += data[i + 1];
-              r += data[i + rOff];
+              const red = data[i + rOff];
+              r += red;
+              if (red >= clipAt) clipped++;
               count++;
             }
           }
         }
         if (count === 0) throw new Error(`RGB frame ${w}x${h} held no readable pixels`);
       }
-      scheduleOnRN(pushFrameJS, frame.timestamp, r / count, g / count, b / count);
+      scheduleOnRN(pushFrameJS, frame.timestamp, r / count, g / count, b / count, clipped < 0 ? -1 : clipped / count);
     } catch (e) {
       // A frame the camera will not hand over. VisionCamera 4 rethrew this on
       // the JS thread as an uncaught fatal (on Android a process kill, and for
@@ -455,7 +502,7 @@ function PpgRung({ device, running, torch, width, height, fps, preview, onStarte
       // ALWAYS: an undisposed frame holds its buffer and stalls the pipeline.
       frame.dispose();
     }
-  }, [frameFaults, android, rOff, bOff, scheduleOnRN]);
+  }, [frameFaults, android, rOff, bOff, clipAt, scheduleOnRN]);
 
   // Lowest usable resolution: we only need one averaged brightness value per
   // frame, and a smaller sensor mode gathers more light per pixel, not less.
@@ -472,6 +519,7 @@ function PpgRung({ device, running, torch, width, height, fps, preview, onStarte
 
   return (
     <Camera
+      ref={cam}
       style={preview ? { width: preview, height: preview } : { position: 'absolute', width: 1, height: 1, opacity: 0 }}
       device={device}
       isActive={running}
@@ -490,7 +538,7 @@ function PpgRung({ device, running, torch, width, height, fps, preview, onStarte
         ppgTrace.patchAttempt({ resolved: size });
         ppgTrace.mark('format-chosen', size);
       }}
-      onStarted={onStarted}
+      onStarted={started}
       onError={onError}
     />
   );

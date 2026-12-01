@@ -482,6 +482,17 @@ old web app so old `export.json` files import directly.
   platforms), and the repair runs once more under `sleepStitchRepaired2`. The
   Journal's Sleep tile shows time ASLEEP for a staged night (`stagesForWindow`);
   the sleep GRADE still reads bed→wake, deliberately unchanged.
+  **iOS never stitches ACROSS sources either** (2.1, `summarizeNight`): it
+  used to union every app's samples, so a second sleep app (Bevel) writing the
+  same night as the watch stretched it at both ends (a 4h night filed as
+  10h 6m), and the year backfill, bucketing by END, let a sample begun the
+  previous morning set bedtime (filed 5:42am to 5:22am, "23h 40m"). Each source
+  is now summarized alone and one is the night: the Apple Watch first (Apple's
+  default priority, which the API cannot read), then a staged source, then the
+  most sleep. `groupNights` drops a sample that began before its window, as
+  the per-day read's strict predicate does. `repairMixedSourceNights`
+  (`sleepSourceRepaired`) re-reads filed nights once, since `sleepToFile`
+  only accepts a LONGER night and these were too long.
 - **An imported HRV reading only counts if it carries ≥ 4 min of real RR.**
   Health stores are full of short HRV samples (the watch's passive ~1-minute
   background measurement, a truncated Breathe session, another app's RMSSD
@@ -2645,6 +2656,35 @@ old web app so old `export.json` files import directly.
   watchdog (no `onInitialized` in 5s, no frames in 4s), since the failures that
   strand a user are the silent ones. A rung that binds at 30 fps coarsens RR
   timing but still produces a reading.
+- **On Android the camera's exposure is CONTROLLED during a reading, and only
+  while no pulse is being read** (`lib/ppg/exposure.ts`, pure + tested; wired
+  in `ppg/camera.ts`, driven through the controller in `ppg/CameraView.tsx`).
+  It used to run free. The fault log for Nov 15 - Dec 1 had 24% of Android
+  camera attempts filed against 43% on iOS, with a shape of its own: a "lock"
+  followed by a reading holding no beats (`seg0 raw<25`), and about a hundred
+  full-length readings refused for `jitter`. Two things an unattended camera
+  does to a fingertip scene fit that: auto-exposure meters a pure-red frame as
+  dark and drives red to 255, where a pixel cannot pulse; and exposure and
+  white balance keep re-adjusting, which moves the whole frame at once and
+  survives any amount of pixel averaging. So the worklet also counts CLIPPED
+  red pixels, and `decideExposure` steps the compensation index down out of
+  clipping (a bounded search, `EXPOSURE_MAX_MOVES`, never above 0) and then
+  locks exposure + white balance (`focusTo` with `adaptiveness: 'locked'`,
+  modes AE and AWB, never AF). **Every action needs `searching`** (finger on,
+  pulse out of 'good' past its grace), so a phone that already reads is never
+  touched, and a refused call switches that half off for the reading. An action
+  drops the detector's buffers and skips `EXPOSURE_SETTLE_MS` of frames: a step
+  in brightness is not a heartbeat. Calls go through the controller with their
+  own catch, never the `exposure` prop, whose errors land in `onError` and
+  would be read as a rung failing to bind. iOS is untouched until measured.
+  **Each camera stream also files one `ppg.signal` row by phone MODEL**
+  (`streamSignature`: `SM-S937U good<25 clip ev-10 locked 30fps`), an EVENT in
+  both dashboards' event-tag lists, because `hrv.*` cannot say which phone or
+  why and a pulse that never locks in the setup card starts no reading and so
+  reached no counter at all. The support dump's SESSION block carries the same
+  levels. **Written from the library source and the fault log, not yet run on a
+  phone**: the test is the same finger on a Samsung before and after, reading
+  `red clipped` and `exposure` in the dump. JS only.
 - **A frame the camera will not hand over is caught, counted, and then stopped
   asking for.** The camera is **VisionCamera 5** (the Nitro rewrite): a frame
   processor is a callback on a `CameraFrameOutput` (`useFrameOutput`), run on
