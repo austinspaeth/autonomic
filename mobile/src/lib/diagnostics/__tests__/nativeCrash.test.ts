@@ -1,5 +1,5 @@
 import {
-  NATIVE_CRASH_TAG, NATIVE_EXIT_TAG, NATIVE_HANG_TAG, NATIVE_SWALLOWED_TAG, isFatalNativeCrash, type NativeCrash, describeNativeCrash, parseNativeCrashes, tagForNativeCrash,
+  NATIVE_BG_CRASH_TAG, NATIVE_BG_HANG_TAG, NATIVE_CRASH_TAG, NATIVE_EXIT_TAG, NATIVE_HANG_TAG, NATIVE_SWALLOWED_TAG, isFatalNativeCrash, type NativeCrash, describeNativeCrash, parseNativeCrashes, tagForNativeCrash,
 } from '../nativeCrash';
 import { redactMessage } from '../../errorReport';
 
@@ -195,4 +195,41 @@ test('an exit tally parses as exit, under its own non-fatal tag', () => {
   expect(c.kind).toBe('exit');
   expect(tagForNativeCrash(c)).toBe(NATIVE_EXIT_TAG);
   expect(isFatalNativeCrash(c)).toBe(false);
+});
+
+// A process iOS launched with no scene (HealthKit delivery, a BGTask) is
+// labelled by CrashLog.swift from modules/background-launch's pid ledger.
+describe('background launches', () => {
+  const row = (extra: object) => parseNativeCrashes(JSON.stringify([{
+    at: 1, kind: 'crash', source: 'metrickit', type: 'SIGTRAP',
+    message: 'Namespace SIGNAL | Autonomic +0xe3e4', version: '2.0.0', ...extra,
+  }]))[0];
+
+  test('a background crash files under its own tag and stays fatal', () => {
+    const c = row({ launch: 'background' });
+    expect(c.launch).toBe('background');
+    expect(tagForNativeCrash(c)).toBe(NATIVE_BG_CRASH_TAG);
+    expect(isFatalNativeCrash(c)).toBe(true);
+    expect(describeNativeCrash(c)).toBe('SIGTRAP: Namespace SIGNAL | Autonomic +0xe3e4 [v2.0.0]');
+  });
+
+  test('a background hang files under its own non-fatal tag', () => {
+    const c = row({ kind: 'hang', type: 'Hang', launch: 'background' });
+    expect(tagForNativeCrash(c)).toBe(NATIVE_BG_HANG_TAG);
+    expect(isFatalNativeCrash(c)).toBe(false);
+  });
+
+  test('opened later keeps the ordinary tag and says so in the message', () => {
+    const c = row({ launch: 'background-opened' });
+    expect(tagForNativeCrash(c)).toBe(NATIVE_CRASH_TAG);
+    expect(describeNativeCrash(c)).toMatch(/\[bg launch, opened\]$/);
+    expect(redactMessage(describeNativeCrash(c))).toContain('[bg launch, opened]');
+  });
+
+  test('no label, or an unknown one, is an ordinary crash', () => {
+    expect(tagForNativeCrash(row({}))).toBe(NATIVE_CRASH_TAG);
+    const odd = row({ launch: 'sideways' });
+    expect(odd.launch).toBeUndefined();
+    expect(tagForNativeCrash(odd)).toBe(NATIVE_CRASH_TAG);
+  });
 });

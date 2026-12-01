@@ -76,6 +76,12 @@ final class BackgroundLaunch: NSObject, AppControllerDelegate {
 
   func arm(launchOptions: [UIApplication.LaunchOptionsKey: Any]?) {
     self.launchOptions = launchOptions
+    // A scene connecting later turns a background launch into one the user
+    // opened; the ledger notes it so a crash after that is not filed as a
+    // background crash.
+    NotificationCenter.default.addObserver(
+      forName: UIScene.willConnectNotification, object: nil, queue: .main
+    ) { _ in BackgroundLaunchLedger.noteOpened() }
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.grace) { [weak self] in
       self?.evaluate()
     }
@@ -132,6 +138,9 @@ final class BackgroundLaunch: NSObject, AppControllerDelegate {
       outcome = "development client: left alone"
       return
     }
+    // Recorded BEFORE anything below runs: the crash this ledger exists to
+    // label (2.0.0's nil dev menu trap) happened inside the start itself.
+    BackgroundLaunchLedger.noteBackground()
 
     AppController.initializeWithoutStarting()
     let controller = AppController.sharedInstance
@@ -217,6 +226,56 @@ final class BackgroundLaunch: NSObject, AppControllerDelegate {
     )
     startedHost = true
     outcome = "started the React host (\(why))"
+  }
+}
+
+/**
+ * Which processes were launched in the background, so a crash in one can be
+ * filed as a BACKGROUND crash (`native.bgCrash`).
+ *
+ * MetricKit reports a crash on the launch AFTER it, with the crashed
+ * process's pid (`MXMetaData.pid`, iOS 17+) and nothing about whether a scene
+ * was ever up. So each process this class finds scene-less writes its pid
+ * here, and `CrashLog.swift` (modules/app-env) reads the list when it writes a
+ * row. A plain UserDefaults key rather than an import, so neither module needs
+ * the other to build; THE KEY IS DUPLICATED THERE, move both.
+ *
+ * Small and short-lived on purpose: a crash is delivered within about a day,
+ * and pids are eventually reused, so entries older than `maxAgeMs` go.
+ */
+enum BackgroundLaunchLedger {
+  static let key = "care.autonomic.backgroundLaunchPids"
+  private static let maxEntries = 30
+  private static let maxAgeMs: Double = 14 * 24 * 3600 * 1000
+
+  private static var nowMs: Double { Date().timeIntervalSince1970 * 1000 }
+
+  static func noteBackground() {
+    let pid = Int(getpid())
+    var list = read().filter { ($0["pid"] as? Int) != pid }
+    list.append(["pid": pid, "at": nowMs, "opened": false])
+    write(list)
+  }
+
+  /// A scene connected: if THIS process is in the ledger, it is no longer a
+  /// pure background launch.
+  static func noteOpened() {
+    let pid = Int(getpid())
+    var list = read()
+    guard let i = list.firstIndex(where: { ($0["pid"] as? Int) == pid }),
+      (list[i]["opened"] as? Bool) != true else { return }
+    list[i]["opened"] = true
+    write(list)
+  }
+
+  private static func read() -> [[String: Any]] {
+    let cutoff = nowMs - maxAgeMs
+    return ((UserDefaults.standard.array(forKey: key) as? [[String: Any]]) ?? [])
+      .filter { (($0["at"] as? Double) ?? 0) >= cutoff }
+  }
+
+  private static func write(_ list: [[String: Any]]) {
+    UserDefaults.standard.set(Array(list.suffix(maxEntries)), forKey: key)
   }
 }
 

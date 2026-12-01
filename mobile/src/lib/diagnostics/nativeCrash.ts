@@ -54,6 +54,11 @@ export interface NativeCrash {
   /** Who wrote the row. MetricKit's `at` is a window, so a trail is matched
    *  to it by session rather than by time. */
   source?: 'java' | 'metrickit';
+  /** iOS: how the crashed process was launched, when known (MetricKit pid
+   *  matched against modules/background-launch's ledger). `background` = iOS
+   *  started it with no scene and none ever connected; `background-opened` =
+   *  the user opened it later. Absent = an ordinary launch or unknown. */
+  launch?: 'background' | 'background-opened';
 }
 
 /**
@@ -97,11 +102,26 @@ export const NATIVE_EXIT_TAG = 'native.exit';
  */
 export const NATIVE_SWALLOWED_TAG = 'native.swallowed';
 
-export const tagForNativeCrash = (c: NativeCrash): string =>
-  c.kind === 'hang' ? NATIVE_HANG_TAG
+/**
+ * A crash (or hang) in a process iOS launched in the BACKGROUND and nobody
+ * ever opened: HealthKit background delivery, a BGTask — the path that runs
+ * pacing alerts and the background widget refresh, where 2.0.0 trapped on
+ * every launch and nobody could see it. Their own tags so they can be
+ * tracked as one row family; fatality is the `fatal` flag, not the tag, so a
+ * background crash still wears the CRASH pill and sends the push. A process
+ * launched in the background and opened LATER keeps the ordinary tag (the
+ * crash may have happened with the app on screen) and says so in its message.
+ */
+export const NATIVE_BG_CRASH_TAG = 'native.bgCrash';
+export const NATIVE_BG_HANG_TAG = 'native.bgHang';
+
+export const tagForNativeCrash = (c: NativeCrash): string => {
+  const bg = c.launch === 'background';
+  return c.kind === 'hang' ? (bg ? NATIVE_BG_HANG_TAG : NATIVE_HANG_TAG)
     : c.kind === 'exit' ? NATIVE_EXIT_TAG
       : c.kind === 'swallowed' ? NATIVE_SWALLOWED_TAG
-        : NATIVE_CRASH_TAG;
+        : bg ? NATIVE_BG_CRASH_TAG : NATIVE_CRASH_TAG;
+};
 
 /** Did the process actually die from this? A hang recovered, an exit tally
  *  describes a window already over, and a swallowed exception is one the
@@ -141,7 +161,8 @@ export function describeNativeCrash(c: NativeCrash): string {
   const causeBody = [causeType, (c.causeMessage || '').trim()].filter(Boolean).join(': ');
   const cause = causeBody ? ` (cause: ${causeBody})` : '';
   const version = c.version ? ` [v${c.version}]` : '';
-  const line = (head + cause + version).replace(/\s+/g, ' ').trim() || 'unknown native crash';
+  const opened = c.launch === 'background-opened' ? ' [bg launch, opened]' : '';
+  const line = (head + cause + version + opened).replace(/\s+/g, ' ').trim() || 'unknown native crash';
   return line.length > MAX_DESCRIPTION ? `${line.slice(0, MAX_DESCRIPTION - 1)}…` : line;
 }
 
@@ -179,6 +200,7 @@ export function parseNativeCrashes(raw: string | null | undefined): NativeCrash[
       kind: r.kind === 'hang' || r.kind === 'exit' || r.kind === 'swallowed' ? r.kind : 'crash',
       version: str(r.version),
       source: r.source === 'metrickit' ? 'metrickit' : 'java',
+      launch: r.launch === 'background' || r.launch === 'background-opened' ? r.launch : undefined,
     };
     // A row carrying no identifying text at all describes nothing and would
     // report as "unknown native crash", which is a row on the dashboard that

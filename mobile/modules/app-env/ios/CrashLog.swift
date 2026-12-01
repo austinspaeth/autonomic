@@ -135,6 +135,7 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber {
 
   private static func crashRow(_ c: MXCrashDiagnostic, at: Int) -> [String: Any] {
     var row: [String: Any] = ["at": at, "kind": "crash", "source": "metrickit"]
+    if let launch = launchKind(c) { row["launch"] = launch }
     row["type"] = signalName(c.signal?.intValue) ?? machName(c.exceptionType?.intValue) ?? "Crash"
     row["version"] = clip(c.applicationVersion)
 
@@ -163,6 +164,7 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber {
 
   private static func hangRow(_ h: MXHangDiagnostic, at: Int) -> [String: Any] {
     var row: [String: Any] = ["at": at, "kind": "hang", "source": "metrickit", "type": "Hang"]
+    if let launch = launchKind(h) { row["launch"] = launch }
     row["version"] = clip(h.applicationVersion)
     let seconds = Int(h.hangDuration.converted(to: .seconds).value.rounded())
     var parts = ["main thread hung \(seconds)s"]
@@ -172,6 +174,27 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber {
     }
     row["message"] = clip(parts.joined(separator: " | "))
     return row
+  }
+
+  /** Written by modules/background-launch (`BackgroundLaunchLedger`): the
+   *  pids of processes iOS launched with no scene. SAME KEY there; move both. */
+  private static let backgroundLaunchKey = "care.autonomic.backgroundLaunchPids"
+
+  /**
+   * How the crashed process was launched, when it is known: `background` for
+   * a process iOS started with no scene that never got one (HealthKit
+   * delivery, a BGTask), `background-opened` for one the user opened later.
+   * Nil for an ordinary launch, before iOS 17 (no pid), or when MetricKit
+   * could not say (pid -1) — unknown, never assumed foreground.
+   */
+  private static func launchKind(_ d: MXDiagnostic) -> String? {
+    guard #available(iOS 17.0, *) else { return nil }
+    let pid = Int(d.metaData.pid)
+    guard pid > 0,
+      let list = UserDefaults.standard.array(forKey: backgroundLaunchKey) as? [[String: Any]],
+      let entry = list.last(where: { ($0["pid"] as? Int) == pid })
+    else { return nil }
+    return (entry["opened"] as? Bool) == true ? "background-opened" : "background"
   }
 
   /**
