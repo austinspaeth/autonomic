@@ -77,6 +77,10 @@ const DAY = {
 };
 jest.mock('../../../store/store', () => ({
   loadIssue: { kind: 'corrupt' },
+  storeLoadFacts: () => ({
+    key: 'found', keyError: null, encrypted: true, plain: false, fileA: 2_097_152, fileB: 2_097_152, keysA: 1,
+    marker: 'clean', writing: null, slot: 'b', how: 'marker', fellBack: false, attempts: 1, settledAfterMs: 40,
+  }),
   storageStats: () => ({ journalBytes: 402_000, waveformCount: 12, waveformBytes: 900_000, encrypted: true, orphanWaveforms: 1 }),
   getState: () => ({
     version: 1,

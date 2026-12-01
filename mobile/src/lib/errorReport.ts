@@ -225,14 +225,110 @@ const sizeBand = (n: number): string =>
  * in hand, which splits "the data is unreadable" from "the data is gone".
  */
 export function vanishMessage(v: {
-  kind: 'fresh' | 'corrupt';
+  kind: 'fresh' | 'corrupt' | 'locked' | 'keyLost';
   snapshots: number;
   newestAgeDays: number;
   days: number;
   encrypted: boolean;
+  /** How the key read went at LOAD time. `enc` alone could not say: it used to
+   *  be read when the report was built, long after the journal had loaded. */
+  key?: string;
+  /** The write marker as found at launch: none / clean / writing. */
+  marker?: string;
+  /** The copy that was used, when one was. */
+  slot?: string | null;
 }): string {
   const age = v.newestAgeDays <= 0 ? '0d' : v.newestAgeDays >= 30 ? '30d+' : `${Math.round(v.newestAgeDays)}d`;
-  return `${v.kind} snaps${Math.min(99, Math.max(0, v.snapshots))} newest${age} had${sizeBand(v.days)} enc${v.encrypted ? 1 : 0}`;
+  const head = `${v.kind} snaps${Math.min(99, Math.max(0, v.snapshots))} newest${age} had${sizeBand(v.days)} enc${v.encrypted ? 1 : 0}`;
+  // Absent on a caller that knows nothing more, so the old signature is
+  // byte-identical for it.
+  if (v.key == null && v.marker == null) return head;
+  return `${head} key:${word(v.key)} mark:${word(v.marker)} copy:${word(v.slot)}`;
+}
+
+/** One short lowercase token, so nothing free-form can reach a signature. */
+const word = (s: unknown): string => {
+  const w = String(s ?? '').replace(/[^A-Za-z0-9.]/g, '').slice(0, 12);
+  return w || '-';
+};
+
+/** A store file's size as a band. MMKV files only ever double, so these are
+ *  the sizes there are. */
+const fileBand = (bytes: number | null | undefined): string => {
+  if (bytes == null) return '?';
+  if (bytes <= 0) return '0';
+  const kb = bytes / 1024;
+  if (kb < 64) return '<64k';
+  if (kb < 1024) return '<1m';
+  const mb = kb / 1024;
+  return mb < 2 ? '1m' : mb < 4 ? '2m' : mb < 8 ? '4m' : mb < 16 ? '8m' : '16m+';
+};
+
+const sinceBand = (ms: number | null | undefined): string => {
+  if (ms == null || !Number.isFinite(ms)) return '?';
+  const s = ms / 1000;
+  return s < 5 ? '<5s' : s < 60 ? '<1m' : s < 3600 ? '<1h' : '1h+';
+};
+
+/**
+ * The second row of a vanish, `store.vanishedWhy`: everything about the
+ * STORAGE and the LAUNCH that could separate the causes, and nothing about the
+ * journal. Its own row for the reason `crash.where` is one: folded into the
+ * first it would run past the message cap and split one event into a signature
+ * per phone.
+ *
+ * Reads as: the two copies' files, the keys left in copy A, how the launch
+ * began, how long the process had been alive when the load settled and after
+ * how many tries, the version before this one and how many launches this
+ * version has had (`run1` is the first launch after an update), and the last
+ * abnormal exit the OS reported.
+ */
+export function vanishWhyMessage(v: {
+  kind: string;
+  fileA: number | null;
+  fileB: number | null;
+  keysA: number | null;
+  keyError?: string | null;
+  launch?: string | null;
+  settledAfterMs?: number | null;
+  attempts?: number | null;
+  prevVersion?: string | null;
+  launches?: number | null;
+  lastExit?: string | null;
+}): string {
+  const runs = v.launches == null ? '?' : v.launches >= 3 ? '3+' : String(Math.max(1, v.launches));
+  const tries = v.attempts == null ? '?' : v.attempts >= 3 ? '3+' : String(Math.max(1, v.attempts));
+  const parts = [
+    word(v.kind),
+    `a:${fileBand(v.fileA)}`,
+    `b:${fileBand(v.fileB)}`,
+    `keys${v.keysA == null ? '?' : Math.min(9, Math.max(0, v.keysA))}`,
+    ...(v.keyError ? [`kerr:${word(v.keyError)}`] : []),
+    `launch:${word(v.launch)}`,
+    `up${sinceBand(v.settledAfterMs)}`,
+    `try${tries}`,
+    `prev:${word(v.prevVersion)}`,
+    `run${runs}`,
+    `exit:${word(v.lastExit)}`,
+  ];
+  return parts.join(' ');
+}
+
+/**
+ * The message for `store.interrupted`: launch found the marker of a journal
+ * write that never finished, or had to pass over the copy the marker named.
+ * With two copies this is a save that was cut off and COST NOTHING, which is
+ * exactly why it is worth counting: it is the event that used to empty a
+ * journal, now visible at the rate it really happens.
+ */
+export function interruptedMessage(v: {
+  writing: string | null;
+  used: string | null;
+  fellBack: boolean;
+  how: string;
+  key: string;
+}): string {
+  return `writing:${word(v.writing)} used:${word(v.used)} ${v.fellBack ? 'fellback' : 'held'} by:${word(v.how)} key:${word(v.key)}`;
 }
 
 /* ------------------------------------------------------------------- wire */

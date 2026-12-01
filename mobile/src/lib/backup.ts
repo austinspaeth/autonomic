@@ -16,14 +16,18 @@
  * covered by iOS file protection / whole-disk encryption and, in iCloud
  * backups, by Apple's backup encryption. The privacy policy discloses this.
  */
+import { AppState } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
-import { getState, replaceState, serializeState } from '../store/store';
+import { getState, replaceState, serializeState, storeBlocked } from '../store/store';
 import { todayKey } from './dates';
+import { runAfterInteractions } from './defer';
 import { logError } from './diagnostics/errorLog';
+import { BACKGROUND_SNAPSHOT_STALE_DAYS, NAME_RE, snapshotOwed } from './backupDue';
 import { clearJournalVanished, journalVanished } from './vanish';
 
+export { BACKGROUND_SNAPSHOT_STALE_DAYS };
+
 const KEEP = 5;
-const NAME_RE = /^autonomic-backup-\d{4}-\d{2}-\d{2}\.json$/;
 
 const backupDir = () =>
   FileSystem.documentDirectory ? `${FileSystem.documentDirectory}backups` : null;
@@ -49,17 +53,45 @@ async function largestSnapshot(dir: string, names: string[]): Promise<string | n
   return best;
 }
 
-export async function runDailyBackup(): Promise<void> {
+let running: Promise<void> | null = null;
+let watching = false;
+
+/**
+ * Take today's snapshot if one is owed. Called on launch, on every return to
+ * the foreground (a process can live for days, and launch-only meant a phone
+ * that was never cold-started kept its newest snapshot from last week), and
+ * from the background wake-up with `staleDays`.
+ */
+export function runDailyBackup(opts?: { staleDays?: number }): Promise<void> {
+  if (!watching) {
+    watching = true;
+    try {
+      // Deferred like the launch call: the snapshot is one long synchronous
+      // stringify, and a return to the app should not pay for it up front.
+      AppState.addEventListener('change', (next) => {
+        if (next === 'active') runAfterInteractions(() => { void runDailyBackup(); });
+      });
+    } catch { /* no AppState here */ }
+  }
+  if (running) return running;
+  running = snapshotNow(opts).finally(() => { running = null; });
+  return running;
+}
+
+async function snapshotNow(opts?: { staleDays?: number }): Promise<void> {
   try {
     const dir = backupDir();
     if (!dir) return; // no document directory on this platform (e.g. web)
+    // A journal that has not been LOADED is not an empty journal, and its
+    // blank stand-in must never be snapshotted as though it were.
+    if (storeBlocked()) return;
     if (!Object.keys(getState().days).length) return; // nothing to back up yet
 
     await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
     const existing = (await FileSystem.readDirectoryAsync(dir)).filter((n) => NAME_RE.test(n));
 
     const today = `autonomic-backup-${todayKey()}.json`;
-    if (existing.includes(today)) return; // already snapshotted today
+    if (!snapshotOwed(existing, todayKey(), opts?.staleDays)) return;
 
     await FileSystem.writeAsStringAsync(`${dir}/${today}`, serializeState());
 

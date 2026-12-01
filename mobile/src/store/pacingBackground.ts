@@ -42,6 +42,7 @@ import { logError } from '../lib/diagnostics/errorLog';
 import { healthKitAsked } from '../lib/health';
 import { syncNotificationPermission } from '../lib/reminders';
 import { syncWidgetsNow } from '../lib/widgets';
+import { BACKGROUND_SNAPSHOT_STALE_DAYS, runDailyBackup } from '../lib/backup';
 import { refreshDayLoad } from './budget';
 import { checkPacingAlerts } from './pacingAlerts';
 import { samplePressure } from './pressure';
@@ -153,6 +154,10 @@ export function runPacingBackgroundCheck(): Promise<void> {
       await syncWidgetsNow();
       // The debounce timer may never fire before the process is suspended.
       flushSave();
+      // A phone that is woken for days without being opened takes no snapshot
+      // on launch, so the newest one ages while the journal keeps changing.
+      // Last, after the journal is on disk, and only when one is days overdue.
+      await runDailyBackup({ staleDays: BACKGROUND_SNAPSHOT_STALE_DAYS });
     } catch (e) {
       logError('pacing.background', e);
     } finally {

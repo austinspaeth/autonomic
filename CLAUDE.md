@@ -742,6 +742,53 @@ old web app so old `export.json` files import directly.
   the Keychain was locked, started empty, and stamped it when the user typed
   one entry — always newer than the real journal in `secure`. A journal with
   fewer logged days now never overwrites one with more, whatever its timestamp.
+- **The journal is TWO copies in two MMKV files, written alternately, and a
+  journal that cannot be opened is NOT an empty journal.** The vanish above was
+  reproduced against the real MMKV core (a harness that SIGKILLs a writer at a
+  random instant): a store holding ONE key is overwritten in place from offset 0
+  on every `set`, with the CRC written last (`doOverrideDataWithKey`), so a kill
+  anywhere inside a save leaves data and CRC disagreeing and the next open
+  discards the file. 295 of 300 kills emptied the store. It is every save, not a
+  rare rewrite, and two KEYS in one file do not fix it (35 of 300 still lost the
+  journal), which is why the second copy is a second FILE: copy A is
+  `autonomic.secure`, the file every earlier build used, copy B is
+  `autonomic.secure.b`, and `autonomic.journal.marker` says which is current and
+  whether a write was in flight. `lib/journalSlots.ts` (pure + tested) is the
+  rules; `store/store.ts` is the wiring. Order per save: marker "writing
+  target, stamp S" → the copy that is NOT the newest → marker "current". A
+  marker left "writing" at launch is resolved by the STAMP it recorded, never by
+  comparing clocks, and files `store.interrupted` (a save that was cut off and
+  cost nothing). **There is no migration to run**: the journal on a phone IS
+  copy A, loading writes nothing, the first save lands in B, and an older build
+  still reads A. Nothing else may be stored beside the journal key (the recovery
+  blob moved to its own store): a second key changes MMKV's write path. Same
+  harness on this layout: 299 of 300 survived with one copy torn in 291, and the
+  one loss was a kill inside the first write of an install with nothing in it.
+  **The key has two rules of its own** (`lib/journalKey.ts`, pure + tested). A
+  key that cannot be READ (`threw`: a device not yet unlocked since restart, or
+  any Keychain failure) is not a missing key: no store is opened, plaintext
+  included, the app holds a blank stand-in that `persistNow` refuses to write,
+  and `retryStoreLoad` (every AppState change, a 5 s poll while blocked, and
+  RestoreGate) swaps the real journal in when the key reads. And a key is never
+  MADE while an encrypted journal is on disk (`missing`, read off the file's
+  first four bytes, which MMKV zeroes when it discards): an encrypted file
+  opened with a new key, or with none, reads as EMPTY and is overwritten by the
+  first write, which is also why the waveform sidecar now throws while the
+  stores are shut instead of opening its file without a key. `loadIssue` gained
+  `'locked'` and `'keyLost'` for these; RestoreGate waits out a locked key
+  (`UNLOCK_WAIT_TRIES`, counted only with the app on screen) and then offers a
+  way on. `startOverWithoutJournal` is the ONLY path that gives up on the
+  journal on disk and is only reached from a tap there: `keyLost` renames the
+  files `<name>.lost-<stamp>` (kept, never deleted) and makes a key; `locked`
+  touches nothing and runs on the plaintext ids, remembered in the flags MMKV
+  until the key reads again. **`enc` in `store.vanished` used to be read when
+  the report was built**, so `enc1` never proved the key was in hand at load;
+  it is now what the journal actually opened on, beside `key:` / `mark:` /
+  `copy:`, and a second row `store.vanishedWhy` carries the files' size bands,
+  the launch kind, the previous app version and `run1` for a first launch after
+  an update (`lib/storeMemory.ts`). Snapshots are also taken on every return to
+  the foreground and, from the background wake-up, once the newest is
+  `BACKGROUND_SNAPSHOT_STALE_DAYS` old (`lib/backupDue.ts`). JS only.
 - **The orphan sweep is the most destructive thing the app does unprompted, so
   it is gated three ways.** `pruneWaveforms` is a mark-and-sweep whose ROOT SET
   is the journal (`waveformIds`): anything in the sidecar the journal does not

@@ -24,7 +24,7 @@ import { appInfo, describeError, platformInfo } from './env';
 import { describeTrail } from './breadcrumbs';
 import { getErrorLog } from './errorLog';
 import type { AppDiagnostics, Rows } from './appReport';
-import { getState, loadIssue, storageStats } from '../../store/store';
+import { getState, loadIssue, storageStats, storeLoadFacts } from '../../store/store';
 import { getIapState } from '../../store/iap';
 import { getTier, getTrialDaysLeft, hasAccessGrant } from '../../store/tier';
 import { isPingExcluded } from '../../store/ping';
@@ -453,6 +453,7 @@ async function watchRows(): Promise<Rows | null> {
 
 function storageRows(s: AppState): Rows {
   const st = storageStats();
+  const f = storeLoadFacts();
   return {
     encrypted: st.encrypted,
     'journal size': kb(st.journalBytes),
@@ -460,6 +461,14 @@ function storageRows(s: AppState): Rows {
     'waveform size': kb(st.waveformBytes),
     'orphan waveforms': st.orphanWaveforms,
     'launch load': loadIssue ? loadIssue.kind : 'ok',
+    // How the load went, since every way of losing a journal is silent: how
+    // the key read ended, which of the two copies was used and why, whether a
+    // write was in flight when the process last stopped, and the copies' files.
+    'key read': f ? (f.keyError ? `${f.key} (${f.keyError})` : f.key) : null,
+    'journal copy': f ? `${f.slot ?? 'none'} by ${f.how}${f.fellBack ? ', other copy passed over' : ''}` : null,
+    'write marker': f ? (f.writing ? `writing ${f.writing}` : f.marker) : null,
+    'copy files': f ? `a ${kb(f.fileA)} / b ${kb(f.fileB)}` : null,
+    'load attempts': f ? f.attempts : null,
     'last saved': s.meta?.lastUpdated ? daysAgo(s.meta.lastUpdated) : 'never',
     'last import': s.meta?.lastImport ? daysAgo(s.meta.lastImport.at) : 'never',   // name withheld
     'schema version': s.version,
@@ -476,7 +485,11 @@ function buildNotes(d: Omit<AppDiagnostics, 'notes'>): string[] {
   if (loadIssue?.kind === 'corrupt') {
     notes.push('The journal on disk could NOT be parsed at launch. The raw blob was stashed under the recovery key and the app started on an empty journal — this is the "all my data vanished" case, and it is recoverable.');
   }
-  if (!d.storage.encrypted) {
+  if (loadIssue?.kind === 'locked' || loadIssue?.kind === 'keyLost') {
+    notes.push(loadIssue.kind === 'locked'
+      ? 'The journal has NOT been loaded: its Keychain key could not be read. Nothing is being written. It loads as soon as the key reads (usually the first unlock after a restart).'
+      : 'The journal has NOT been loaded: its Keychain key is missing and an encrypted journal is still on disk. No new key was made and the files are untouched.');
+  } else if (!d.storage.encrypted) {
     notes.push('The Keychain was unavailable, so the journal is on the plaintext store rather than the encrypted one. Usually a restored-from-backup device before first unlock.');
   }
   if (d.journal['days logged'] === 0) {

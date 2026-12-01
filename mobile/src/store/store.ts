@@ -1,5 +1,7 @@
 /**
- * Single-object app state persisted to MMKV under `autonomic.journal.v1`.
+ * Single-object app state persisted to MMKV under `autonomic.journal.v1`, as
+ * TWO copies written alternately in separate files (src/lib/journalSlots.ts),
+ * so a save cut off by the process dying can only cost the copy being written.
  * Every mutation flows through `save()`, which stamps meta.lastUpdated — never
  * write MMKV directly. A tiny external store + useSyncExternalStore gives React
  * components a synchronous, always-current view.
@@ -20,7 +22,11 @@ import { buildCycleModel, getCycleModel as getCycleModelSafe, setCycleModel, typ
 import { SCHEMA_VERSION, assertImportVersion, blankDay, defaultState, isPlainObject, migrate } from '../lib/migrate';
 import { createDebouncedWriter } from '../lib/persist';
 import { logError } from '../lib/diagnostics/errorLog';
-import { migrateLegacyJournal } from '../lib/storeMigration';
+import { interruptedMessage } from '../lib/errorReport';
+import { migrateLegacyJournal, type KVStore } from '../lib/storeMigration';
+import { keyErrorWord, resolveKey, type KeyOutcome } from '../lib/journalKey';
+import { loadJournal, parseMarker, writeJournal, type Marker, type Slot } from '../lib/journalSlots';
+import { plainFallbackChosen, setPlainFallbackChosen } from '../lib/storeMemory';
 import { stampImportedHrvCoverage } from '../lib/hrvQuality';
 import { pruneDue } from '../lib/waveformPrune';
 import { lastPruneAt, noteWaveformPrune } from '../lib/waveformPruneMemory';
@@ -43,7 +49,9 @@ import {
 
 const STORAGE_KEY = 'autonomic.journal.v1';
 // Raw copy of a blob loadState() could not honor (newer schema, or unparseable),
-// stashed before the normalized state overwrites the original on the next save().
+// stashed before the normalized state overwrites the original on a later save.
+// It lives in its OWN store: a second key beside the journal would switch that
+// file from MMKV's single-key path to its append-and-rewrite path.
 const RECOVERY_KEY = 'autonomic.journal.v1.recovery';
 
 /* ---------- encryption at rest ----------
@@ -57,6 +65,11 @@ const RECOVERY_KEY = 'autonomic.journal.v1.recovery';
 const KEYCHAIN_ENTRY = 'autonomic.mmkv.key';
 const LEGACY_ID = 'autonomic';
 const SECURE_ID = 'autonomic.secure';
+/** The second copy's file. See src/lib/journalSlots.ts for why it is a file. */
+const SLOT_B = '.b';
+const MARKER_ID = 'autonomic.journal.marker';
+const MARKER_KEY = 'm';
+const RECOVERY_SUFFIX = '.recovery';
 
 // Both modules were added after the first shipped binaries. A static `import`
 // throws at module load on any binary that predates them (old dev clients,
@@ -80,65 +93,258 @@ try {
   // sync file API unavailable — migration still runs, remnants stay until it is
 }
 
+/** A file in react-native-mmkv's directory (`<Documents>/mmkv`), or null when
+ *  the sync file API is missing. */
+function mmkvFile(name: string) {
+  if (!FSNext) return null;
+  try {
+    return new FSNext.File(FSNext.Paths.document, 'mmkv', name);
+  } catch {
+    return null;
+  }
+}
+
+/** Size of a store's file in bytes: 0 when absent, null when it cannot be read. */
+function mmkvFileSize(id: string): number | null {
+  const f = mmkvFile(id);
+  if (!f) return null;
+  try { return f.exists ? (f.size ?? 0) : 0; } catch { return null; }
+}
+
+/**
+ * Does this MMKV file hold anything? Null when it cannot be known.
+ *
+ * A store's file is never empty on disk (MMKV allocates a page on open and
+ * never shrinks), so size alone says nothing. The first four bytes are the
+ * length of the data in it, in the clear even for an encrypted store, and MMKV
+ * zeroes them when it discards a file. So a file MMKV already threw away, or
+ * one "Clear all data" emptied, reads as holding nothing here.
+ */
+function mmkvFileHoldsData(id: string): boolean | null {
+  const f = mmkvFile(id);
+  if (!f) return null;
+  try {
+    if (!f.exists) return false;
+    if (!(f.size ?? 0)) return false;
+    try {
+      const h = f.open();
+      try {
+        const head = h.readBytesSync(4);
+        if (head.length === 4) return (head[0] | head[1] | head[2] | head[3]) !== 0;
+      } finally {
+        h.close();
+      }
+    } catch {
+      // No handle API in this binary: a file with bytes in it counts as data.
+    }
+    return true;
+  } catch {
+    return null;
+  }
+}
+
 /** Best-effort handle on the legacy store's on-disk files (react-native-mmkv
- * keeps stores under `<Documents>/mmkv`). Lets kv() skip the migration once the
+ * keeps stores under `<Documents>/mmkv`). Lets the open skip the migration once the
  * plaintext files are gone, and scrub the remnants clearAll() leaves in the
  * mmap page — deleted only after migrateLegacyJournal says they're disposable. */
 function legacyStoreFiles(): { exists: boolean; remove(): void } | null {
   if (!FSNext) return null;
   try {
-    const { File, Paths } = FSNext;
-    const files = [LEGACY_ID, `${LEGACY_ID}.crc`].map((n) => new File(Paths.document, 'mmkv', n));
+    const names = [LEGACY_ID, LEGACY_ID + SLOT_B, `${MARKER_ID}.plain`];
+    const files = names.flatMap((n) => [mmkvFile(n), mmkvFile(`${n}.crc`)]).filter((f) => !!f);
+    const main = [mmkvFile(LEGACY_ID), mmkvFile(LEGACY_ID + SLOT_B)];
     return {
-      exists: files[0].exists,
-      remove: () => files.forEach((f) => { try { f.delete(); } catch { /* already gone */ } }),
+      exists: main.some((f) => !!f && f.exists),
+      remove: () => files.forEach((f) => { try { if (f && f.exists) f.delete(); } catch { /* already gone */ } }),
     };
   } catch {
     return null;
   }
 }
 
-function encryptionKey(): string | null {
-  if (!SecureStore || !getRandomBytes) return null;
-  try {
-    const opts = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
-    const existing = SecureStore.getItem(KEYCHAIN_ENTRY, opts);
-    if (existing) return existing;
+/* ---------- the key ----------
+ * `resolveKey` (src/lib/journalKey.ts, pure + tested) holds the two rules: a
+ * key that cannot be READ is not a missing key, and a key is never made while
+ * an encrypted journal is on disk. Only a key actually in hand is cached, so a
+ * locked device is asked again on the next attempt. */
+let keyOutcome: KeyOutcome | null = null;
+let cachedKey: string | null = null;
+
+function currentKey(): KeyOutcome {
+  if (cachedKey && keyOutcome) return keyOutcome;
+  const ss = SecureStore;
+  const rnd = getRandomBytes;
+  const opts = ss ? { keychainAccessible: ss.AFTER_FIRST_UNLOCK } : undefined;
+  const o = resolveKey({
+    available: !!ss && !!rnd,
+    read: () => ss!.getItem(KEYCHAIN_ENTRY, opts),
+    write: (key) => ss!.setItem(KEYCHAIN_ENTRY, key, opts),
     // MMKV caps encryption keys at 16 bytes; 16 chars over 64 symbols = 96 bits.
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-    const key = Array.from(getRandomBytes(16), (b) => chars[b % 64]).join('');
-    SecureStore.setItem(KEYCHAIN_ENTRY, key, opts);
-    return key;
-  } catch {
-    return null; // Keychain unavailable — fall back to the plaintext store
-  }
+    generate: () => {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+      return Array.from(rnd!(16), (b) => chars[b % 64]).join('');
+    },
+    encryptedJournalExists: () => {
+      const a = mmkvFileHoldsData(SECURE_ID);
+      const b = mmkvFileHoldsData(SECURE_ID + SLOT_B);
+      if (a || b) return true;
+      return a === null || b === null ? null : false;
+    },
+  });
+  keyOutcome = o;
+  cachedKey = o.kind === 'found' || o.kind === 'new' ? o.key : null;
+  return o;
 }
 
-let mmkv: MMKV | null = null;
-function kv(): MMKV {
-  if (mmkv) return mmkv;
-  const key = encryptionKey();
-  if (key) {
-    try {
-      const secure = new MMKV({ id: SECURE_ID, encryptionKey: key });
-      const legacyFiles = legacyStoreFiles();
-      if (!legacyFiles || legacyFiles.exists) {
-        try {
-          if (migrateLegacyJournal(new MMKV({ id: LEGACY_ID }), secure, STORAGE_KEY)) {
-            legacyFiles?.remove();
-          }
-        } catch {
-          // nothing readable to migrate
-        }
-      }
-      mmkv = secure;
-      return mmkv;
-    } catch {
-      // encrypted store unavailable — fall through to the legacy plaintext store
+/* ---------- the journal's stores ----------
+ * Two copies written alternately, each in its own file, plus a marker saying
+ * which is current (src/lib/journalSlots.ts). Copy A is the file every earlier
+ * build used, under the same id and key, so there is nothing to migrate: the
+ * journal already on a phone IS copy A, and the first save simply lands in B.
+ *
+ * The stores are either open or they are NOT, and "not" is a state the app
+ * stays in: no plaintext stand-in is opened and nothing is written. That used
+ * to be a silent fallback to the legacy plaintext store, which is how a
+ * process started before the first unlock showed an empty journal for the rest
+ * of its life. */
+type JournalStores = {
+  encrypted: boolean;
+  a: MMKV;
+  /** Opened on first use: a launch that reads a clean marker never needs it. */
+  b: () => MMKV;
+  marker: MMKV;
+  recovery: () => MMKV;
+};
+
+let stores: JournalStores | null = null;
+/** Why the stores are not open: the key could not be read ('locked'), or it
+ *  is gone while an encrypted journal is on disk ('keyLost'). */
+let blockedBy: 'locked' | 'keyLost' | null = null;
+let openError: string | null = null;
+/** The person chose to go on without the Keychain (startOverWithoutJournal). */
+let plainFallback = false;
+
+function lazy(make: () => MMKV): () => MMKV {
+  let v: MMKV | null = null;
+  return () => v || (v = make());
+}
+
+function buildStores(baseId: string, markerId: string, key: string | null): JournalStores {
+  const cfg = (id: string) => (key ? { id, encryptionKey: key } : { id });
+  return {
+    encrypted: !!key,
+    a: new MMKV(cfg(baseId)),
+    b: lazy(() => new MMKV(cfg(baseId + SLOT_B))),
+    marker: new MMKV({ id: markerId }),
+    recovery: lazy(() => new MMKV(cfg(baseId + RECOVERY_SUFFIX))),
+  };
+}
+
+const plainStores = () => buildStores(LEGACY_ID, `${MARKER_ID}.plain`, null);
+
+const slotStore = (s: JournalStores, slot: Slot): MMKV => (slot === 'a' ? s.a : s.b());
+
+function decodeJournal(raw: string): Record<string, unknown> {
+  const parsed = JSON.parse(raw);
+  if (!isPlainObject(parsed)) throw new Error('not a journal');
+  return parsed;
+}
+
+function stampOf(v: Record<string, unknown>): string {
+  const meta = v.meta;
+  const at = isPlainObject(meta) ? meta.lastUpdated : null;
+  return typeof at === 'string' ? at : '';
+}
+
+function readMarker(s: JournalStores): Marker | null {
+  try { return parseMarker(s.marker.getString(MARKER_KEY)); } catch { return null; }
+}
+
+const pickCopy = (s: JournalStores) => loadJournal({
+  marker: readMarker(s),
+  read: (slot) => slotStore(s, slot).getString(STORAGE_KEY),
+  decode: decodeJournal,
+  stampOf,
+});
+
+/** One save into whichever copy is NOT the newest, marker before and after. */
+function writeCopy(s: JournalStores, at: { slot: Slot | null; gen: number }, raw: string, stamp: string): Marker {
+  return writeJournal({
+    current: at.slot,
+    gen: at.gen,
+    raw,
+    stamp,
+    write: (slot, r) => slotStore(s, slot).set(STORAGE_KEY, r),
+    writeMarker: (r) => s.marker.set(MARKER_KEY, r),
+  });
+}
+
+/** The two-copy layout seen through the one-store shape `migrateLegacyJournal`
+ *  was written against, so the plaintext-to-encrypted move keeps its rules. */
+function asKVStore(s: JournalStores): KVStore {
+  return {
+    getString: () => pickCopy(s).raw,
+    set: (_k, v) => {
+      const cur = pickCopy(s);
+      let stamp = '';
+      try { stamp = stampOf(decodeJournal(v)); } catch { /* written as it is */ }
+      writeCopy(s, { slot: cur.slot, gen: cur.gen }, v, stamp);
+    },
+    clearAll: () => {
+      s.a.clearAll();
+      s.b().clearAll();
+      s.marker.clearAll();
+    },
+  };
+}
+
+/** Open the journal's stores, or say why not (`blockedBy`). Never throws. */
+function openStores(): JournalStores | null {
+  if (stores) return stores;
+  openError = null;
+  try {
+    const k = currentKey();
+    if (k.kind === 'unsupported') {
+      blockedBy = null;
+      return (stores = plainStores());
     }
+    if (k.kind === 'threw') {
+      // The one way onto the plaintext store now: the person was shown that
+      // the journal could not be opened and chose to go on without it.
+      if (plainFallback || plainFallbackChosen()) {
+        plainFallback = true;
+        blockedBy = null;
+        return (stores = plainStores());
+      }
+      blockedBy = 'locked';
+      return null;
+    }
+    if (k.kind === 'missing') {
+      blockedBy = 'keyLost';
+      return null;
+    }
+    const secure = buildStores(SECURE_ID, MARKER_ID, k.key);
+    if (plainFallbackChosen()) setPlainFallbackChosen(false);
+    plainFallback = false;
+    const legacyFiles = legacyStoreFiles();
+    if (!legacyFiles || legacyFiles.exists) {
+      try {
+        if (migrateLegacyJournal(asKVStore(plainStores()), asKVStore(secure), STORAGE_KEY)) {
+          legacyFiles?.remove();
+        }
+      } catch {
+        // nothing readable to migrate
+      }
+    }
+    blockedBy = null;
+    return (stores = secure);
+  } catch (e) {
+    // The encrypted store would not open with a key in hand. Not a reason to
+    // show an empty journal: stay shut and try again.
+    openError = keyErrorWord(e);
+    blockedBy = 'locked';
+    return null;
   }
-  mmkv = new MMKV({ id: LEGACY_ID });
-  return mmkv;
 }
 
 /* ---------- waveform sidecar ----------
@@ -146,21 +352,24 @@ function kv(): MMKV {
  * reading id: { rrRaw, sampledHr, sampledSdnn } — see src/lib/waveforms.ts.
  * Kept out of the journal instance so the journal's mmap file stays tiny, and
  * out of `state` so waveform history never sits in the JS heap. Reads happen
- * lazily (the HRV detail view); writes happen once, when a reading is saved. */
+ * lazily (the HRV detail view); writes happen once, when a reading is saved.
+ *
+ * It follows the journal's stores exactly: it THROWS while they are shut
+ * (every caller already treats the sidecar as best effort). It used to fall
+ * back to opening the same file with no key, and an encrypted MMKV file opened
+ * without its key reads as empty and is overwritten by the first write. */
 const WAVE_ID = 'autonomic.waveforms';
+const WAVE_PLAIN_ID = 'autonomic.waveforms.plain';
 let waveKv: MMKV | null = null;
 function wkv(): MMKV {
   if (waveKv) return waveKv;
-  const key = encryptionKey();
-  if (key) {
-    try {
-      waveKv = new MMKV({ id: WAVE_ID, encryptionKey: key });
-      return waveKv;
-    } catch {
-      // encrypted sidecar unavailable — fall back like kv() does
-    }
-  }
-  waveKv = new MMKV({ id: WAVE_ID });
+  const s = openStores();
+  if (!s) throw new Error('journal store is not open');
+  if (s.encrypted) waveKv = new MMKV({ id: WAVE_ID, encryptionKey: cachedKey as string });
+  // On a binary with no secure store the sidecar was always plaintext under
+  // its own id. On the chosen fallback an ENCRYPTED sidecar may sit under that
+  // id, so the session gets a separate one.
+  else waveKv = new MMKV({ id: plainFallback ? WAVE_PLAIN_ID : WAVE_ID });
   return waveKv;
 }
 
@@ -315,8 +524,82 @@ export { blankDay, migrate };
 
 /** Set when launch found no persisted journal ('fresh') or an unreadable one
  *  ('corrupt', with the raw blob when it could at least be read). RestoreGate
- *  checks this to offer the on-device backup snapshots before onboarding. */
-export let loadIssue: { kind: 'fresh' | 'corrupt'; raw?: string } | null = null;
+ *  checks this to offer the on-device backup snapshots before onboarding.
+ *
+ *  Two more kinds mean the journal was NOT LOADED AT ALL, which is a different
+ *  thing from loading empty: 'locked' (the Keychain key could not be read, as
+ *  on a device not yet unlocked since it restarted) and 'keyLost' (the key is
+ *  gone and an encrypted journal is still on disk). In both the app is holding
+ *  a blank in-memory journal that is never written anywhere; see
+ *  `retryStoreLoad` and `startOverWithoutJournal`. */
+export let loadIssue: { kind: 'fresh' | 'corrupt' | 'locked' | 'keyLost'; raw?: string } | null = null;
+
+/** Which copy the journal in memory came from, and the write generation to
+ *  continue from. `slot` is the copy holding the NEWEST save, so the next
+ *  write goes to the other one. */
+let copyNow: { slot: Slot | null; gen: number } = { slot: null, gen: 0 };
+
+/**
+ * What the last load found, for the support dump and the `store.vanished` /
+ * `store.interrupted` faults. Facts about storage only: sizes, counts and
+ * which branch was taken, never a value out of the journal.
+ */
+export type StoreLoadFacts = {
+  /** How the key read went: found / new / missing / threw / none (no secure store). */
+  key: 'found' | 'new' | 'missing' | 'threw' | 'none';
+  /** The one-word reason when the key read or the open failed. */
+  keyError: string | null;
+  /** Were the stores open on the encrypted files? */
+  encrypted: boolean;
+  /** The person chose to go on without the Keychain. */
+  plain: boolean;
+  /** File sizes in bytes (0 absent, null unknown). */
+  fileA: number | null;
+  fileB: number | null;
+  /** Keys in copy A's store after the load, null when it is not open. */
+  keysA: number | null;
+  /** The marker as found at load. */
+  marker: 'none' | 'clean' | 'writing';
+  /** The copy the marker said was being written, when it said so. */
+  writing: Slot | null;
+  /** The copy used. */
+  slot: Slot | null;
+  how: 'marker' | 'compare' | 'single' | 'none';
+  fellBack: boolean;
+  /** Load attempts this process, the successful one included. */
+  attempts: number;
+  /** Milliseconds from this module loading to the load that settled. */
+  settledAfterMs: number;
+};
+
+const bootAt = Date.now();
+let loadAttempts = 0;
+let loadFacts: StoreLoadFacts | null = null;
+
+function noteLoadFacts(s: JournalStores | null, marker: Marker | null, picked: ReturnType<typeof pickCopy> | null) {
+  const k = keyOutcome;
+  let keysA: number | null = null;
+  try { keysA = s ? s.a.getAllKeys().length : null; } catch { keysA = null; }
+  loadFacts = {
+    key: !k || k.kind === 'unsupported' ? 'none' : k.kind,
+    keyError: (k && k.kind === 'threw' ? k.reason : null) ?? openError,
+    encrypted: !!s?.encrypted,
+    plain: plainFallback,
+    fileA: mmkvFileSize(SECURE_ID),
+    fileB: mmkvFileSize(SECURE_ID + SLOT_B),
+    keysA,
+    marker: !marker ? 'none' : marker.writing ? 'writing' : 'clean',
+    writing: marker?.writing?.slot ?? null,
+    slot: picked?.slot ?? null,
+    how: picked?.how ?? 'none',
+    fellBack: !!picked?.fellBack,
+    attempts: loadAttempts,
+    settledAfterMs: Date.now() - bootAt,
+  };
+}
+
+/** The facts of the last load attempt. Null only before the first one. */
+export const storeLoadFacts = (): StoreLoadFacts | null => loadFacts;
 
 /**
  * Run a load-time repair so that a bug inside it can never cost the journal.
@@ -338,23 +621,65 @@ function repair<T>(fn: () => T, fallback: T): T {
   }
 }
 
+function stashRecovery(s: JournalStores, raw: string | undefined) {
+  if (!raw) return;
+  try { s.recovery().set(RECOVERY_KEY, raw); } catch { /* best effort */ }
+}
+
 function loadState(): AppState {
-  let raw: string | undefined;
+  loadAttempts++;
+  const s = openStores();
+  if (!s) {
+    // NOT loaded. The blank state returned here is a placeholder the app can
+    // render; `persistNow` refuses to write while the stores are shut, so it
+    // can never reach the disk.
+    loadIssue = { kind: blockedBy === 'keyLost' ? 'keyLost' : 'locked' };
+    noteLoadFacts(null, null, null);
+    return defaultState();
+  }
+  loadIssue = null;
+  const marker = readMarker(s);
+  let picked: ReturnType<typeof pickCopy>;
   try {
-    raw = kv().getString(STORAGE_KEY);
-    if (!raw) {
-      loadIssue = { kind: 'fresh' };
-      return defaultState();
-    }
-    const parsed = JSON.parse(raw);
+    picked = pickCopy(s);
+  } catch {
+    picked = { kind: 'fresh', slot: null, value: null, interrupted: false, fellBack: false, how: 'none', gen: 0 };
+  }
+  copyNow = { slot: picked.slot, gen: picked.gen };
+  noteLoadFacts(s, marker, picked);
+  // A write that was cut off, or a copy that had to be passed over, is the
+  // event this layout exists for. Said once, after the module graph has
+  // settled: this runs at module load.
+  if (picked.interrupted || picked.fellBack) {
+    const msg = interruptedMessage({
+      writing: marker?.writing?.slot ?? null,
+      used: picked.slot,
+      fellBack: picked.fellBack,
+      how: picked.how,
+      key: loadFacts?.key ?? 'none',
+    });
+    setTimeout(() => logError('store.interrupted', msg), 0);
+  }
+  if (picked.kind === 'fresh') {
+    loadIssue = { kind: 'fresh' };
+    return defaultState();
+  }
+  const raw = picked.raw;
+  if (picked.kind === 'corrupt' || !picked.value) {
+    loadIssue = { kind: 'corrupt', raw };
+    // Stash the unreadable blob before later saves overwrite both copies, so
+    // the data stays recoverable (e.g. by a future parser fix).
+    stashRecovery(s, raw);
+    return defaultState();
+  }
+  try {
+    const parsed = picked.value as Record<string, unknown> & { meta?: { sleepReframed?: unknown } };
     // A blob stamped with a newer schema (device-backup restore onto an older
     // binary) is about to be normalized down to this build's shape, dropping
     // fields this build doesn't know. Keep the original bytes recoverable —
     // the daily backups can't cover this: they snapshot post-migrate state and
     // rotate the pre-strip copies out within KEEP days.
-    if (isPlainObject(parsed) && typeof parsed.version === 'number' && parsed.version > SCHEMA_VERSION) {
-      try { kv().set(RECOVERY_KEY, raw); } catch { /* best effort */ }
-    }
+    if (typeof parsed.version === 'number' && parsed.version > SCHEMA_VERSION) stashRecovery(s, raw);
     const migrated = migrate(parsed);
     // Waveform arrays historically lived inline on HRV readings. Move them to
     // the sidecar (sidecar written first, journal persisted after — a crash in
@@ -378,19 +703,19 @@ function loadState(): AppState {
     // the series' seams are missing them; the beats are still in the sidecar.
     const filledBands = repair(() => fillWatchHrvBands(migrated, readWaveformUncached), 0);
     // If a one-time migration (sleep reframing, waveform extraction, HRV
-    // coverage) ran, persist immediately so it can't re-run next launch.
-    if (movedWaveforms || stampedHrv || filledBands || !(parsed && parsed.meta && parsed.meta.sleepReframed)) {
-      try { kv().set(STORAGE_KEY, JSON.stringify(migrated)); } catch { /* keep in memory */ }
+    // coverage) ran, persist immediately so it can't re-run next launch. It
+    // goes to the OTHER copy like any save, so the copy just read is still on
+    // disk untouched if this write is the one that gets cut off.
+    if (movedWaveforms || stampedHrv || filledBands || !(parsed.meta && parsed.meta.sleepReframed)) {
+      try {
+        const m = writeCopy(s, copyNow, JSON.stringify(migrated), migrated.meta?.lastUpdated || '');
+        copyNow = { slot: m.cur, gen: m.gen };
+      } catch { /* keep in memory */ }
     }
     return migrated;
   } catch {
     loadIssue = { kind: 'corrupt', raw };
-    // Stash the unreadable blob before the next save() overwrites it, so the
-    // data stays recoverable (e.g. by a future parser fix) even after the app
-    // starts writing a fresh journal over STORAGE_KEY.
-    if (raw) {
-      try { kv().set(RECOVERY_KEY, raw); } catch { /* best-effort */ }
-    }
+    stashRecovery(s, raw);
     return defaultState();
   }
 }
@@ -461,8 +786,16 @@ function persistNow() {
     const offender = findEmbeddedWaveform(state);
     if (offender) console.warn(`[store] inline waveform persisted on ${offender} — route it through storeWaveform()`);
   }
+  // SAVES ARE BLOCKED UNTIL A LOAD HAS HAPPENED. While the stores are shut the
+  // state in memory is a blank placeholder, not the journal, and writing it
+  // would put an empty journal over the real one the moment the key came back.
+  const s = stores;
+  if (!s || loadIssue?.kind === 'locked' || loadIssue?.kind === 'keyLost') return;
   try {
-    kv().set(STORAGE_KEY, JSON.stringify(state));
+    const m = writeCopy(s, copyNow, JSON.stringify(state), state.meta?.lastUpdated || '');
+    // Only a write that returned moves on. After a throw `copyNow` still names
+    // the last good copy, so the retry goes to the same target again.
+    copyNow = { slot: m.cur, gen: m.gen };
   } catch (e) {
     // storage error — state stays in memory. Worth recording: a journal that
     // silently stops persisting looks exactly like one that lost a day's
@@ -519,12 +852,100 @@ export function flushSave() {
 // under jest / bare node.
 try {
   RNAppState.addEventListener('change', (next) => {
+    // A journal that could not be loaded (the key was unreadable) is tried
+    // again on every transition: unlocking the phone is one.
+    if (storeBlocked()) retryStoreLoad();
     if (next !== 'active') persister.flush();
     // A morning foreground is a new day for the cycle model's forecast.
     else syncCycle();
   });
 } catch {
   // no AppState here — flushSave() remains available to callers
+}
+
+/** Is the journal still waiting to be loaded (see `loadIssue`)? */
+export function storeBlocked(): boolean {
+  return loadIssue?.kind === 'locked' || loadIssue?.kind === 'keyLost';
+}
+
+function adopt(next: AppState) {
+  state = next;
+  touchDays();
+  waveCache.clear();
+  emit();
+}
+
+/**
+ * Try the load again after one that could not open the stores. True once the
+ * journal is loaded (or was never blocked). Whatever was put into the blank
+ * placeholder state in the meantime is dropped: it was never the journal.
+ */
+export function retryStoreLoad(): boolean {
+  if (!storeBlocked()) return true;
+  const next = loadState();
+  if (storeBlocked()) return false;
+  adopt(next);
+  return true;
+}
+
+// A process started before the first unlock has no screen to drive a retry,
+// and may be the one the person opens an hour later. Polled slowly, only while
+// blocked; a suspended process runs no timers, so this costs nothing asleep.
+const RETRY_MS = 5000;
+function pollWhileBlocked() {
+  // Only a key that could not be READ can come back on its own.
+  if (!storeBlocked() || blockedBy !== 'locked') return;
+  setTimeout(() => {
+    try { retryStoreLoad(); } catch { /* next tick */ }
+    pollWhileBlocked();
+  }, RETRY_MS);
+}
+if (storeBlocked()) pollWhileBlocked();
+
+/**
+ * The person has been shown that the journal cannot be opened and chose to go
+ * on (restore a snapshot, or start fresh). The ONLY path that gives up on the
+ * journal on disk, and it is only ever reached from a tap on the recovery
+ * screen. Returns whether the app now has a store it can write to.
+ *
+ * 'keyLost': the encrypted files are MOVED ASIDE, never deleted (renamed
+ * `<name>.lost-<stamp>` beside the originals, where MMKV ignores them), and a
+ * new key is made. They cannot be read without the old key, but a key that
+ * turns up later (a Keychain restored after the files) could still open them.
+ *
+ * 'locked': nothing on disk is touched. The session runs on the plaintext
+ * store under its own ids, remembered across launches until the key reads
+ * again, at which point `migrateLegacyJournal` decides between the two.
+ */
+export function startOverWithoutJournal(): boolean {
+  if (!storeBlocked()) return true;
+  try {
+    if (loadIssue?.kind === 'keyLost') {
+      const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+      for (const id of [SECURE_ID, SECURE_ID + SLOT_B, SECURE_ID + RECOVERY_SUFFIX, WAVE_ID]) {
+        for (const name of [id, `${id}.crc`]) {
+          const f = mmkvFile(name);
+          if (f && f.exists) f.rename(`${name}.lost-${stamp}`);
+        }
+      }
+      // Only with the old files provably out of the way may a key be made:
+      // `resolveKey` looks again and refuses otherwise.
+      const m = mmkvFile(MARKER_ID);
+      try { if (m && m.exists) m.delete(); } catch { /* a stale marker reads as two empty copies */ }
+    } else {
+      plainFallback = true;
+      setPlainFallbackChosen(true);
+    }
+  } catch (e) {
+    logError('store.startOver', e);
+    return false;
+  }
+  keyOutcome = null;
+  cachedKey = null;
+  const next = loadState();
+  if (storeBlocked()) return false;
+  adopt(next);
+  return true;
 }
 
 /** Apply a mutation to state and persist. Conservatively assumes the mutation
@@ -579,7 +1000,14 @@ export function replaceState(parsed: unknown, importName?: string) {
  *  The blank state is written straight back so the next launch loads it rather
  *  than seeing an empty store and offering RestoreGate. */
 export function clearAllData() {
-  try { kv().clearAll(); } catch { /* the overwrite below still lands */ }
+  const s = stores;
+  if (s) {
+    try { s.a.clearAll(); } catch { /* the overwrite below still lands */ }
+    try { s.b().clearAll(); } catch { /* the second save lands on it */ }
+    try { s.marker.clearAll(); } catch { /* rewritten by the save below */ }
+    try { s.recovery().clearAll(); } catch { /* best effort */ }
+  }
+  copyNow = { slot: null, gen: 0 };
   try { wkv().clearAll(); } catch { /* strays pruned on next launch */ }
   waveCache.clear();
   // Unlike the rest of the flags MMKV (which is about the person, not the
@@ -728,10 +1156,16 @@ export function storageStats(): {
     journalBytes: null as number | null,
     waveformCount: null as number | null,
     waveformBytes: null as number | null,
-    encrypted: !!encryptionKey(),
+    // What the journal is ACTUALLY open on. This used to re-read the Keychain
+    // at the moment of asking, which says the key is readable now and nothing
+    // about whether it was when the journal loaded.
+    encrypted: !!stores?.encrypted,
     orphanWaveforms: null as number | null,
   };
-  try { out.journalBytes = kv().getString(STORAGE_KEY)?.length ?? 0; } catch { /* unreadable */ }
+  try {
+    const s = stores;
+    out.journalBytes = s && copyNow.slot ? slotStore(s, copyNow.slot).getString(STORAGE_KEY)?.length ?? 0 : s ? 0 : null;
+  } catch { /* unreadable */ }
   try {
     const ids = waveformIds(state);
     const keys = wkv().getAllKeys();

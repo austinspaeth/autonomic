@@ -9,20 +9,33 @@
  * for one frame).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState as RNAppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { backgroundLaunchStatus } from '../../modules/background-launch';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { Button } from '../components/ui';
 import { listBackups, restoreBackup, type BackupSnapshot } from '../lib/backup';
 import { fmtDateFull } from '../lib/dates';
-import { vanishMessage } from '../lib/errorReport';
+import { getErrorLog } from '../lib/diagnostics/errorLog';
+import { vanishMessage, vanishWhyMessage } from '../lib/errorReport';
+import { versionRun } from '../lib/storeMemory';
 import { noteJournalVanished } from '../lib/vanish';
-import { loadIssue, storageStats } from '../store/store';
+import { loadIssue, retryStoreLoad, startOverWithoutJournal, storeBlocked, storeLoadFacts } from '../store/store';
 import { reportFault } from '../store/errorReport';
 import { usePalette, radius } from '../theme';
 
 const DAY_MS = 86_400_000;
+/** How long a journal whose key will not read is waited for, with the app on
+ *  screen, before the person is offered a way on. A locked key answers the
+ *  moment the phone is unlocked, so this only ever runs out on a real fault. */
+const UNLOCK_WAIT_TRIES = 8;
+const UNLOCK_RETRY_MS = 1000;
+
+type IssueKind = 'fresh' | 'corrupt' | 'locked' | 'keyLost';
+/** Read through a call so the compiler does not narrow a binding the store
+ *  reassigns on every load. */
+const issueKind = (): IssueKind | null => loadIssue?.kind ?? null;
 
 /** Whole days between a snapshot's day key and today, 0 when it is today's. */
 function ageInDays(dayKey: string): number {
@@ -33,11 +46,56 @@ function ageInDays(dayKey: string): number {
   return Math.max(0, Math.round((today.getTime() - t) / DAY_MS));
 }
 
+/** The last abnormal exit the OS or the crash hook reported, as its tag's own
+ *  word (`native.exit` is a memory kill). Never a message. */
+function lastNativeExit(): string | null {
+  try {
+    const hit = getErrorLog().filter((e) => e.tag.startsWith('native.')).pop();
+    return hit ? hit.tag.slice('native.'.length) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Both rows of a vanish. Nothing here may throw into the caller's flow. */
+function reportVanish(kind: IssueKind, snaps: BackupSnapshot[]) {
+  try {
+    const f = storeLoadFacts();
+    reportFault('store.vanished', vanishMessage({
+      kind,
+      snapshots: snaps.length,
+      newestAgeDays: snaps.length ? ageInDays(snaps[0].date) : 0,
+      days: snaps.length ? snaps[0].days : 0,
+      encrypted: !!f?.encrypted,
+      key: f?.key ?? 'none',
+      marker: f?.marker ?? 'none',
+      slot: f?.slot ?? null,
+    }));
+    const run = versionRun();
+    reportFault('store.vanishedWhy', vanishWhyMessage({
+      kind,
+      fileA: f?.fileA ?? null,
+      fileB: f?.fileB ?? null,
+      keysA: f?.keysA ?? null,
+      keyError: f?.keyError ?? null,
+      launch: Platform.OS === 'ios' ? backgroundLaunchStatus() : 'android',
+      settledAfterMs: f?.settledAfterMs ?? null,
+      attempts: f?.attempts ?? null,
+      prevVersion: run.prev,
+      launches: run.launches,
+      lastExit: lastNativeExit(),
+    }));
+  } catch { /* reporting must never cost the user their recovery screen */ }
+}
+
 export function RestoreGate({ onDone }: { onDone: () => void }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [snaps, setSnaps] = useState<BackupSnapshot[] | null>(null);
+  // What this screen is ABOUT, fixed when it is committed: the store's own
+  // `loadIssue` moves on (to 'fresh') the moment the person chooses a way on.
+  const [kind, setKind] = useState<IssueKind>('fresh');
   const [busy, setBusy] = useState(false);
   const resolved = useRef(false);
   const finish = () => {
@@ -48,35 +106,78 @@ export function RestoreGate({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     let alive = true;
-    listBackups()
-      .then((s) => {
-        if (!alive) return;
-        if (!s.length) { finish(); return; }
-        // The screen is committed FIRST. Everything below is bookkeeping, and a
-        // throw in any of it would otherwise reject this promise, land in the
-        // .catch, and walk the user past the backups that would have saved
-        // them and into onboarding. Nothing diagnostic is worth that trade.
-        setSnaps(s);
-        try {
-          // Snapshots beside an empty journal is the one signature a fresh
-          // install cannot produce. Protect the snapshots, then report it.
-          noteJournalVanished();
-          reportFault('store.vanished', vanishMessage({
-            kind: loadIssue?.kind ?? 'fresh',
-            snapshots: s.length,
-            newestAgeDays: ageInDays(s[0].date),
-            days: s[0].days,
-            encrypted: storageStats().encrypted,
-          }));
-        } catch { /* reporting must never cost the user their recovery screen */ }
-      })
-      .catch(() => { if (alive) finish(); });
-    return () => { alive = false; };
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let tries = 0;
+
+    const offer = (k: IssueKind) => {
+      listBackups()
+        .then((s) => {
+          if (!alive) return;
+          const notLoaded = k === 'locked' || k === 'keyLost';
+          // A journal that loaded empty with no snapshots is a fresh install.
+          // One that could NOT BE LOADED is never that, snapshots or not.
+          if (!s.length && !notLoaded) { finish(); return; }
+          // The screen is committed FIRST. Everything below is bookkeeping, and a
+          // throw in any of it would otherwise reject this promise, land in the
+          // .catch, and walk the user past the backups that would have saved
+          // them and into onboarding. Nothing diagnostic is worth that trade.
+          setKind(k);
+          setSnaps(s);
+          try {
+            // Snapshots beside an empty journal is the one signature a fresh
+            // install cannot produce. Protect the snapshots, then report it.
+            if (s.length) noteJournalVanished();
+          } catch { /* same rule */ }
+          reportVanish(k, s);
+        })
+        .catch(() => {
+          if (!alive) return;
+          // Without a list there is still a journal that would not open, and
+          // onboarding over it is the one outcome this screen exists to stop.
+          if (storeBlocked()) { setKind(k); setSnaps([]); } else finish();
+        });
+    };
+
+    const settle = () => {
+      if (!alive) return;
+      // Not loaded because the key would not read: try again before anything
+      // is offered. Unlocking the phone is all it usually takes.
+      if (issueKind() === 'locked') {
+        if (retryStoreLoad()) { settle(); return; }
+        // Time only counts with the app on screen: a locked phone is not a fault.
+        if (RNAppState.currentState === 'active') tries++;
+        if (tries < UNLOCK_WAIT_TRIES) { timer = setTimeout(settle, UNLOCK_RETRY_MS); return; }
+      }
+      const k = issueKind();
+      if (!k) { finish(); return; }
+      offer(k);
+    };
+    settle();
+    return () => { alive = false; if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** The journal on disk is being given up on, by a tap. False = stay here. */
+  const letGo = (): boolean => {
+    if (!storeBlocked()) return true;
+    if (startOverWithoutJournal()) return true;
+    toast('Storage is not available yet. Restart your phone and try again.');
+    return false;
+  };
+
+  const tryAgain = () => {
+    if (busy) return;
+    if (!retryStoreLoad()) { toast('Still not available'); return; }
+    const k = issueKind();
+    // Opened and holding a journal: done. Opened and empty: this is now the
+    // ordinary restore question, over the snapshots already listed.
+    if (!k) { toast('Journal opened'); finish(); return; }
+    setKind(k);
+  };
+
   const restore = async (s: BackupSnapshot) => {
     if (busy) return;
+    if (!letGo()) return;
     setBusy(true);
     try {
       const n = await restoreBackup(s);
@@ -100,16 +201,21 @@ export function RestoreGate({ onDone }: { onDone: () => void }) {
     );
   }
 
-  const corrupt = loadIssue?.kind === 'corrupt';
+  const title = kind === 'locked' ? 'Your journal could not be opened' : 'Restore your journal?';
+  const body = kind === 'locked'
+    ? 'Its encryption key could not be read. Restarting your phone and unlocking it usually fixes this. Nothing has been changed or deleted.'
+    : kind === 'keyLost'
+      ? 'The journal on this device cannot be opened because its encryption key is missing. This can happen after restoring a phone without its Keychain.'
+      : kind === 'corrupt'
+        ? 'Your saved journal could not be read. You can restore it from a backup snapshot kept on this device.'
+        : 'Backup snapshots from a previous install were found on this device.';
+  const notLoaded = kind === 'locked' || kind === 'keyLost';
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: p.bg, zIndex: 100, elevation: 100, paddingTop: insets.top + 28, paddingHorizontal: 20 }]}>
-      <Text style={{ fontSize: 28, fontWeight: '800', color: p.text, marginBottom: 8 }}>Restore your journal?</Text>
-      <Text style={{ color: p.textDim, fontSize: 15, lineHeight: 21, marginBottom: 20 }}>
-        {corrupt
-          ? 'Your saved journal could not be read. You can restore it from a backup snapshot kept on this device.'
-          : 'Backup snapshots from a previous install were found on this device.'}
-      </Text>
+      <Text style={{ fontSize: 28, fontWeight: '800', color: p.text, marginBottom: 8 }}>{title}</Text>
+      <Text style={{ color: p.textDim, fontSize: 15, lineHeight: 21, marginBottom: 20 }}>{body}</Text>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+        {snaps.length ? (
         <View style={{ backgroundColor: p.surface, borderRadius: radius.card, borderWidth: 1, borderColor: p.border, paddingHorizontal: 16 }}>
           {snaps.map((s, i) => (
             <Pressable
@@ -130,12 +236,18 @@ export function RestoreGate({ onDone }: { onDone: () => void }) {
             </Pressable>
           ))}
         </View>
+        ) : null}
         <Text style={{ color: p.textDim, fontSize: 13, lineHeight: 18, marginTop: 12 }}>
-          Newest first. You can also import a backup file later from Settings.
+          {snaps.length
+            ? (notLoaded
+              ? 'You can carry on from a backup snapshot kept on this device. Newest first.'
+              : 'Newest first. You can also import a backup file later from Settings.')
+            : 'There are no backup snapshots on this device. If you exported your journal, you can import that file from Settings after starting fresh.'}
         </Text>
       </ScrollView>
-      <View style={{ flexDirection: 'row', paddingBottom: insets.bottom + 12, paddingTop: 8 }}>
-        <Button title="Start fresh" variant="ghost" disabled={busy} onPress={finish} />
+      <View style={{ flexDirection: 'row', gap: 12, paddingBottom: insets.bottom + 12, paddingTop: 8 }}>
+        {kind === 'locked' ? <Button title="Try again" disabled={busy} onPress={tryAgain} /> : null}
+        <Button title="Start fresh" variant="ghost" disabled={busy} onPress={() => { if (letGo()) finish(); }} />
       </View>
     </View>
   );
