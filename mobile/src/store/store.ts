@@ -27,6 +27,7 @@ import { migrateLegacyJournal, type KVStore } from '../lib/storeMigration';
 import { keyErrorWord, resolveKey, type KeyOutcome } from '../lib/journalKey';
 import { loadJournal, parseMarker, writeJournal, type Marker, type Slot, type Stamps } from '../lib/journalSlots';
 import { plainFallbackChosen, setPlainFallbackChosen } from '../lib/storeMemory';
+import { assembleSnapshot, waveformMember } from '../lib/snapshotText';
 import { stampImportedHrvCoverage } from '../lib/hrvQuality';
 import { pruneDue } from '../lib/waveformPrune';
 import { lastPruneAt, noteWaveformPrune } from '../lib/waveformPruneMemory';
@@ -882,6 +883,7 @@ export function onStoreLoaded(cb: () => void): void {
 }
 
 function adopt(next: AppState) {
+  journalEpoch++;
   state = next;
   touchDays();
   waveCache.clear();
@@ -981,6 +983,7 @@ export function getState(): AppState {
  *  should pre-check with assertImportVersion() for a friendly error. */
 export function replaceState(parsed: unknown, importName?: string) {
   assertImportVersion(parsed);
+  journalEpoch++;
   state = migrate(parsed);
   touchDays();
   // Rebuild the waveform sidecar to match the imported journal: old exports
@@ -1024,6 +1027,7 @@ export function clearAllData() {
     try { s.recovery().clearAll(); } catch { /* best effort */ }
   }
   copyNow = { slot: null, gen: 0 };
+  journalEpoch++;
   try { wkv().clearAll(); } catch { /* strays pruned on next launch */ }
   waveCache.clear();
   // Unlike the rest of the flags MMKV (which is about the person, not the
@@ -1161,6 +1165,62 @@ export function serializeState(pretty = false): string {
     // export without waveforms rather than fail the export
   }
   return pretty ? JSON.stringify(out, null, 2) : JSON.stringify(out);
+}
+
+/** Bumped whenever the journal is REPLACED rather than edited: an import, a
+ *  restore, "Clear all data", a late load. Work that spans several ticks reads
+ *  it before and after, so it never finishes on a journal that has since gone. */
+let journalEpoch = 0;
+export const currentJournalEpoch = (): number => journalEpoch;
+
+const nextTick = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+
+/**
+ * The same document `serializeState()` returns, built for the daily snapshot:
+ * a few waveforms at a time, yielding in between, and without re-serializing
+ * any of them (src/lib/snapshotText.ts). The one-shot version is a single
+ * synchronous block that grows with every reading ever taken; this one's
+ * longest block is the journal's own stringify, which every save already pays.
+ *
+ * The journal text and the set of waveform ids are taken in ONE synchronous
+ * step, so the snapshot describes a single instant however long the rest
+ * takes. A waveform deleted meanwhile is simply absent, as it would be from a
+ * snapshot taken a moment later.
+ *
+ * Resolves null when the journal was replaced while this was running (see
+ * `journalEpoch`): a snapshot of a journal the person just erased must not be
+ * written after the erase.
+ */
+export async function serializeStateSliced(opts?: { sliceMs?: number; pause?: () => Promise<void> }): Promise<string | null> {
+  const sliceMs = opts?.sliceMs ?? 8;
+  const pause = opts?.pause ?? nextTick;
+  const epoch = journalEpoch;
+  const journalJson = JSON.stringify(state);
+  let ids: Set<string>;
+  let keys: string[];
+  try {
+    ids = waveformIds(state);
+    keys = wkv().getAllKeys().filter((k) => ids.has(k));
+  } catch {
+    // snapshot without waveforms rather than no snapshot
+    return journalJson;
+  }
+  const members: string[] = [];
+  let sliceStart = Date.now();
+  for (const id of keys) {
+    if (Date.now() - sliceStart >= sliceMs) {
+      await pause();
+      if (journalEpoch !== epoch) return null;
+      sliceStart = Date.now();
+    }
+    let raw: string | undefined;
+    try { raw = wkv().getString(id); } catch { raw = undefined; }
+    const m = waveformMember(id, raw);
+    if (m) members.push(m);
+  }
+  await pause();
+  if (journalEpoch !== epoch) return null;
+  return assembleSnapshot(journalJson, members);
 }
 
 /** Storage facts for the support dump (src/lib/diagnostics/collectApp.ts):

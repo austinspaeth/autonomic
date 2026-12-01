@@ -18,7 +18,7 @@
  */
 import { AppState } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
-import { getState, replaceState, serializeState, storeBlocked } from '../store/store';
+import { currentJournalEpoch, getState, replaceState, serializeStateSliced, storeBlocked } from '../store/store';
 import { todayKey } from './dates';
 import { runAfterInteractions } from './defer';
 import { logError } from './diagnostics/errorLog';
@@ -93,7 +93,19 @@ async function snapshotNow(opts?: { staleDays?: number }): Promise<void> {
     const today = `autonomic-backup-${todayKey()}.json`;
     if (!snapshotOwed(existing, todayKey(), opts?.staleDays)) return;
 
-    await FileSystem.writeAsStringAsync(`${dir}/${today}`, serializeState());
+    // Built in slices (see serializeStateSliced), so a large journal never
+    // blocks the app for the length of the whole snapshot.
+    const epoch = currentJournalEpoch();
+    const text = await serializeStateSliced();
+    // Null: the journal was erased or replaced while this was being built.
+    if (text == null) return;
+    await FileSystem.writeAsStringAsync(`${dir}/${today}`, text);
+    // The write itself takes a moment. If the journal was erased during it,
+    // this file is a copy of what was just erased and must not outlive it.
+    if (currentJournalEpoch() !== epoch) {
+      await FileSystem.deleteAsync(`${dir}/${today}`, { idempotent: true }).catch(() => {});
+      return;
+    }
 
     // Date-stamped names sort chronologically; trim from the oldest end.
     const all = [...existing, today].sort();

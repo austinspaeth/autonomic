@@ -802,7 +802,17 @@ old web app so old `export.json` files import directly.
   the launch kind, the previous app version and `run1` for a first launch after
   an update (`lib/storeMemory.ts`). Snapshots are also taken on every return to
   the foreground and, from the background wake-up, once the newest is
-  `BACKGROUND_SNAPSHOT_STALE_DAYS` old (`lib/backupDue.ts`). JS only.
+  `BACKGROUND_SNAPSHOT_STALE_DAYS` old (`lib/backupDue.ts`). **A snapshot is
+  built in slices and never re-serializes a waveform** (`serializeStateSliced`
+  over `lib/snapshotText.ts`, pure + tested): each blob's stored text is spliced
+  straight into the output a few at a time, so the longest unbroken block is the
+  journal's own stringify rather than one that grows with every reading ever
+  taken. Each blob is still PARSED and the result thrown away, because one
+  malformed blob spliced in would make the recovery file unreadable. The
+  journal text and the id set are taken in one synchronous step, and
+  `journalEpoch` aborts a snapshot whose journal was erased or replaced while
+  it was being built. The Settings export still uses the one-shot
+  `serializeState`. JS only.
 - **The orphan sweep is the most destructive thing the app does unprompted, so
   it is gated three ways.** `pruneWaveforms` is a mark-and-sweep whose ROOT SET
   is the journal (`waveformIds`): anything in the sidecar the journal does not

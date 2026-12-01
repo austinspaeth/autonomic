@@ -346,3 +346,39 @@ describe('Clear all data', () => {
     expect(dayCount(s)).toBe(0);
   });
 });
+
+describe('the sliced snapshot', () => {
+  function withWaveforms(): Store {
+    existingInstall(3);
+    const j = JSON.parse(copy(SECURE)!);
+    j.days['2026-01-01'] = { readings: [{ id: 'r1', type: 'hrv', time: '08:00' }, { id: 'r2', type: 'hrv', time: '09:00' }] };
+    mockDisk.get(SECURE)!.data.set(KEY, JSON.stringify(j));
+    mockDisk.set('autonomic.waveforms', { key: OLD_KEY, data: new Map([
+      ['r1', '{"rrRaw":[800,810]}'],
+      ['r2', '{"rrRaw":[905]}'],
+      ['orphan', '{"rrRaw":[1]}'],
+    ]) });
+    return launch();
+  }
+
+  it('is the same document as the one-shot export, pausing between slices', async () => {
+    jest.useRealTimers();
+    const s = withWaveforms();
+    let pauses = 0;
+    const text = await s.serializeStateSliced({ sliceMs: 0, pause: async () => { pauses++; } });
+    expect(JSON.parse(text!)).toEqual(JSON.parse(s.serializeState()));
+    expect(Object.keys(JSON.parse(text!).waveforms).sort()).toEqual(['r1', 'r2']);
+    expect(pauses).toBeGreaterThan(1);
+  });
+
+  it('gives up when the journal is erased while it is being built', async () => {
+    jest.useRealTimers();
+    const s = withWaveforms();
+    let first = true;
+    const text = await s.serializeStateSliced({
+      sliceMs: 0,
+      pause: async () => { if (first) { first = false; s.clearAllData(); } },
+    });
+    expect(text).toBeNull();
+  });
+});
