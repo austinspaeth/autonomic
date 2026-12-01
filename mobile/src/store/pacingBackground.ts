@@ -47,7 +47,7 @@ import { refreshDayLoad } from './budget';
 import { checkPacingAlerts } from './pacingAlerts';
 import { samplePressure } from './pressure';
 import { isPacingUnlocked } from './pacingAccess';
-import { flushSave, getState } from './store';
+import { flushSave, getState, onStoreLoaded, storeBlocked } from './store';
 
 export const PACING_TASK = 'autonomic.pacing.refresh';
 
@@ -279,6 +279,11 @@ export function definePacingBackground(): void {
     }
   }
   if (Platform.OS === 'ios' && pacingBackgroundWanted()) void observeHealthKit();
+  // "Not wanted" read off a journal that has not been loaded is not an answer.
+  // Ask again when it has, or this process never observes.
+  onStoreLoaded(() => {
+    if (Platform.OS === 'ios' && pacingBackgroundWanted()) void observeHealthKit();
+  });
 }
 
 /**
@@ -313,6 +318,9 @@ export function syncPacingBackground(): Promise<void> {
 
 async function syncPacingBackgroundOnce(): Promise<void> {
   try {
+    // With the journal not loaded, `want` would read false off the blank
+    // stand-in and this would UNREGISTER the job and switch delivery off.
+    if (storeBlocked()) return;
     const want = pacingBackgroundWanted();
     const mods = taskModules();
     if (mods) {

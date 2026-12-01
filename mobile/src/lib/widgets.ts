@@ -592,6 +592,11 @@ export function subscribeWidgetPayload(l: () => void): () => void {
 }
 
 async function pushWidgetData(): Promise<void> {
+  // A journal that has not been LOADED is not an empty one. Pushing its blank
+  // stand-in would replace a real score on the home screen with "Awaiting
+  // data"; the push that follows the load (a store change) draws the truth.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  if ((require('../store/store') as typeof import('../store/store')).storeBlocked()) return;
   // Lazy requires throughout (react-native included): the pure builder above
   // must stay importable from jest's node environment, the store must not be
   // a dependency of it, and the platform bridges may be missing (web, jest,

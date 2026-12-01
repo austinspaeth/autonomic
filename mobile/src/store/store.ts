@@ -869,11 +869,26 @@ export function storeBlocked(): boolean {
   return loadIssue?.kind === 'locked' || loadIssue?.kind === 'keyLost';
 }
 
+const loadedListeners = new Set<() => void>();
+
+/**
+ * Run `cb` once when a journal that was NOT loaded becomes loaded. A no-op
+ * when it already is, which is every ordinary launch. For work that read the
+ * blank stand-in at startup and concluded "nothing to do": the answer has to
+ * be asked again once there is a journal to ask it of.
+ */
+export function onStoreLoaded(cb: () => void): void {
+  if (storeBlocked()) loadedListeners.add(cb);
+}
+
 function adopt(next: AppState) {
   state = next;
   touchDays();
   waveCache.clear();
   emit();
+  const waiting = Array.from(loadedListeners);
+  loadedListeners.clear();
+  waiting.forEach((cb) => { try { cb(); } catch (e) { logError('store.onLoaded', e); } });
 }
 
 /**
@@ -1104,6 +1119,12 @@ export function useStore<T>(selector: (snap: { state: AppState; v: number }) => 
  *  cycle-aware tracking off. */
 export function useCycleModel(): CycleModel | null {
   return useStore(() => getCycleModelSafe());
+}
+
+/** Has the journal been loaded? False only while its key cannot be read or is
+ *  missing (see `loadIssue`). Startup work that reads the journal waits on it. */
+export function useStoreLoaded(): boolean {
+  return useStore(() => !storeBlocked());
 }
 
 /** Convenience: re-render on any state change, return the live state. */

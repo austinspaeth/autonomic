@@ -22,6 +22,7 @@ import {
   type WidgetPacingFrame, type WidgetPayload, type WidgetProtocolItem,
 } from '../lib/widgets';
 import { fonts } from '../theme';
+import { storeBlocked } from '../store/store';
 
 const BG = '#0d0d0f';
 const CELL = '#141416';
@@ -427,5 +428,8 @@ export async function updateAndroidWidgets(payload: WidgetPayload): Promise<void
  *  app hasn't been opened, and what moves the pacing marker along the day. */
 export async function widgetTaskHandler({ widgetInfo, widgetAction, renderWidget }: WidgetTaskHandlerProps): Promise<void> {
   if (widgetAction === 'WIDGET_DELETED') return;
+  // Journal not loaded (its key could not be read): leave the widget showing
+  // what it last showed rather than redraw it from a blank stand-in.
+  if (storeBlocked()) return;
   renderWidget(renderFor(widgetInfo.widgetName, buildLiveWidgetPayload()));
 }

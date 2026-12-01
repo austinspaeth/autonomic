@@ -41,7 +41,7 @@ import { initPressureWatch } from '../src/store/pressure';
 import { initPacingAlertWatcher } from '../src/store/pacingAlerts';
 import { initPacingBackground } from '../src/store/pacingBackground';
 import { initInsightsBadge } from '../src/store/insightsBadge';
-import { loadIssue, pruneOrphanWaveforms } from '../src/store/store';
+import { loadIssue, pruneOrphanWaveforms, retryStoreLoad, useStoreLoaded } from '../src/store/store';
 import { drainNativeCrashes, installErrorLogging, logError } from '../src/lib/diagnostics/errorLog';
 import { usePalette } from '../src/theme';
 import { DevDemoLink } from '../src/features/DevDemoLink';
@@ -61,7 +61,15 @@ export default function RootLayout() {
   // and let RestoreGate offer the on-device snapshots first. Restoring fills
   // the store before OnboardingGate mounts, so the wizard is skipped; starting
   // fresh (or having no snapshots) falls through to it.
-  const [restoreResolved, setRestoreResolved] = React.useState(() => !loadIssue);
+  const [restoreResolved, setRestoreResolved] = React.useState(() => {
+    // A process started while the phone was still locked could not read the
+    // journal's key. Ask once more before anything is drawn or started.
+    retryStoreLoad();
+    return !loadIssue;
+  });
+  // False only while the journal could not be LOADED (not the same as empty).
+  const storeLoaded = useStoreLoaded();
+  const started = React.useRef(false);
   // Custom faces for numeric readouts (Manrope) and chart ticks (IBM Plex Mono).
   const [fontsLoaded] = useFonts({
     Manrope_600SemiBold,
@@ -70,30 +78,40 @@ export default function RootLayout() {
     IBMPlexMono_400Regular,
   });
   useEffect(() => {
-    // Record uncaught errors to the on-device log first, so a crash during the
-    // rest of this startup sequence still shows up in a support dump. Observes
-    // only — the default handler still runs.
-    installErrorLogging();
-    if (loadIssue?.kind === 'corrupt') logError('store.load', 'journal on disk was unreadable at launch');
-    // Open the store connection and read the current Pro entitlement.
-    initIap();
-    // Stamp/derive the freemium tier (14-day local trial window on first launch).
-    initTier();
-    // The one network call the app makes: an anonymous daily cohort ping
-    // (install's birthday, nothing else). Must follow initTier — it reads the
-    // stamp that lands there. See src/store/ping.ts.
-    initPing();
-    // Drain any fault reports left buffered when the app last stopped — a
-    // storm that outran the launch budget, occurrences recorded while offline,
-    // a phone killed mid-debounce. Without this, "every occurrence is counted"
-    // would quietly mean "every occurrence we got a chance to send". Also
-    // registers the background flush. See src/store/errorReport.ts.
-    initFaultReporting();
-    // Anything the native crash handler caught last time the process was killed
-    // outright. AFTER initFaultReporting, so the report is buffered into a
-    // sender that is already draining and goes out on THIS launch — a crash
-    // that waits for the launch after is a crash the user may never give us.
-    drainNativeCrashes();
+    if (!started.current) {
+      started.current = true;
+      // Record uncaught errors to the on-device log first, so a crash during the
+      // rest of this startup sequence still shows up in a support dump. Observes
+      // only — the default handler still runs.
+      installErrorLogging();
+      if (loadIssue?.kind === 'corrupt') logError('store.load', 'journal on disk was unreadable at launch');
+      // Open the store connection and read the current Pro entitlement.
+      initIap();
+      // Stamp/derive the freemium tier (14-day local trial window on first launch).
+      initTier();
+      // The one network call the app makes: an anonymous daily cohort ping
+      // (install's birthday, nothing else). Must follow initTier — it reads the
+      // stamp that lands there. See src/store/ping.ts.
+      initPing();
+      // Drain any fault reports left buffered when the app last stopped — a
+      // storm that outran the launch budget, occurrences recorded while offline,
+      // a phone killed mid-debounce. Without this, "every occurrence is counted"
+      // would quietly mean "every occurrence we got a chance to send". Also
+      // registers the background flush. See src/store/errorReport.ts.
+      initFaultReporting();
+      // Anything the native crash handler caught last time the process was killed
+      // outright. AFTER initFaultReporting, so the report is buffered into a
+      // sender that is already draining and goes out on THIS launch — a crash
+      // that waits for the launch after is a crash the user may never give us.
+      drainNativeCrashes();
+    }
+    // EVERYTHING BELOW READS THE JOURNAL, so it waits for one. Run against the
+    // blank stand-in of a journal that has not been loaded, a once-per-install
+    // repair would find nothing and mark itself done, the reminder schedule
+    // would be reconciled against settings nobody chose, and the background
+    // job would be unregistered. Always true on an ordinary launch; otherwise
+    // this effect runs again the moment the journal is in (see RestoreGate).
+    if (!storeLoaded) return;
     // Watch companion (iOS only): drain queued stand-test results + relay
     // entitlement. Safe elsewhere (the bridge no-ops), but don't even try.
     if (Platform.OS === 'ios') initWatchReceiver();
@@ -179,7 +197,7 @@ export default function RootLayout() {
       }
     })();
     return () => { backup.cancel(); budgetSync(); };
-  }, []);
+  }, [storeLoaded]);
   // Hold the (black) splash a beat until the custom faces are registered, so the
   // numeric readouts never flash in a fallback font first.
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: '#000' }} />;

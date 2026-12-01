@@ -139,9 +139,13 @@ describe('first launch of the two-copy code on an existing install', () => {
     existingInstall(12);
     const before = copy(SECURE);
     const s = launch();
+    // Already loaded: nothing is waiting on anything.
+    let told = 0;
+    s.onStoreLoaded(() => { told++; });
     s.mutate((st) => { st.days['2026-12-01'] = s.blankDay(); });
     s.flushSave();
     expect(copy(SECURE)).toBe(before);
+    expect(told).toBe(0);
     expect(Object.keys(JSON.parse(copy(`${SECURE}.b`)!).days)).toHaveLength(13);
   });
 
@@ -244,8 +248,15 @@ describe('a key read that throws', () => {
     mockKeychain.fail = 'User interaction is not allowed.';
     const s = launch();
     s.mutate((st) => { st.days['2026-12-01'] = s.blankDay(); });
+    let told = 0;
+    s.onStoreLoaded(() => { told++; });
+    expect(told).toBe(0);
     mockKeychain.fail = null;
     expect(s.retryStoreLoad()).toBe(true);
+    // Work that read the stand-in and found nothing is asked again, once.
+    expect(told).toBe(1);
+    expect(s.retryStoreLoad()).toBe(true);
+    expect(told).toBe(1);
     expect(s.loadIssue).toBeNull();
     expect(dayCount(s)).toBe(12);
     expect(s.getState().days['2026-12-01']).toBeUndefined();

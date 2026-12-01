@@ -787,7 +787,15 @@ old web app so old `export.json` files import directly.
   journal on disk and is only reached from a tap there: `keyLost` renames the
   files `<name>.lost-<stamp>` (kept, never deleted) and makes a key; `locked`
   touches nothing and runs on the plaintext ids, remembered in the flags MMKV
-  until the key reads again. **`enc` in `store.vanished` used to be read when
+  until the key reads again. **Nothing that reads the journal at startup may
+  run against the stand-in**: the root layout retries the load before its first
+  render and runs everything past `drainNativeCrashes` only once
+  `useStoreLoaded()` is true, or a once-per-install repair would find nothing
+  and mark itself done and `syncPacingBackground` would read "not wanted" and
+  UNREGISTER the job (it also refuses on its own, since foreground calls it
+  too). The widget push and the Android headless render skip while it is not
+  loaded, and `onStoreLoaded` re-asks the HealthKit observer question in a
+  process that started locked. **`enc` in `store.vanished` used to be read when
   the report was built**, so `enc1` never proved the key was in hand at load;
   it is now what the journal actually opened on, beside `key:` / `mark:` /
   `copy:`, and a second row `store.vanishedWhy` carries the files' size bands,
