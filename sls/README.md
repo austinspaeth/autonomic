@@ -661,7 +661,11 @@ so a newer row cannot be clobbered, then delete the temporary table).
 Two doors onto the same function, because they have different callers:
 
 - `GET /ping/report?key=<PING_REPORT_KEY>&since=<ISO date>` — for curl and
-  scripts. The key may also travel as an `x-ping-key` header. **`PING_REPORT_KEY`
+  scripts. The key may also travel as an `x-ping-key` header. **Call it with
+  `curl --compressed`**: the response is gzipped for a caller that accepts it,
+  and uncompressed it passes Lambda's 6 MB response limit at about a month of
+  history (a 413 that says so; it used to be a bare 500). `&compact=1` returns
+  the stored maps undecoded, the form the phone dashboard reads. **`PING_REPORT_KEY`
   is unset by default and an unset key refuses everyone**, so the route is dead
   until the SSM parameter below exists.
 - `POST /api/master` with `{"action":"PINGS","payload":{"since":"..."}}` — for

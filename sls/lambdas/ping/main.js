@@ -188,6 +188,7 @@
  * and an expiry is also what bounds the damage a prober can do, since this is
  * the one route where a request creates a ROW rather than incrementing one.
  */
+const zlib = require('zlib');
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, UpdateCommand, QueryCommand } = require('@aws-sdk/lib-dynamodb');
 const { readGiveaway, writeGiveaway } = require('./giveaway');
@@ -1133,7 +1134,38 @@ const handleReport = async (event) => {
   if (!REPORT_KEY || given.length !== REPORT_KEY.length || given !== REPORT_KEY) {
     return json(403, { error: 'Not authorized.' });
   }
-  return json(200, await report(q.since));
+  // `compact=1`: the stored maps as they are, the form the phone dashboard
+  // reads. A fraction of the size, for a caller prepared to decode it.
+  return gzipReport(event, json(200, await report(q.since, { compact: q.compact === '1' })));
+};
+
+/**
+ * The report, gzipped when the caller accepts it (`curl --compressed`).
+ *
+ * Lambda refuses a response over 6 MB and the caller sees a bare 500: on
+ * 2026-12-01 a `since` three weeks back was 5 MB of JSON and a month back was
+ * refused, with the report growing by about a quarter of a megabyte a day. It
+ * is extremely repetitive JSON and compresses by more than ten times. The
+ * dashboards never met this, because `/api/master` already does the same.
+ *
+ * A caller that will not take gzip and asks for too much is told so, in words,
+ * rather than left with the runtime's 500.
+ */
+const REPORT_MAX_BYTES = 5.5 * 1024 * 1024;
+const gzipReport = (event, res) => {
+  const accept = String(event?.headers?.['accept-encoding'] || event?.headers?.['Accept-Encoding'] || '');
+  if (/\bgzip\b/i.test(accept)) {
+    return {
+      ...res,
+      headers: { ...res.headers, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' },
+      body: zlib.gzipSync(res.body).toString('base64'),
+      isBase64Encoded: true,
+    };
+  }
+  if (Buffer.byteLength(res.body) > REPORT_MAX_BYTES) {
+    return json(413, { error: 'Report too large to send uncompressed. Ask for gzip (curl --compressed), a later since, or compact=1.' });
+  }
+  return res;
 };
 
 /**
@@ -1553,7 +1585,7 @@ const handler = async (event) => {
 };
 
 module.exports = {
-  handler, decodeCohort, cohortKey, buildKey, hourKey, easternDay, report, ALPHABET, KINDS,
+  handler, gzipReport, decodeCohort, cohortKey, buildKey, hourKey, easternDay, report, ALPHABET, KINDS,
   LOGS, FEATURES, FINDINGS, REPORTS, PLANS, READING_TYPES, MORNING_PROMPT, STRAP_CARD, DOORS,
   redactFault, safeTag, faultKey, hash8, FAULT_MSG_MAX, FAULT_TTL_DAYS, FAULT_MAX_N,
   readOfferFailure, offerFailKey, OUTCOMES, OFFER_FAIL_TTL_DAYS,

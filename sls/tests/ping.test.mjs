@@ -169,3 +169,29 @@ test('an old letterless sub and a new planned one land under different keys', ()
   assert.equal(cohortKey(legacy.iso, legacy.platform, null, legacy.tier), '082126A-P');
   assert.equal(cohortKey(fresh.iso, fresh.platform, 'Y', fresh.tier), '082126AY-P');
 });
+
+
+/* ------------------------------------------------- the report's response */
+
+test('the report is gzipped for a caller that accepts it, and round-trips', async () => {
+  const zlib = await import('node:zlib');
+  const { gzipReport } = require('../lambdas/ping/main.js');
+  const body = JSON.stringify({ since: '2026-11-01', open: Array.from({ length: 500 }, (_, i) => ({ day: `2026-11-${i}`, total: i })) });
+  const res = { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body };
+  const out = gzipReport({ headers: { 'accept-encoding': 'gzip, deflate, br' } }, res);
+  assert.equal(out.isBase64Encoded, true);
+  assert.equal(out.headers['Content-Encoding'], 'gzip');
+  assert.equal(out.headers['Content-Type'], 'application/json');
+  assert.equal(zlib.gunzipSync(Buffer.from(out.body, 'base64')).toString(), body);
+  assert.ok(out.body.length < body.length / 4);
+});
+
+test('an uncompressed report passes through until it would break the Lambda limit, then says why', () => {
+  const { gzipReport } = require('../lambdas/ping/main.js');
+  const small = { statusCode: 200, headers: {}, body: '{"since":"2026-11-30"}' };
+  assert.equal(gzipReport({ headers: {} }, small), small);
+  const big = { statusCode: 200, headers: {}, body: JSON.stringify({ pad: 'x'.repeat(6 * 1024 * 1024) }) };
+  const out = gzipReport({ headers: {} }, big);
+  assert.equal(out.statusCode, 413);
+  assert.match(JSON.parse(out.body).error, /--compressed/);
+});

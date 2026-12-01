@@ -161,7 +161,10 @@ functions:
     handler: lambdas/ping/main.handler
     description: Anonymous cohort ping from the mobile app (installs, captures, paywall, offers, product events)
     memorySize: 256
-    timeout: 5
+    # A ping answers in milliseconds. The ceiling is for /ping/report, which
+    # reads every counter back and was already taking 4-5 s of a 5 s limit for
+    # three weeks of history (2026-12-01).
+    timeout: 20
     events:
       - httpApi:
           method: GET
