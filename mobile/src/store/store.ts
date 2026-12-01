@@ -26,7 +26,7 @@ import { interruptedMessage } from '../lib/errorReport';
 import { migrateLegacyJournal, type KVStore } from '../lib/storeMigration';
 import { keyErrorWord, resolveKey, type KeyOutcome } from '../lib/journalKey';
 import { loadJournal, parseMarker, writeJournal, type Marker, type Slot, type Stamps } from '../lib/journalSlots';
-import { plainFallbackChosen, setPlainFallbackChosen } from '../lib/storeMemory';
+import { plainFallbackChosen, setPlainFallbackChosen, versionRun } from '../lib/storeMemory';
 import { assembleSnapshot, waveformMember } from '../lib/snapshotText';
 import { stampImportedHrvCoverage } from '../lib/hrvQuality';
 import { pruneDue } from '../lib/waveformPrune';
@@ -723,6 +723,10 @@ function loadState(): AppState {
 }
 
 /* ---------- external store ---------- */
+// Count this process against the app version BEFORE the load, on every start:
+// "the first run after an update" is only a fact if every run is counted, and
+// it used to be counted only when a vanish was being reported.
+try { versionRun(); } catch { /* a diagnostic, never a reason not to load */ }
 let state: AppState = loadState();
 const listeners = new Set<() => void>();
 let snapshotVersion = 0;

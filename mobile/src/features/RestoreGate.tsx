@@ -21,7 +21,7 @@ import { getErrorLog } from '../lib/diagnostics/errorLog';
 import { vanishMessage, vanishWhyMessage } from '../lib/errorReport';
 import { versionRun } from '../lib/storeMemory';
 import { noteJournalVanished } from '../lib/vanish';
-import { loadIssue, retryStoreLoad, startOverWithoutJournal, storeBlocked, storeLoadFacts } from '../store/store';
+import { loadIssue, retryStoreLoad, startOverWithoutJournal, storeBlocked, storeLoadFacts, useStoreLoaded } from '../store/store';
 import { reportFault } from '../store/errorReport';
 import { usePalette, radius } from '../theme';
 
@@ -98,6 +98,10 @@ export function RestoreGate({ onDone }: { onDone: () => void }) {
   const [kind, setKind] = useState<IssueKind>('fresh');
   const [busy, setBusy] = useState(false);
   const resolved = useRef(false);
+  // Set by the tap that gives up on the journal on disk, so the load that tap
+  // causes is not mistaken for the journal coming back on its own.
+  const gaveUp = useRef(false);
+  const loaded = useStoreLoaded();
   const finish = () => {
     if (resolved.current) return;
     resolved.current = true;
@@ -160,19 +164,38 @@ export function RestoreGate({ onDone }: { onDone: () => void }) {
   /** The journal on disk is being given up on, by a tap. False = stay here. */
   const letGo = (): boolean => {
     if (!storeBlocked()) return true;
+    gaveUp.current = true;
     if (startOverWithoutJournal()) return true;
+    gaveUp.current = false;
     toast('Storage is not available yet. Restart your phone and try again.');
     return false;
   };
 
+  /** The journal has opened after all. Holding data: done. Empty with nothing
+   *  to restore: a fresh install. Otherwise this is now the ordinary restore
+   *  question, over the snapshots already listed. True when the screen is done. */
+  const afterLoad = (): boolean => {
+    const k = issueKind();
+    if (!k || (k === 'fresh' && !snaps?.length)) { finish(); return true; }
+    setKind(k);
+    return false;
+  };
+
+  // The store also retries on its own (every app-state change, and a slow
+  // poll). If that opens the journal while this screen is still saying it
+  // could not be opened, the screen must go: a snapshot tapped here would
+  // otherwise REPLACE the journal that just loaded.
+  useEffect(() => {
+    if (!loaded || !snaps || gaveUp.current) return;
+    if (kind !== 'locked' && kind !== 'keyLost') return;
+    afterLoad();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, snaps, kind]);
+
   const tryAgain = () => {
     if (busy) return;
     if (!retryStoreLoad()) { toast('Still not available'); return; }
-    const k = issueKind();
-    // Opened and holding a journal: done. Opened and empty: this is now the
-    // ordinary restore question, over the snapshots already listed.
-    if (!k) { toast('Journal opened'); finish(); return; }
-    setKind(k);
+    if (afterLoad() && !issueKind()) toast('Journal opened');
   };
 
   const restore = async (s: BackupSnapshot) => {
