@@ -60,12 +60,25 @@ function subscribe(l: () => void): () => void {
 
 const getFacts = () => facts;
 
+/** The window size the facts were last re-read for. */
+let lastWin: string | null = null;
+
+/** Re-read on a resize, the one change the native event does not cover. Every
+ *  consumer reports its window on mount, so this is where a mount that brings
+ *  no new size is told apart from a real resize: only the first report of a
+ *  size reaches native, not one per Header, sheet and pill. */
+function noteWindow(width: number, height: number): void {
+  const key = `${width}x${height}`;
+  if (key === lastWin) return;
+  lastWin = key;
+  void refresh();
+}
+
 /** The current facts, or null when this is not a foldable. */
 export function useFoldFacts(): FoldFacts | null {
   const f = useSyncExternalStore(subscribe, getFacts, getFacts);
   const { width, height } = useWindowDimensions();
-  // A resize is the one change the native event does not cover.
-  useEffect(() => { void refresh(); }, [width, height]);
+  useEffect(() => { noteWindow(width, height); }, [width, height]);
   return f;
 }
 
