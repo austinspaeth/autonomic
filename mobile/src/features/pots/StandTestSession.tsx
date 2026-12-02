@@ -8,7 +8,10 @@
  * arc; "End rest step early") → stand prompt card (buzz; "I'm standing" or a
  * 15 s auto-start) → standing 10:00 (red arc, live Δ; "Finish test early"
  * flags endedEarly) → the results card, which replaces this one. The 1 Hz series records only fresh
- * strap samples (sensor gaps leave gaps — no fake data); the clock derives
+ * strap samples (sensor gaps leave gaps — no fake data). Beside it the test
+ * keeps every RR interval the strap sends, with its arrival time, and a log of
+ * how each step ended and when the strap dropped out (lib/pots/standCapture):
+ * the raw material for the partner export (lib/pots/standExport). The clock derives
  * from the wall clock and is also driven from BLE sample arrivals, so a
  * backgrounded phone keeps honest time exactly like the HRV session.
  */
@@ -20,6 +23,8 @@ import { Button } from '../../components/ui';
 import { fonts, usePalette, GRADE_COLORS } from '../../theme';
 import { ble } from '../../lib/ble/manager';
 import { buildStandTestFields, restingBaseline, type HrPoint } from '../../lib/pots/live';
+import { addBeats, emptyBeatLog, STAND_PROTOCOL, type StandEvent, type StandEventKind } from '../../lib/pots/standCapture';
+import { beatQuality, timeBeats } from '../../lib/pots/standHrv';
 import { computeScores, profileCtx } from '../../lib/scoring';
 import { getState } from '../../store/store';
 import { pingPots } from '../../store/ping';
@@ -32,9 +37,9 @@ import {
   Body, Dial, DIAL, PauseMark, Prompt, PromptTitle, SKIP_MS, StandCard, StandIntro, type IntroStep,
 } from './StandDial';
 
-const REST_SEC = 300;
-const PROMPT_SEC = 15;
-const STAND_SEC = 600;
+const REST_SEC = STAND_PROTOCOL.restSec;
+const PROMPT_SEC = STAND_PROTOCOL.promptSec;
+const STAND_SEC = STAND_PROTOCOL.standSec;
 /** The dial's dots: stand up, and the end of the test. */
 const STOPS_MIN = [REST_SEC / 60, (REST_SEC + STAND_SEC) / 60];
 
@@ -94,6 +99,10 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
   const peakDeltaRef = useRef(0);
   const buzzedRef = useRef<{ 30: boolean; 50: boolean }>({ 30: false, 50: false });
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const beatsRef = useRef(emptyBeatLog());
+  const eventsRef = useRef<StandEvent[]>([]);
+  /** The strap dropped mid-test: the next beats begin a new stretch. */
+  const restartRef = useRef(false);
   const upToken = useRef(0);
   const closeCard = useRef<(() => void) | null>(null);
 
@@ -101,6 +110,10 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
   const setStageBoth = (s: Stage) => { stageRef.current = s; setStage(s); stageStartRef.current = clock(); };
   const testElapsedNow = () => Math.round((clock() - testStartRef.current) / 1000);
   const stageElapsedNow = () => (clock() - stageStartRef.current) / 1000;
+  const running = () => testStartRef.current > 0 && !finishedRef.current;
+  const note = (kind: StandEventKind, how?: string) => {
+    eventsRef.current.push({ t: Math.max(0, clock() - testStartRef.current), kind, ...(how ? { how } : null) });
+  };
 
   // The prompt cards are built once when they open, so they reach the test
   // through a ref that always holds this render's handlers.
@@ -128,13 +141,15 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     if (stageRef.current !== 'resting') return;
     const at = Math.min(REST_SEC, stageElapsedNow());
     if (at < REST_SEC) setSkip({ from: at, at: Date.now() });
+    note('rest_end', at < REST_SEC ? 'skipped' : 'completed');
     baselineRef.current = restingBaseline(seriesRef.current, testElapsedNow());
     setStageBoth('prompt');
     raise('stand');
   };
 
-  const enterStanding = () => {
+  const enterStanding = (how: 'tapped' | 'auto' = 'tapped') => {
     if (stageRef.current !== 'prompt') return;
+    note('stand', how);
     standAtRef.current = testElapsedNow();
     peakDeltaRef.current = 0;
     setCard(null);
@@ -147,6 +162,7 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     if (finishedRef.current) return;
     finishedRef.current = true;
     if (timerRef.current) clearInterval(timerRef.current);
+    note('end', early ? 'early' : 'completed');
     completionBuzz();
     const startDate = new Date(testStartRef.current);
     const profile = getState().profile;
@@ -161,6 +177,13 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
       sex: profile?.sex as string | undefined,
     });
     const strapName = getState().settings.lastBleDeviceName;
+    const events = eventsRef.current;
+    const endMs = events[events.length - 1].t;
+    const at = (kind: StandEventKind) => events.find((e) => e.kind === kind);
+    const restEnd = at('rest_end'), stood = at('stand');
+    const dropouts = events.filter((e) => e.kind === 'disconnect').length;
+    const beats = beatsRef.current;
+    const quality = beats.rr.length ? beatQuality(beats, timeBeats(beats), endMs, dropouts) : null;
     const entry: Entry = {
       id: uid(),
       type: 'standTest',
@@ -170,7 +193,20 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
       source: 'polar',
       ...(strapName ? { sourceName: strapName } : {}),
       ...fields,
+      // How the test actually ran, in seconds, beside how it was planned.
+      ...(restEnd ? { restSec: Math.round(restEnd.t / 1000) } : null),
+      ...(stood ? { standSec: Math.round((endMs - stood.t) / 1000) } : null),
+      ...(restEnd?.how === 'skipped' ? { restSkipped: true } : null),
+      ...(stood?.how === 'auto' ? { standAuto: true } : null),
+      ...(dropouts ? { dropouts } : null),
+      // Named apart from an HRV reading's own quality stamp: a stand test is
+      // not one, and nothing that grades those should pick this up.
+      ...(quality ? { rrBeats: quality.beats, rrArtifactPct: quality.artifactPct, rrConfidence: quality.confidence } : null),
       sampledHr: seriesRef.current,
+      standRr: beats.rr,
+      standRrArr: beats.arr,
+      standSeams: beats.seams,
+      standEvents: events,
     };
     entry.scores = computeScores(entry, profileCtx(profile));
     // The capture is the event, not the save — the same rule the HRV pair
@@ -180,13 +216,11 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     stageRef.current = 'done';
     // The data is in hand: this card is finished with, and the report takes
     // its place.
-    const dur = testElapsedNow();
     controls.close();
     openSheet((c) => (
       <PotsResultsSheet
         entry={entry} dayKey={keyOf(startDate)} controls={c}
         title="Test complete"
-        sub={`${fmtCountdown(dur)} captured · ${seriesRef.current.length} samples · ${strapName || 'Bluetooth strap'}`}
       />
     ), { hideClose: true });
   };
@@ -225,13 +259,26 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
 
     if (st === 'resting' && se >= REST_SEC) enterPrompt();
     // No tap — start anyway so the timing stays honest.
-    else if (st === 'prompt' && se >= PROMPT_SEC) enterStanding();
+    else if (st === 'prompt' && se >= PROMPT_SEC) enterStanding('auto');
     else if (st === 'standing' && se >= STAND_SEC) finish(false);
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;
 
-  const strap = useStrapHr(() => tickRef.current());
+  const strap = useStrapHr(
+    (s) => {
+      if (running() && s.rr.length) {
+        addBeats(beatsRef.current, s.rr, clock() - testStartRef.current, restartRef.current);
+        restartRef.current = false;
+      }
+      tickRef.current();
+    },
+    (up) => {
+      if (!running()) return;
+      note(up ? 'reconnect' : 'disconnect');
+      if (!up) restartRef.current = true;
+    },
+  );
 
   // The settle card lives in another sheet; it hears about the strap here.
   const connState = useRef({ value: false, subs: new Set<() => void>() });
@@ -256,11 +303,14 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
   const begin = () => {
     if (stageRef.current !== 'setup') return;
     testStartRef.current = clock();
+    beatsRef.current = emptyBeatLog();
+    eventsRef.current = [{ t: 0, kind: 'start' }];
+    restartRef.current = false;
     setCard(null);
     setStageBoth('resting');
     timerRef.current = setInterval(() => tickRef.current(), 250);
   };
-  act.current = { begin, standing: enterStanding };
+  act.current = { begin, standing: () => enterStanding('tapped') };
 
   const toSetup = () => { setStageBoth('setup'); raise('settle'); };
 

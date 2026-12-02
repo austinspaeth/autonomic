@@ -42,6 +42,16 @@ export interface WaveformData {
    *  spans are what say WHEN each stage happened, which is the whole reason a
    *  night can be read rather than just totalled. */
   stageSpans?: { s: number; d: number; v: 'deep' | 'rem' | 'core' | 'awake' }[];
+  /** A strap stand test's beats as collected (lib/pots/standCapture): each RR
+   *  interval in ms, when its packet arrived (ms since the test started), and
+   *  the indices where the stream restarted. Deliberately NOT `rrRaw`: that
+   *  name means "an HRV reading's series" to the repairs and summaries that
+   *  look for it, and a stand test is not one. */
+  standRr?: number[];
+  standRrArr?: number[];
+  standSeams?: number[];
+  /** What happened during the test: steps ending and how, strap dropouts. */
+  standEvents?: { t: number; kind: string; how?: string }[];
 }
 
 /** An imported heartbeat series as it is kept: the beats, plus its seams and
@@ -55,7 +65,7 @@ export function rrWaveform(r: { rr: number[]; segmentStarts?: number[]; seamGaps
   return w;
 }
 
-export const WAVEFORM_FIELDS = ['rrRaw', 'rrClean', 'rrSegments', 'rrSeamGaps', 'sampledHr', 'sampledSdnn', 'sampledResp', 'stageSpans'] as const;
+export const WAVEFORM_FIELDS = ['rrRaw', 'rrClean', 'rrSegments', 'rrSeamGaps', 'sampledHr', 'sampledSdnn', 'sampledResp', 'stageSpans', 'standRr', 'standRrArr', 'standSeams', 'standEvents'] as const;
 
 /**
  * Sidecar key for a night's series (overnight HR, respiratory rate, stage

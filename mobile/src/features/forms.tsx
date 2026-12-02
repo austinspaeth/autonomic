@@ -35,6 +35,7 @@ import { HrvSetup, KIND_COPY, suggestedKind } from './hrv/Setup';
 import { OrthostaticIntroSheet } from './OrthostaticIntro';
 import { DevicesScreen } from './Devices';
 import { StandTestSession } from './pots/StandTestSession';
+import { StandExportButton } from './pots/StandExport';
 import { ManualEpisode, ManualStandTest } from './pots/ManualStandTest';
 import { OrthostaticSession } from './pots/OrthostaticSession';
 // Re-exported so `./forms` stays the one import site for entry editing; they
@@ -642,6 +643,7 @@ export function ReadingSummarySheet({ r, dk }: { r: Entry; dk: string }) {
             : null}
         </>
       ) : null} />
+      <StandExportButton entry={live} />
       <View style={{ height: 24 }} />
     </ScrollView>
   );

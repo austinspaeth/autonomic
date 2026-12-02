@@ -14,11 +14,12 @@ import { SheetControls, useSheets } from '../../components/Sheet';
 import { NoteDraftCard, ReadingSummary } from '../../components/summary';
 import { usePalette, GRADE_COLORS } from '../../theme';
 import { BANDS, catFromBands, profileCtx } from '../../lib/scoring';
-import { ble } from '../../lib/ble/manager';
+import { ble, type HrSample } from '../../lib/ble/manager';
 import { getState, storeWaveform, upsertEntry } from '../../store/store';
 import { splitWaveform } from '../../lib/waveforms';
 import { confirmDelete, EntryForm } from '../EntryForm';
 import { isPotsResultLocked, PotsLockedCard } from '../PotsLock';
+import { StandExportButton } from './StandExport';
 import { READING_TYPES } from '../../lib/registry';
 import type { DayRecord, Entry } from '../../lib/types';
 
@@ -50,14 +51,25 @@ export interface StrapStream {
  * it answers) and stream HR. `onSample` also drives the session clock: while
  * backgrounded iOS freezes JS timers but BLE notifications keep arriving, so
  * ticking from samples keeps the test honest — mirror of the HRV session.
+ * `onSample` gets the whole packet (heart rate AND its RR intervals); `onLink`
+ * hears the stream come up and drop, once per change.
  * The caller owns disconnect (on finish/unmount).
  */
-export function useStrapHr(onSample: (bpm: number) => void): StrapStream {
+export function useStrapHr(onSample: (s: HrSample) => void, onLink?: (connected: boolean) => void): StrapStream {
   const [connected, setConnected] = useState(false);
   const [hr, setHr] = useState<number | null>(null);
   const lastRef = useRef<{ bpm: number; at: number } | null>(null);
   const cbRef = useRef(onSample);
   cbRef.current = onSample;
+  const linkRef = useRef(onLink);
+  linkRef.current = onLink;
+  /** Whether the stream was last known up, so a link change is told once. */
+  const upRef = useRef(false);
+  const link = (up: boolean) => {
+    if (upRef.current === up) return;
+    upRef.current = up;
+    linkRef.current?.(up);
+  };
 
   useEffect(() => {
     const saved = getState().settings.lastBleDeviceId;
@@ -73,14 +85,16 @@ export function useStrapHr(onSample: (bpm: number) => void): StrapStream {
           saved,
           (s) => {
             setConnected(true);
+            link(true);
             if (s.hr) {
               setHr(s.hr);
               lastRef.current = { bpm: s.hr, at: Date.now() };
             }
-            cbRef.current(s.hr);
+            cbRef.current(s);
           },
           () => {
             setConnected(false);
+            link(false);
             if (alive) retry = setTimeout(attempt, 2000);
           },
         );
@@ -154,7 +168,7 @@ export function deltaColor(d: number | null, bands: 'standDelta' | 'orthoIncreas
  * journal row.
  */
 export function PotsResultsSheet({ entry, dayKey, title, sub, controls }: {
-  entry: Entry; dayKey: string; title: string; sub: string; controls: SheetControls;
+  entry: Entry; dayKey: string; title: string; sub?: string; controls: SheetControls;
 }) {
   const p = usePalette();
   const { openSheet } = useSheets();
@@ -227,12 +241,13 @@ export function PotsResultsSheet({ entry, dayKey, title, sub, controls }: {
   return (
     <View>
       <Text style={{ fontSize: 25, fontWeight: '800', color: p.text, marginBottom: 4 }}>{title}</Text>
-      <Text style={{ color: p.textDim, fontSize: 14, marginBottom: 4 }}>{sub}</Text>
+      {sub ? <Text style={{ color: p.textDim, fontSize: 14, marginBottom: 4 }}>{sub}</Text> : null}
       <Text style={{ color: p.textDim, fontSize: 13, marginBottom: 16 }}>Saved to your journal</Text>
       {locked ? <PotsLockedCard r={shown} controls={controls} subject={false} onUnlocked={() => setLocked(false)} /> : (
         <>
           <ReadingSummary r={shown} days={daysWithCurrent} ctx={ctx} />
           <NoteDraftCard note={note} onChange={onNote} />
+          <StandExportButton entry={shown} />
         </>
       )}
     </View>

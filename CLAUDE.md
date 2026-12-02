@@ -2026,6 +2026,26 @@ old web app so old `export.json` files import directly.
   `HK_SET_KEY` are byte-identical to what they were, pinned by
   `health/__tests__/authSets.test.ts`, or every existing install would meet a
   HealthKit sheet it tapped nothing to get.
+- **A strap stand test keeps its beats and its own history, and can leave as
+  one partner document.** `StandTestSession` records every RR interval with its
+  packet arrival time and an event log (rest ended completed/skipped, stand
+  tapped/auto, end completed/early, strap disconnect/reconnect) through
+  `lib/pots/standCapture.ts`; they go to the waveform sidecar as `standRr` /
+  `standRrArr` / `standSeams` / `standEvents`, deliberately NOT `rrRaw`, which
+  means "an HRV reading's series" to everything that looks for it.
+  `lib/pots/standHrv.ts` (pure + tested) derives beat times (running sum of the
+  intervals aligned to the LEAST-delayed packet, since delay is never negative),
+  seams (a lateness that PERSISTS is lost beats, one late packet is a stalled
+  phone), per-step and rolling-60s HRV, and quality. `lib/pots/standExport.ts`
+  builds the JSON (`autonomic.standtest/1`): app version + platform, a
+  placeholder subject id (one fixed UUID for everyone, never per install),
+  steps planned against actual, events, quality, and HR / RR / HRV series
+  stamped as both offset and epoch ms. Unknown is null, never 0: a test from
+  before this has `series.rr: null`. **The shape is a contract with a partner**:
+  bump the schema on any rename, removal or unit change. The button
+  (`features/pots/StandExport.tsx`, under the result card and the journal's
+  reading sheet) is HIDDEN unless "Show stand test export" is on in the support
+  dump (`store/partnerExport.ts`, flags MMKV). Strap tests only. JS only.
 - **The pacing stand-test Todo is asked ONCE, and only of somebody who can
   take it.** "Log a standing test" (`nextRecommendation`, id `orthostatic`)
   opens the stand test through `openPotsCapture` (`features/forms.tsx`), the

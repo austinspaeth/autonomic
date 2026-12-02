@@ -43,6 +43,7 @@ import { formatAppDiagnostics } from '../lib/diagnostics/appReport';
 import { SupportCard } from './SupportCard';
 import { disablePressure, enablePressure, usePressureStatus } from '../store/pressure';
 import { isPingExcluded, pingFeature, setPingExcluded } from '../store/ping';
+import { setPartnerExportOn, usePartnerExportOn } from '../store/partnerExport';
 import { currentOta, versionLabel } from '../lib/otaRevision';
 
 const PRIVACY_URL = 'https://autonomic.care/privacy-policy/';
@@ -88,12 +89,18 @@ async function runAppDiagnostics(
  *  Lives here rather than in Settings proper because nobody else needs it. */
 function ExcludeDeviceSwitch() {
   const [on, setOn] = useState(isPingExcluded());
+  const exportOn = usePartnerExportOn();
   return (
     <View style={{ marginTop: 12 }}>
       <CheckField
         label="Exclude this device from analytics"
         value={on}
         onChange={(v) => { setPingExcluded(v); setOn(v); }}
+      />
+      <CheckField
+        label="Show stand test export"
+        value={exportOn}
+        onChange={setPartnerExportOn}
       />
     </View>
   );

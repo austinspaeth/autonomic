@@ -14,7 +14,7 @@ import { SheetControls, SheetFooter } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { radius, usePalette } from '../theme';
 
-export function PromptSheet({ title, rangeText, prompt, controls, subtitle, header, closeAllOnCopy }: {
+export function PromptSheet({ title, rangeText, prompt, controls, subtitle, header, closeAllOnCopy, file }: {
   title: string; rangeText: string; prompt: string; controls: SheetControls; subtitle?: string; header?: React.ReactNode;
   /** Copy closes the WHOLE sheet stack rather than this sheet. For a prompt
    *  raised from the AI reports card: once the prompt is on the clipboard the
@@ -23,6 +23,9 @@ export function PromptSheet({ title, rangeText, prompt, controls, subtitle, head
    *  because other callers sit over cards the user still wants (the camera
    *  setup card's support dump, the downturn sheet). */
   closeAllOnCopy?: boolean;
+  /** Share as this file rather than as a text report: a document somebody will
+   *  open in a program wants its own name and type. */
+  file?: { name: string; mimeType: string };
 }) {
   const p = usePalette();
   const toast = useToast();
@@ -32,10 +35,10 @@ export function PromptSheet({ title, rangeText, prompt, controls, subtitle, head
     toast('Copied to clipboard');
   };
   const share = async () => {
-    const uri = `${FileSystem.cacheDirectory}autonomic-report.txt`;
+    const uri = `${FileSystem.cacheDirectory}${file?.name || 'autonomic-report.txt'}`;
     try {
       await FileSystem.writeAsStringAsync(uri, prompt);
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'text/plain', dialogTitle: title });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: file?.mimeType || 'text/plain', dialogTitle: title });
     } catch { toast('Share failed'); }
     finally {
       // The report contains the user's health data in plaintext; don't leave it in cache.
