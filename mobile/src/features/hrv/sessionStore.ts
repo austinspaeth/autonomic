@@ -26,6 +26,7 @@
 import { useSyncExternalStore } from 'react';
 import { AppState, type NativeEventSubscription } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { playTone } from '../../lib/tone';
 import { holdScreenAwake, releaseScreenAwake } from '../../lib/screenAwake';
 import { ble, type StrapLink } from '../../lib/ble/manager';
 import {
@@ -686,6 +687,8 @@ export async function finishSession() {
   // completion with one strong sustained buzz.
   if (breathTimer) { clearTimeout(breathTimer); breathTimer = null; }
   if (timer) { clearInterval(timer); timer = null; }
+  // The tone: the reading is done, the phone is usually face down.
+  playTone();
   bump({
     status: 'finished',
     minimized: false,

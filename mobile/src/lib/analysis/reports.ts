@@ -137,7 +137,19 @@ const secDigestion = (days: DaysMap, keys: string[]) => {
   const sum = summarizeGut(days, keys);
   return orNone(lines.length && sum ? [gutSummaryLine(sum), ...lines] : lines);
 };
-const secOrthostatic = (days: DaysMap, keys: string[]) => orNone(eachEntry(days, keys, (d, k) => { const out: string[] = []; (d.readings || []).filter((r) => r.type === 'orthostatic').forEach((r) => out.push(`${stamp(k, r.time as string)} ${rv(r, 'transition') ?? 'Position change'} | Before HR: ${rv(r, 'beforeHr') ?? '-'} | After HR: ${rv(r, 'afterHr') ?? '-'} | HR @1min: ${rv(r, 'hr1min') ?? '-'}${noteSuffix(r)}`)); (d.readings || []).filter((r) => r.type === 'standTest').forEach((r) => out.push(`${stamp(k, r.time as string)} POTS stand test | Baseline HR: ${rv(r, 'baselineHr') ?? '-'} | Peak HR: ${rv(r, 'peakHr') ?? '-'} | Peak Δ: ${rv(r, 'peakDelta') ?? '-'} | Sustained Δ: ${rv(r, 'sustainedDelta') ?? '-'} | Sustained rise ≥30 bpm: ${r.metThreshold ? 'Yes' : 'No'}${kv(r, 'Max HR reached', 'maxHrReached')}${r.endedEarly ? ' | Ended early' : ''}${r.baselineUnstable ? ' | Short resting phase (baseline may be unreliable)' : ''}${standReadingRows(r).length ? ' | Entered by hand: ' + standReadingRows(r).map((x) => `${x.label} ${x.value.replace(' · ', ', BP ')}`).join('; ') : ''}${noteSuffix(r)}`)); (d.symptoms || []).filter((s) => s.type === 'labileHr').forEach((s) => out.push(`${stamp(k, s.time as string)} High HR event | HR: ${rv(s, 'hr') ?? '-'} | Position: ${rv(s, 'position') ?? '-'}${kv(s, 'HR after 5 min rest', 'hr5')}${noteSuffix(s)}`)); return out; }));
+/** A stand test's typed-in readings for a report line: a hand-entered test's
+ *  heart rate (with any blood pressure) at each mark, or a strap test's
+ *  optional blood pressure. Empty when there are none. */
+function standReadingsText(r: Entry): string {
+  const rows = standReadingRows(r);
+  if (!rows.length) return '';
+  const hand = Array.isArray(r.standReadings) && r.standReadings.length > 0;
+  return hand
+    ? ' | Entered by hand: ' + rows.map((x) => `${x.label} ${x.value.replace(' · ', ', BP ')}`).join('; ')
+    : ' | Blood pressure (mmHg): ' + rows.map((x) => `${x.label} ${x.value.replace(' mmHg', '')}`).join('; ');
+}
+
+const secOrthostatic = (days: DaysMap, keys: string[]) => orNone(eachEntry(days, keys, (d, k) => { const out: string[] = []; (d.readings || []).filter((r) => r.type === 'orthostatic').forEach((r) => out.push(`${stamp(k, r.time as string)} ${rv(r, 'transition') ?? 'Position change'} | Before HR: ${rv(r, 'beforeHr') ?? '-'} | After HR: ${rv(r, 'afterHr') ?? '-'} | HR @1min: ${rv(r, 'hr1min') ?? '-'}${noteSuffix(r)}`)); (d.readings || []).filter((r) => r.type === 'standTest').forEach((r) => out.push(`${stamp(k, r.time as string)} POTS stand test | Baseline HR: ${rv(r, 'baselineHr') ?? '-'} | Peak HR: ${rv(r, 'peakHr') ?? '-'} | Peak Δ: ${rv(r, 'peakDelta') ?? '-'} | Sustained Δ: ${rv(r, 'sustainedDelta') ?? '-'} | Sustained rise ≥30 bpm: ${r.metThreshold ? 'Yes' : 'No'}${kv(r, 'Max HR reached', 'maxHrReached')}${r.endedEarly ? ' | Ended early' : ''}${r.baselineUnstable ? ' | Short resting phase (baseline may be unreliable)' : ''}${standReadingsText(r)}${noteSuffix(r)}`)); (d.symptoms || []).filter((s) => s.type === 'labileHr').forEach((s) => out.push(`${stamp(k, s.time as string)} High HR event | HR: ${rv(s, 'hr') ?? '-'} | Position: ${rv(s, 'position') ?? '-'}${kv(s, 'HR after 5 min rest', 'hr5')}${noteSuffix(s)}`)); return out; }));
 
 /**
  * The pacing budget, per day.
@@ -612,6 +624,13 @@ export function buildEventInsightPrompt(
   const line = (label: string, v: unknown, unit = '') => (v == null || v === '' ? null : `${label}: ${v}${unit}`);
   const source = sourceLine(r);
 
+  // Blood pressure typed in during the test (a strap test's optional cuff
+  // readings, or alongside a hand-entered test's heart rate).
+  const typedRows = isTest ? standReadingRows(r) : [];
+  const handTyped = Array.isArray(r.standReadings) && r.standReadings.length > 0;
+  const hasBp = isTest && (r.restSys != null || (Array.isArray(r.standBp) && r.standBp.length > 0)
+    || (handTyped && (r.standReadings as { sys?: number }[]).some((x) => x.sys != null)));
+
   let lines: (string | null)[];
   if (isTest) {
     const peakDelta = numOr(r.peakDelta), sustained = numOr(r.sustainedDelta);
@@ -624,6 +643,11 @@ export function buildEventInsightPrompt(
       line('Max HR reached during the test', numOr(r.maxHrReached), ' bpm'),
       r.endedEarly ? 'The test was ended early' : null,
       r.baselineUnstable ? 'Short resting phase: the baseline may be unreliable' : null,
+      typedRows.length
+        ? (handTyped
+          ? `Readings entered by hand (heart rate, with blood pressure where given): ${typedRows.map((x) => `${x.label} ${x.value.replace(' · ', ', BP ')}`).join('; ')}`
+          : `Blood pressure entered during the test (mmHg, from the user's own cuff): ${typedRows.map((x) => `${x.label} ${x.value.replace(' mmHg', '')}`).join('; ')}`)
+        : null,
       line('Capture source', source),
       line('User note', r.note),
     ];
@@ -675,7 +699,9 @@ Approach this as an honest friend examining the data carefully - direct and accu
 
 REQUIREMENTS: Be concise, accurate, honest, specific (use actual numbers), research-grounded, and careful with recommendations (note doctor consultation for medications, therapeutic-dose supplements, or major protocol changes). Do not use em dashes anywhere in your response; use commas, colons, parentheses, or separate sentences instead.
 
-REFERENCE CRITERIA: The common adult POTS-range criterion is a sustained heart-rate rise of 30 bpm or more (40 or more for ages 12 to 19) within 10 minutes of standing, without the blood-pressure drop that defines orthostatic hypotension. This capture is heart-rate only: it contains no blood-pressure data, so orthostatic hypotension can be neither confirmed nor ruled out here. A single event is a data point, not a diagnosis; trends across repeated events under similar conditions matter most.
+REFERENCE CRITERIA: The common adult POTS-range criterion is a sustained heart-rate rise of 30 bpm or more (40 or more for ages 12 to 19) within 10 minutes of standing, without the blood-pressure drop that defines orthostatic hypotension. ${hasBp
+    ? 'Blood pressure was entered during this test (see EVENT DATA). Orthostatic hypotension is classically a sustained drop of 20 mmHg or more systolic, or 10 mmHg or more diastolic, within 3 minutes of standing. Judge the readings against that, keeping in mind they were taken only at the times listed, so a drop that happened and recovered between them would not be captured, and home cuff readings carry their own error.'
+    : 'This capture is heart-rate only: it contains no blood-pressure data, so orthostatic hypotension can be neither confirmed nor ruled out here.'} A single event is a data point, not a diagnosis; trends across repeated events under similar conditions matter most.
 ${who ? `\nPROFILE (self-entered): ${who}\n` : ''}
 EVENT DATA:
 ${lines.filter(Boolean).join('\n')}${curveBlock}
@@ -685,7 +711,7 @@ ${hist}
 
 ANALYSIS REQUESTED:
 1. THE EVENT IN NUMBERS: Walk through what was recorded: baseline, the rise, the peak, and how the heart rate settled. Use the actual values.
-2. CRITERIA CHECK: State clearly whether this ${isTest ? 'test' : 'episode'} meets, approaches, or stays below the POTS-range criterion above, and exactly what a single heart-rate-only result can and cannot establish.
+2. CRITERIA CHECK: State clearly whether this ${isTest ? 'test' : 'episode'} meets, approaches, or stays below the POTS-range criterion above, and exactly what a single ${hasBp ? 'result' : 'heart-rate-only result'} can and cannot establish.${hasBp ? ' Include what the blood pressure readings show: how they moved from lying down to standing, and whether they suggest orthostatic hypotension at the times measured.' : ''}
 3. RESPONSE PATTERN: What the shape of the response suggests (speed of the rise, peak timing, whether and how quickly it settled, and the trace shape if provided). Also weigh benign or situational explanations worth considering, such as deconditioning, dehydration, heat, a recent meal, anxiety, illness, or medication effects.
 4. TREND: Compare this event against the recent history above. Is the response better, worse, or consistent, and what does the pattern across events suggest?
 5. WHAT TO DO NEXT: How to repeat the measurement under similar conditions for a fair comparison, what context is worth logging alongside it, and which specific findings here would be worth bringing to a doctor.

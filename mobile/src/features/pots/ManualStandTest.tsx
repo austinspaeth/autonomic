@@ -288,7 +288,7 @@ export function ManualStandTest({ controls }: { controls: SheetControls }) {
     openSheet((c) => (
       <PotsResultsSheet
         entry={result} dayKey={keyOf(d)} controls={c}
-        title="Test complete"
+        title="Stand test"
         sub={`${n} standing ${n === 1 ? 'reading' : 'readings'} · entered by hand`}
       />
     ), { hideClose: true });

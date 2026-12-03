@@ -1,4 +1,4 @@
-import { buildManualStandFields, parseBp, parseHr, standReadingRows } from '../manual';
+import { buildManualStandFields, parseBp, parseHr, standReadingRows, strapBpSlots } from '../manual';
 
 describe('hand-entered stand test', () => {
   it('reads a pulse and refuses what cannot be one', () => {
@@ -65,5 +65,33 @@ describe('hand-entered stand test', () => {
       { label: 'Standing 3 min', value: '104 bpm · 108/72' },
     ]);
     expect(standReadingRows({ baselineHr: 64 })).toEqual([]);
+  });
+});
+
+describe('strapBpRows', () => {
+  it('lists a strap test\'s typed blood pressure, lying down first', () => {
+    expect(standReadingRows({ restSys: 118, restDia: 76, standBp: [{ min: 5, sys: 112, dia: 80 }, { min: 10, sys: 110, dia: 82 }] })).toEqual([
+      { label: 'Lying down', value: '118/76 mmHg' },
+      { label: 'Standing 5 min', value: '112/80 mmHg' },
+      { label: 'Standing 10 min', value: '110/82 mmHg' },
+    ]);
+  });
+
+  it('is empty for a strap test without blood pressure', () => {
+    expect(standReadingRows({ baselineHr: 64 })).toEqual([]);
+  });
+});
+
+describe('strapBpSlots', () => {
+  it('lays a strap test\'s blood pressure into the three slots, gaps left empty', () => {
+    expect(strapBpSlots({ restSys: 120, restDia: 80, standBp: [{ min: 10, sys: 110, dia: 82 }] })).toEqual([
+      { label: 'Lying', sys: 120, dia: 80 },
+      { label: '5 min' },
+      { label: '10 min', sys: 110, dia: 82 },
+    ]);
+  });
+
+  it('is null when no blood pressure was entered', () => {
+    expect(strapBpSlots({ baselineHr: 64 })).toBeNull();
   });
 });

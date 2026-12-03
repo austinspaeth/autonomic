@@ -265,7 +265,8 @@
       "./plugins/withWatchBuildVersion",
       "./plugins/withGarminLink",
       "expo-iap",
-      "expo-background-task"
+      "expo-background-task",
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }]
     ],
     "experiments": {
       "typedRoutes": false

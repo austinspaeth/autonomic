@@ -446,7 +446,8 @@ function startPotsLive(openSheet: OpenSheet, type: 'standTest' | 'orthostatic'):
   const open = () => openSheet(
     (c) => (type === 'standTest' ? <StandTestSession controls={c} /> : <OrthostaticSession controls={c} />),
     // The stand test wears the sheet's own ✕, like its hand-entered twin.
-    type === 'standTest' ? {} : { hideClose: true },
+    // `grow` lets its blood pressure tally sit at the bottom, over the footer.
+    type === 'standTest' ? { grow: true } : { hideClose: true },
   );
   if (!getState().settings.lastBleDeviceId) {
     openSheet((c) => (

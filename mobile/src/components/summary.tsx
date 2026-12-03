@@ -27,7 +27,8 @@ import { hrRecovery, recoveryBaseline } from '../lib/hrRecovery';
 import { metricHistory, numEx, type DaysMap } from '../lib/scoring/day';
 import { onDay } from '../lib/analysis/buckets';
 import { entryFields, isDivider, READING_TYPES } from '../lib/registry';
-import { standReadingRows } from '../lib/pots/manual';
+import { standReadingRows, strapBpSlots } from '../lib/pots/manual';
+import { BpTally } from './BpTally';
 import { healthAppName } from '../lib/health';
 import { ageFromBirthday, fmtNum, fmtShort, fmtTime12, todayKey } from '../lib/dates';
 import { isTrustedReading } from '../lib/hrvQuality';
@@ -1219,6 +1220,8 @@ export function StandTestSummary({ r, days, ctx: _ctx }: SummaryProps) {
   const susEx = (rr: Entry) => numOr(rr.sustainedDelta);
   // A hand-entered test has no trace; it lists the readings it was built from.
   const typed = standReadingRows(r);
+  const handTyped = Array.isArray(r.standReadings) && r.standReadings.length > 0;
+  const bpSlots = handTyped ? null : strapBpSlots(r);
   const hrCurve = hrCurveFor(r);
   const cols: { label: string; val: number | null; unit: string }[] = [
     { label: 'Baseline', val: baseline, unit: 'bpm · supine' },
@@ -1258,11 +1261,20 @@ export function StandTestSummary({ r, days, ctx: _ctx }: SummaryProps) {
           ))}
         </View>
       </Section>
-      {typed.length ? (
+      {handTyped ? (
         <Section>
           <SectionHead title="Readings" desc="What you entered, lying down and at each standing mark." />
           <View style={{ marginTop: 12 }}>
             {typed.map((t) => <MetricRow key={t.label} label={t.label} value={t.value} cat={false} />)}
+          </View>
+        </Section>
+      ) : bpSlots ? (
+        // A strap test's optional blood pressure: the same three slots the
+        // live test filled in, so the result reads like the test did.
+        <Section>
+          <SectionHead title="Blood pressure" desc="Lying down, then 5 and 10 minutes standing, in mmHg." />
+          <View style={{ marginTop: 12 }}>
+            <BpTally slots={bpSlots} />
           </View>
         </Section>
       ) : null}

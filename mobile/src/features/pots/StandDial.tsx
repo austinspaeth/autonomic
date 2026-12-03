@@ -8,10 +8,10 @@
  * standing, a dot at every moment the test stops for something.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { SheetFooter } from '../../components/Sheet';
-import { Button, CautionNote } from '../../components/ui';
+import { Button, CautionNote, Checkbox } from '../../components/ui';
 import { Icon } from '../../components/Icon';
 import { radius, usePalette } from '../../theme';
 
@@ -141,7 +141,12 @@ export function StandCard({ onStanding }: { onStanding: () => void }) {
 export interface IntroStep { title: string; time: string; sub: string }
 
 /** The first view of either test: what is about to happen, in numbered steps. */
-export function StandIntro({ steps, onStart }: { steps: IntroStep[]; onStart: () => void }) {
+export function StandIntro({ steps, onStart, option }: {
+  steps: IntroStep[]; onStart: () => void;
+  /** A checkbox above the steps, which change when it is ticked (the strap
+   *  test's optional blood pressure). */
+  option?: { label: string; sub?: string; on: boolean; onToggle: () => void };
+}) {
   const p = usePalette();
   return (
     <View>
@@ -151,9 +156,23 @@ export function StandIntro({ steps, onStart }: { steps: IntroStep[]; onStart: ()
         <Text style={{ color: p.textDim, fontSize: 12.5, fontWeight: '600' }}>About 15 minutes</Text>
       </View>
       <Text style={{ color: p.textDim, fontSize: 14, lineHeight: 20, marginBottom: 18 }}>See how much your heart rate rises when you go from lying down to standing.</Text>
+      {option ? (
+        <Pressable
+          onPress={option.onToggle}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: option.on }}
+          style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.card, borderCurve: 'continuous', borderWidth: 1, borderColor: p.border, backgroundColor: p.surface2, marginBottom: 12 }, pressed && { opacity: 0.7 }]}
+        >
+          <Checkbox on={option.on} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>{option.label}</Text>
+            {option.sub ? <Text style={{ color: p.textDim, fontSize: 13, marginTop: 2 }}>{option.sub}</Text> : null}
+          </View>
+        </Pressable>
+      ) : null}
       <View style={{ backgroundColor: p.sunk, borderWidth: 1, borderColor: p.border, borderRadius: radius.card, borderCurve: 'continuous', paddingTop: 18, paddingHorizontal: 16, paddingBottom: 4, marginBottom: 14 }}>
         {steps.map((s, k) => (
-          <View key={s.title} style={{ flexDirection: 'row', gap: 14 }}>
+          <View key={`${k}-${s.title}`} style={{ flexDirection: 'row', gap: 14 }}>
             <View style={{ width: 30, alignItems: 'center' }}>
               <View style={{ width: 30, height: 30, borderRadius: 999, borderWidth: 2.5, borderColor: p.textDim, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: p.text, fontSize: 14, fontWeight: '700' }}>{k + 1}</Text>

@@ -41,6 +41,23 @@ describe('buildEventInsightPrompt', () => {
     expect(prompt).not.toContain('HEART-RATE TRACE');
   });
 
+  it('carries a strap test\'s blood pressure into the prompt, its history and the criteria', () => {
+    const bpTest = { ...standTest, source: 'strap', restSys: 120, restDia: 80, standBp: [{ min: 5, sys: 124, dia: 84 }, { min: 10, sys: 102, dia: 70 }] } as unknown as Entry;
+    const d = { '2026-07-19': { readings: [bpTest] } } as unknown as DaysMap;
+    const { prompt } = buildEventInsightPrompt(d, profile, bpTest, '2026-07-19');
+    expect(prompt).toContain('Blood pressure entered during the test (mmHg, from the user\'s own cuff): Lying down 120/80; Standing 5 min 124/84; Standing 10 min 102/70');
+    expect(prompt).toContain('POTS stand test | Baseline HR: 62');
+    expect(prompt).toContain('Blood pressure (mmHg): Lying down 120/80; Standing 5 min 124/84; Standing 10 min 102/70');
+    expect(prompt).toContain('20 mmHg or more systolic');
+    expect(prompt).not.toContain('contains no blood-pressure data');
+  });
+
+  it('still says a heart-rate-only test holds no blood pressure', () => {
+    const { prompt } = buildEventInsightPrompt(days, profile, standTest, '2026-07-19');
+    expect(prompt).toContain('contains no blood-pressure data');
+    expect(prompt).not.toContain('Blood pressure entered during the test');
+  });
+
   it('builds an episode prompt with derived deltas and pulls both events into the 30-day history', () => {
     const { prompt } = buildEventInsightPrompt(days, profile, episode, '2026-07-01');
     expect(prompt).toContain('orthostatic episode');

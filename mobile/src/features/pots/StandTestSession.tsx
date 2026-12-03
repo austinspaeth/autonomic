@@ -16,10 +16,14 @@
  * backgrounded phone keeps honest time exactly like the HRV session.
  */
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { playTone } from '../../lib/tone';
+import { AppState, Text, View, type TextInputInstance } from 'react-native';
 import { useScreenAwake } from '../../lib/screenAwake';
 import { SheetControls, SheetFooter, useSheets } from '../../components/Sheet';
 import { Button } from '../../components/ui';
+import { TextField } from '../../components/Field';
+import { BpTally } from '../../components/BpTally';
+import type { Bp } from '../../lib/pots/manual';
 import { fonts, usePalette, GRADE_COLORS } from '../../theme';
 import { ble } from '../../lib/ble/manager';
 import { buildStandTestFields, restingBaseline, type HrPoint } from '../../lib/pots/live';
@@ -40,17 +44,91 @@ import {
 const REST_SEC = STAND_PROTOCOL.restSec;
 const PROMPT_SEC = STAND_PROTOCOL.promptSec;
 const STAND_SEC = STAND_PROTOCOL.standSec;
-/** The dial's dots: stand up, and the end of the test. */
-const STOPS_MIN = [REST_SEC / 60, (REST_SEC + STAND_SEC) / 60];
+/** Halfway through the stand: a dot on the dial, and the optional mid-stand
+ *  blood pressure. */
+const MID_STAND_MIN = 5;
+/** A blood pressure card left unanswered this long closes on its own and the
+ *  reading counts as missed: past it, it is no longer a reading at that mark. */
+const BP_WINDOW_MS = 2 * 60 * 1000;
+/** The dial's dots: stand up and the end, plus halfway through the stand when
+ *  blood pressure is on (the only reason anything happens there). */
+const STOPS_PLAIN = [REST_SEC / 60, (REST_SEC + STAND_SEC) / 60];
+const STOPS_BP = [REST_SEC / 60, REST_SEC / 60 + MID_STAND_MIN, (REST_SEC + STAND_SEC) / 60];
 
-type Stage = 'intro' | 'setup' | 'resting' | 'prompt' | 'standing' | 'done';
-type CardKind = 'settle' | 'stand';
+/** `bpRest` / `bpEnd`: waiting on the optional blood pressure, before standing
+ *  and once the stand has run out. The clock is held in both. */
+type Stage = 'intro' | 'setup' | 'resting' | 'bpRest' | 'prompt' | 'standing' | 'bpEnd' | 'done';
+type CardKind = 'settle' | 'stand' | 'bp';
 
-const INTRO_STEPS: IntroStep[] = [
+/** The steps, which change with the blood pressure option: three readings
+ *  to enter, so "nothing to enter" is no longer true. */
+const introSteps = (withBp: boolean): IntroStep[] => (withBp ? [
+  { title: 'Lie still', time: '5 min', sub: 'Rest while your strap sets your baseline.' },
+  { title: 'Blood pressure', time: 'Lying', sub: 'Stay lying down while you measure.' },
+  { title: 'Stand up', time: 'Standing', sub: 'Stay still. No walking or leaning.' },
+  { title: 'Blood pressure', time: 'At 5 min', sub: 'Keep standing while you measure. The test keeps running.' },
+  { title: 'Blood pressure', time: 'At 10 min', sub: 'Keep standing while you measure. This is the last one.' },
+] : [
   { title: 'Lie still', time: '5 min', sub: 'Rest while your strap sets your baseline.' },
   { title: 'Stand up', time: '10 min', sub: 'Stay still. No walking or leaning.' },
   { title: 'Nothing to enter', time: 'Live', sub: 'Your strap records your heart rate the whole way through.' },
-];
+]);
+
+/** The blood pressure entered so far, lying down then 5 and 10 minutes in. */
+function BpRow({ log }: { log: { rest?: Bp; [min: number]: Bp | undefined } }) {
+  return (
+    <BpTally
+      title="Blood pressure"
+      slots={[
+        { label: 'Lying', ...log.rest },
+        { label: `${MID_STAND_MIN} min`, ...log[MID_STAND_MIN] },
+        { label: `${STAND_SEC / 60} min`, ...log[STAND_SEC / 60] },
+      ]}
+    />
+  );
+}
+
+/** A blood pressure asked for mid-test: `mark` is null for the lying-down one.
+ *  Skippable, since a cuff that will not read must not hold the test hostage. */
+function BpCard({ mark, onSave }: { mark: number | null; onSave: (bp: Bp | null) => void }) {
+  const p = usePalette();
+  const [sys, setSys] = useState('');
+  const [dia, setDia] = useState('');
+  const ref = useRef<TextInputInstance>(null);
+  const diaRef = useRef<TextInputInstance>(null);
+  useEffect(() => {
+    const id = setTimeout(() => ref.current?.focus(), 500);
+    return () => clearTimeout(id);
+  }, []);
+  // Whatever they typed is kept: the cuff's number is theirs to enter, and a
+  // plausibility check here would refuse readings from people whose pressure
+  // is the reason they are taking this test. Both boxes, digits only.
+  const bp: Bp | null = sys && dia ? { sys: +sys, dia: +dia } : null;
+  return (
+    <View>
+      {mark != null ? (
+        <Text style={{ color: p.accent, fontSize: 12, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase', marginBottom: 8 }}>
+          {`${mark} minutes standing`}
+        </Text>
+      ) : null}
+      <PromptTitle>Take your blood pressure</PromptTitle>
+      <Body>{mark == null ? 'Stay lying down while you measure.' : mark >= STAND_SEC / 60 ? 'Keep standing while you measure. This is the last one.' : 'Keep standing while you measure. The test keeps running.'}</Body>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <TextField
+          label="Systolic" value={sys} keyboardType="numeric" inputRef={ref}
+          // Three digits is a whole systolic (two-digit ones are rare), so
+          // move on to diastolic without a tap.
+          onChange={(v) => { setSys(v); if (v.length === 3 && sys.length < 3) diaRef.current?.focus(); }}
+        />
+        <TextField label="Diastolic" value={dia} onChange={setDia} keyboardType="numeric" inputRef={diaRef} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+        <Button title="Skip" variant="default" onPress={() => onSave(null)} />
+        <Button title="Save" variant="primary" disabled={!bp} onPress={() => { if (bp) onSave(bp); }} />
+      </View>
+    </View>
+  );
+}
 
 interface ConnBus { subscribe: (f: () => void) => () => void; get: () => boolean }
 
@@ -86,6 +164,25 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
   /** The rest cut short: the arc catches up from here while the card rises. */
   const [skip, setSkip] = useState<{ from: number; at: number } | null>(null);
   const [, setTick] = useState(0);
+  /** The intro's "also take blood pressure" box. */
+  const [withBp, setWithBp] = useState(false);
+  const withBpRef = useRef(false);
+  withBpRef.current = withBp;
+  const bpRestRef = useRef<Bp | null>(null);
+  const bpMarksRef = useRef<{ min: number; sys: number; dia: number }[]>([]);
+  /** What the row under the stats shows, as each reading is entered. */
+  const [bpLog, setBpLog] = useState<{ rest?: Bp; [min: number]: Bp | undefined }>({});
+  /** Which blood pressure the open card is for (null = lying down). */
+  const bpMarkRef = useRef<number | null>(null);
+  const askedMidRef = useRef(false);
+  /** Counts blood pressure asks, so a cutoff only ever closes its own card. */
+  const bpAskRef = useRef(0);
+  const bpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Set when the stand ran out and the last blood pressure is being taken:
+   *  the test's end is that moment, not whenever the card is answered. */
+  const endTRef = useRef<number | null>(null);
+  const endNotedRef = useRef(false);
+  const toneDoneRef = useRef(false);
 
   const stageRef = useRef<Stage>('intro');
   const finishedRef = useRef(false);
@@ -117,7 +214,20 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
 
   // The prompt cards are built once when they open, so they reach the test
   // through a ref that always holds this render's handlers.
-  const act = useRef({ begin: () => {}, standing: () => {} });
+  const act = useRef<{ begin: () => void; standing: () => void; bp: (bp: Bp | null) => void }>({ begin: () => {}, standing: () => {}, bp: () => {} });
+
+  /** Raise the blood pressure card for `bpMarkRef`, with its two-minute
+   *  cutoff: unanswered by then, it closes and counts as skipped. */
+  function askBp() {
+    const ask = ++bpAskRef.current;
+    if (bpTimerRef.current) clearTimeout(bpTimerRef.current);
+    bpTimerRef.current = setTimeout(() => {
+      if (bpAskRef.current !== ask || finishedRef.current) return;
+      closeCard.current?.();
+      act.current.bp(null);
+    }, BP_WINDOW_MS);
+    raise('bp');
+  }
 
   function raise(kind: CardKind) {
     const token = ++upToken.current;
@@ -131,7 +241,9 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
         <Prompt onGone={() => { if (upToken.current === token) { setCardUp(false); closeCard.current = null; } }}>
           {kind === 'settle'
             ? <SettleCard conn={conn.current} onStart={() => { act.current.begin(); c.close(); }} />
-            : <StandCard onStanding={() => { act.current.standing(); c.close(); }} />}
+            : kind === 'bp'
+              ? <BpCard mark={bpMarkRef.current} onSave={(bp) => { act.current.bp(bp); c.close(); }} />
+              : <StandCard onStanding={() => { act.current.standing(); c.close(); }} />}
         </Prompt>
       );
     }, { fitContent: true });
@@ -143,6 +255,15 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     if (at < REST_SEC) setSkip({ from: at, at: Date.now() });
     note('rest_end', at < REST_SEC ? 'skipped' : 'completed');
     baselineRef.current = restingBaseline(seriesRef.current, testElapsedNow());
+    // The rest is over: the one cue in this test that has to be heard.
+    playTone();
+    if (withBpRef.current) {
+      // Lying-down blood pressure first; standing waits for it.
+      bpMarkRef.current = null;
+      setStageBoth('bpRest');
+      askBp();
+      return;
+    }
     setStageBoth('prompt');
     raise('stand');
   };
@@ -158,19 +279,41 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     setStageBoth('standing');
   };
 
+  /** The stand ran out with blood pressure on: the test ENDS now (event, end
+   *  time, tone) and the last reading is asked for before the results. */
+  const endForBp = () => {
+    if (finishedRef.current || stageRef.current === 'bpEnd') return;
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    note('end', 'completed');
+    endNotedRef.current = true;
+    endTRef.current = testElapsedNow();
+    completionBuzz();
+    playTone();
+    toneDoneRef.current = true;
+    // A mid-stand card still waiting is overtaken by this one.
+    closeCard.current?.();
+    bpMarkRef.current = STAND_SEC / 60;
+    setStageBoth('bpEnd');
+    askBp();
+  };
+
   const finish = (early: boolean) => {
     if (finishedRef.current) return;
     finishedRef.current = true;
     if (timerRef.current) clearInterval(timerRef.current);
-    note('end', early ? 'early' : 'completed');
-    completionBuzz();
+    if (!endNotedRef.current) {
+      note('end', early ? 'early' : 'completed');
+      completionBuzz();
+    }
+    // Ended by hand, the person already knows; the tone is for a test that ran out.
+    if (!early && !toneDoneRef.current) playTone();
     const startDate = new Date(testStartRef.current);
     const profile = getState().profile;
     const fields = buildStandTestFields({
       series: seriesRef.current,
       baseline: baselineRef.current,
       standAt: standAtRef.current,
-      endT: testElapsedNow(),
+      endT: endTRef.current ?? testElapsedNow(),
       restSeconds: restSecondsRef.current,
       endedEarly: early,
       age: ageFromBirthday(profile?.birthday),
@@ -199,6 +342,9 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
       ...(restEnd?.how === 'skipped' ? { restSkipped: true } : null),
       ...(stood?.how === 'auto' ? { standAuto: true } : null),
       ...(dropouts ? { dropouts } : null),
+      // The optional blood pressure, typed in: lying down, then at each mark.
+      ...(bpRestRef.current ? { restSys: bpRestRef.current.sys, restDia: bpRestRef.current.dia } : null),
+      ...(bpMarksRef.current.length ? { standBp: bpMarksRef.current.slice() } : null),
       // Named apart from an HRV reading's own quality stamp: a stand test is
       // not one, and nothing that grades those should pick this up.
       ...(quality ? { rrBeats: quality.beats, rrArtifactPct: quality.artifactPct, rrConfidence: quality.confidence } : null),
@@ -220,7 +366,7 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     openSheet((c) => (
       <PotsResultsSheet
         entry={entry} dayKey={keyOf(startDate)} controls={c}
-        title="Test complete"
+        title="Stand test"
       />
     ), { hideClose: true });
   };
@@ -231,7 +377,7 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
   const tick = () => {
     if (finishedRef.current) return;
     const st = stageRef.current;
-    if (st === 'intro' || st === 'setup') return;
+    if (st === 'intro' || st === 'setup' || st === 'bpEnd') return;
     const testElapsed = testElapsedNow();
     const se = stageElapsedNow();
     setTick((n) => n + 1);
@@ -260,7 +406,14 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     if (st === 'resting' && se >= REST_SEC) enterPrompt();
     // No tap — start anyway so the timing stays honest.
     else if (st === 'prompt' && se >= PROMPT_SEC) enterStanding('auto');
-    else if (st === 'standing' && se >= STAND_SEC) finish(false);
+    else if (st === 'standing' && se >= STAND_SEC) { if (withBpRef.current) endForBp(); else finish(false); }
+    else if (st === 'standing' && withBpRef.current && !askedMidRef.current && se >= MID_STAND_MIN * 60) {
+      // Mid-stand blood pressure. The clock keeps running: they stay standing.
+      askedMidRef.current = true;
+      bpMarkRef.current = MID_STAND_MIN;
+      playTone();
+      askBp();
+    }
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;
@@ -280,6 +433,7 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     },
   );
 
+
   // The settle card lives in another sheet; it hears about the strap here.
   const connState = useRef({ value: false, subs: new Set<() => void>() });
   const conn = useRef<ConnBus>({
@@ -296,6 +450,7 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     return () => {
       sub.remove();
       if (timerRef.current) clearInterval(timerRef.current);
+      if (bpTimerRef.current) clearTimeout(bpTimerRef.current);
       ble().disconnect().catch(() => {});
     };
   }, []);
@@ -310,7 +465,24 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
     setStageBoth('resting');
     timerRef.current = setInterval(() => tickRef.current(), 250);
   };
-  act.current = { begin, standing: () => enterStanding('tapped') };
+  const onBp = (bp: Bp | null) => {
+    // Answered (or cut off): this ask is settled, its cutoff must not fire.
+    bpAskRef.current++;
+    if (bpTimerRef.current) { clearTimeout(bpTimerRef.current); bpTimerRef.current = null; }
+    const mark = bpMarkRef.current;
+    if (mark == null) {
+      bpRestRef.current = bp;
+      if (bp) setBpLog((l) => ({ ...l, rest: bp }));
+      setCard(null);
+      setStageBoth('prompt');
+      raise('stand');
+      return;
+    }
+    if (bp) { bpMarksRef.current.push({ min: mark, ...bp }); setBpLog((l) => ({ ...l, [mark]: bp })); }
+    setCard(null);
+    if (stageRef.current === 'bpEnd') finish(false);
+  };
+  act.current = { begin, standing: () => enterStanding('tapped'), bp: onBp };
 
   const toSetup = () => { setStageBoth('setup'); raise('settle'); };
 
@@ -326,31 +498,49 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
 
   /* ---------- render ---------- */
 
-  if (stage === 'intro') return <StandIntro steps={INTRO_STEPS} onStart={toSetup} />;
+  if (stage === 'intro') {
+    return (
+      <StandIntro
+        steps={introSteps(withBp)} onStart={toSetup}
+        option={{ label: 'Also take blood pressure', sub: 'Before you stand, then at 5 and 10 minutes.', on: withBp, onToggle: () => setWithBp((v) => !v) }}
+      />
+    );
+  }
 
   const se = stageElapsedNow();
   const elapsedSec = stage === 'setup' ? 0
     : stage === 'resting' ? Math.min(REST_SEC, se)
       : skip ? skip.from + (REST_SEC - skip.from) * (1 - (1 - Math.min(1, (Date.now() - skip.at) / SKIP_MS)) ** 3)
-        : stage === 'prompt' ? REST_SEC
+        : stage === 'prompt' || stage === 'bpRest' ? REST_SEC
           : stage === 'standing' ? REST_SEC + Math.min(STAND_SEC, se)
             : REST_SEC + STAND_SEC;
-  const reached = (stage === 'prompt' || stage === 'standing') && !skip ? 1 : 0;
-  const paused = (stage === 'setup' || stage === 'prompt') && !skip;
-  const title = stage === 'setup' ? 'Get ready'
+  const stops = withBp ? STOPS_BP : STOPS_PLAIN;
+  const reached = skip ? 0
+    : stage === 'prompt' || stage === 'bpRest' ? 1
+      : stage === 'standing' ? (withBp && se >= MID_STAND_MIN * 60 ? 2 : 1)
+        : stage === 'bpEnd' ? stops.length
+          : 0;
+  const paused = (stage === 'setup' || stage === 'prompt' || stage === 'bpRest' || stage === 'bpEnd') && !skip;
+  // The sheet is always "Stand test"; what the person should be doing right
+  // now is the centred line over the dial, where their eyes already are.
+  const phase = stage === 'setup' ? 'Get ready'
       : stage === 'prompt' ? 'Stand up'
-        : stage === 'standing' ? 'Keep standing still' : 'Lie still';
+        : stage === 'standing' ? 'Stand still'
+          : stage === 'bpRest' || stage === 'bpEnd' ? 'Blood pressure' : 'Lie still';
   const sub = stage === 'resting' ? 'We’ll buzz when it’s time to stand.'
-      : stage === 'standing' ? 'Your strap is recording.' : '';
+      : stage === 'standing' ? 'Your strap is recording.'
+        : stage === 'bpRest' ? 'Stay lying down while you measure.'
+          : stage === 'bpEnd' ? 'Keep standing while you measure.' : '';
   const big = { color: p.text, fontSize: 50, fontFamily: fonts.numHeavy, fontVariant: ['tabular-nums' as const], lineHeight: 54 };
 
   return (
-    <View>
-      <Text style={{ fontSize: 24, fontWeight: '700', color: p.text, paddingRight: 52 }}>{title}</Text>
-      <Text style={{ color: p.textDim, fontSize: 14, marginTop: 4, minHeight: 20 }}>{sub}</Text>
-      <View style={{ alignSelf: 'center', width: DIAL, height: DIAL, marginTop: 24, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ flex: 1 }}>
+      <Text style={{ fontSize: 24, fontWeight: '700', color: p.text, paddingRight: 52 }}>Stand test</Text>
+      <Text style={{ fontSize: 22, fontWeight: '700', color: p.text, textAlign: 'center', marginTop: 22 }}>{phase}</Text>
+      <Text style={{ color: p.textDim, fontSize: 14, marginTop: 4, minHeight: 20, textAlign: 'center' }}>{sub}</Text>
+      <View style={{ alignSelf: 'center', width: DIAL, height: DIAL, marginTop: 12, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ position: 'absolute', opacity: paused ? 0.35 : 1 }}>
-          <Dial stops={STOPS_MIN} elapsedMin={elapsedSec / 60} reached={reached} idle={stage === 'setup'} />
+          <Dial stops={stops} elapsedMin={elapsedSec / 60} reached={reached} idle={stage === 'setup'} />
         </View>
         {skip ? null : paused ? <PauseMark /> : (
           <>
@@ -369,6 +559,9 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
       <View style={{ minHeight: 22, marginTop: 12, alignItems: 'center' }}>
         {!strap.connected ? <Text style={{ color: GRADE_COLORS.ok }}>Connecting to strap…</Text> : null}
       </View>
+      {/* Pinned to the bottom, just above the footer (the sheet opens with
+          `grow`), so it reads as the test's tally rather than one more stat. */}
+      {withBp ? <View style={{ marginTop: 'auto', paddingTop: 12, paddingBottom: 4 }}><BpRow log={bpLog} /></View> : null}
 
       <SheetFooter>
         {card && !cardUp ? (
@@ -379,6 +572,9 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
           <Button title="End rest step early" variant="default" onPress={enterPrompt} />
         ) : stage === 'standing' ? (
           <Button title="Finish test early" variant="default" onPress={() => finish(true)} />
+        ) : stage === 'bpEnd' ? (
+          // The test itself is done; only the last reading is outstanding.
+          <Button title="See results" variant="default" onPress={() => finish(false)} />
         ) : (
           <Button title="End test early" variant="default" onPress={() => controls.closeAll()} />
         )}

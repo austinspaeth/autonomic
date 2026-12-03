@@ -908,6 +908,19 @@ old web app so old `export.json` files import directly.
   refused-reading bullet above. That is not the old Save/Discard pair returning:
   a reading that passes is still filed with no question asked, and the offer
   exists only where the app has declined to file one on the user's behalf.
+- **A finished reading and the strap stand test's two cues PLAY A TONE**
+  (`lib/tone.ts`, `assets/sounds/tone.mp3`, over `expo-audio`):
+  `finishSession` (every HRV reading, baseline or training, any sensor), and
+  in `StandTestSession` when it is time to stand and when the test runs out
+  (not when it is ended by hand). It plays with the ringer on silent and
+  ducks other audio, because the person is still with the phone face down and
+  a muted "stand up now" times the test wrong. Foreground only: the
+  `expo-audio` plugin is configured with `enableBackgroundPlayback: false`,
+  `microphonePermission: false` and `recordAudioAndroid: false`, because its
+  defaults add `UIBackgroundModes audio`, a microphone usage string, RECORD_AUDIO
+  and a media-playback foreground service, none of which this app may claim.
+  The module is required lazily inside a try, so a binary without it (an OTA
+  reaching an older build) stays silent rather than crashing. Native build.
 - **Every entry CARD carries edit, delete and close, in that order.**
   `SheetOptions.destructive` (`components/Sheet.tsx`) puts a red trash button in
   the header pill, furthest from the ✕ so the two taps that end the card are
@@ -2046,6 +2059,29 @@ old web app so old `export.json` files import directly.
   (`features/pots/StandExport.tsx`, under the result card and the journal's
   reading sheet) is HIDDEN unless "Show stand test export" is on in the support
   dump (`store/partnerExport.ts`, flags MMKV). Strap tests only. JS only.
+- **A strap stand test can take blood pressure too** (`StandTestSession`,
+  the intro's "Also take blood pressure" box, `StandIntro`'s `option`). Ticked,
+  the steps change (a lying-down reading before standing, then readings at 5
+  and 10 minutes; "Nothing to enter" is dropped because it is no longer true)
+  and the test gains two held stages: `bpRest` (after the rest, before the
+  stand prompt) and `bpEnd` (the stand has run out; the test ENDS at that
+  moment, so `endT`, the end event and the tone are stamped there, and the
+  results open once the last card is answered or skipped). The 5-minute
+  reading is asked while the clock keeps running. Every card plays the tone,
+  is skippable, and closes itself as missed after `BP_WINDOW_MS` (2 min): a
+  cuff that will not read must not hold a 15-minute test hostage, and a
+  reading taken later is no longer a reading at that mark. Entered readings
+  fill a Lying / 5 min / 10 min row under HR / Rise / Peak (`BpRow`). Stored as
+  `restSys` / `restDia` (the hand-entered test's own names) plus
+  `standBp: [{ min, sys, dia }]`, never as `standReadings`, which means a test
+  with no trace. The live row and the results card's "Blood pressure" section
+  (after Heart rate) are one component, `components/BpTally.tsx`, fed by
+  `strapBpSlots`; `strapBpRows` (`lib/pots/manual.ts`) is the text form that
+  reaches the reports' ORTHOSTATIC section and the reading's AI insight
+  prompt, which swaps its "heart-rate only, no blood pressure" caveat for the
+  orthostatic-hypotension criterion whenever a reading is present. The dial's
+  middle dot (5 minutes into the stand, `MID_STAND_MIN`) is drawn only with
+  blood pressure on, since nothing happens there otherwise.
 - **The pacing stand-test Todo is asked ONCE, and only of somebody who can
   take it.** "Log a standing test" (`nextRecommendation`, id `orthostatic`)
   opens the stand test through `openPotsCapture` (`features/forms.tsx`), the
