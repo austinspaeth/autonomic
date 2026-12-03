@@ -131,6 +131,9 @@ class AppEnvModule : Module() {
      *  cause chain can be circular in ways `!==` alone will not catch. */
     private const val MAX_CAUSE_DEPTH = 8
 
+    // Frames kept as `frames`. Matches MAX_FRAMES in lib/diagnostics/nativeCrash.
+    private const val MAX_FRAMES = 8
+
     private var installed = false
 
     /** When each swallowed empty-record throw happened, oldest first. In memory
@@ -233,6 +236,16 @@ class AppEnvModule : Module() {
       // worth little, and Play Console already holds the deobfuscated trace.
       // This is here to say WHERE among our own code, when it happens to be us.
       root.stackTrace.firstOrNull()?.let { row.put("frame", clip(it.toString())) }
+      // And the first few frames as `ClassSimpleName.method`, no file, no
+      // line. A FRAMEWORK crash throws from framework code (the drag crash:
+      // `View.startDragAndDrop`), so the one frame above names only the throw
+      // site; the frames under it say how it was reached, and framework names
+      // are not obfuscated. Ours are, and stay short and harmless.
+      val frames = JSONArray()
+      for (f in root.stackTrace.take(MAX_FRAMES)) {
+        frames.put(clip("${f.className.substringAfterLast('.')}.${f.methodName}"))
+      }
+      if (frames.length() > 0) row.put("frames", frames)
 
       val kept = JSONArray()
       val existing = readArray(file)

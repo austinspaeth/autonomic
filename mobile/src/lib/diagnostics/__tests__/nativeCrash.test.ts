@@ -1,7 +1,7 @@
 import {
-  NATIVE_BG_CRASH_TAG, NATIVE_BG_HANG_TAG, NATIVE_CRASH_TAG, NATIVE_EXIT_TAG, NATIVE_HANG_TAG, NATIVE_SWALLOWED_TAG, isFatalNativeCrash, type NativeCrash, describeNativeCrash, parseNativeCrashes, tagForNativeCrash,
+  NATIVE_BG_CRASH_TAG, NATIVE_BG_HANG_TAG, NATIVE_CRASH_TAG, NATIVE_EXIT_TAG, NATIVE_HANG_TAG, NATIVE_SWALLOWED_TAG, isFatalNativeCrash, type NativeCrash, describeNativeCrash, formatNativeStack, MAX_FRAMES, parseNativeCrashes, tagForNativeCrash,
 } from '../nativeCrash';
-import { redactMessage } from '../../errorReport';
+import { MAX_FAULT_MSG, redactMessage } from '../../errorReport';
 
 /** What CrashLog.swift writes for a signal crash and for a hang. */
 const IOS_CRASH: NativeCrash = {
@@ -231,5 +231,58 @@ describe('background launches', () => {
     const odd = row({ launch: 'sideways' });
     expect(odd.launch).toBeUndefined();
     expect(tagForNativeCrash(odd)).toBe(NATIVE_CRASH_TAG);
+  });
+});
+
+/** What AppEnvModule.record() writes for the Android text drag crash. */
+const DRAG_FRAMES = [
+  'View.startDragAndDrop',
+  'Editor.startDragAndDrop',
+  'Editor.performLongClick',
+  'TextView.performLongClick',
+  'View.performLongClickInternal',
+  'View.performLongClick',
+  'View$CheckForLongPress.run',
+  'Handler.handleCallback',
+];
+
+describe('native crash frames', () => {
+  const row = {
+    at: 1764633600000, thread: 'main', type: 'java.lang.IllegalStateException',
+    message: 'Drag shadow dimensions must be positive', frame: 'android.view.View.startDragAndDrop(View.java:27370)',
+  };
+
+  it('parses frames when the row has them', () => {
+    const [c] = parseNativeCrashes(JSON.stringify([{ ...row, frames: DRAG_FRAMES }]));
+    expect(c.frames).toEqual(DRAG_FRAMES);
+  });
+
+  it('parses a row without frames, and ignores anything that is not a string list', () => {
+    expect(parseNativeCrashes(JSON.stringify([row]))[0].frames).toBeUndefined();
+    expect(parseNativeCrashes(JSON.stringify([{ ...row, frames: 'View.x' }]))[0].frames).toBeUndefined();
+    expect(parseNativeCrashes(JSON.stringify([{ ...row, frames: ['A.b', 3, null, '', 'C.d'] }]))[0].frames).toEqual(['A.b', 'C.d']);
+    const many = Array.from({ length: 20 }, (_, i) => `F.m${i}`);
+    expect(parseNativeCrashes(JSON.stringify([{ ...row, frames: many }]))[0].frames).toHaveLength(MAX_FRAMES);
+  });
+
+  it('builds the crash.stack line past the generic View frames, nearest the throw first', () => {
+    const line = formatNativeStack(NATIVE_CRASH_TAG, DRAG_FRAMES, MAX_FAULT_MSG)!;
+    expect(line.startsWith('native.crash @ Editor.startDragAndDrop < Editor.performLongClick < TextView.performLongClick')).toBe(true);
+    expect(line).not.toContain('@ View.startDragAndDrop');
+    expect(line.length).toBeLessThanOrEqual(MAX_FAULT_MSG);
+    expect(redactMessage(line)).toBe(line);
+  });
+
+  it('drops frames from the END to fit, and keeps View frames when they are all there is', () => {
+    const line = formatNativeStack(NATIVE_CRASH_TAG, DRAG_FRAMES, 70)!;
+    expect(line).toBe('native.crash @ Editor.startDragAndDrop < Editor.performLongClick');
+    expect(formatNativeStack(NATIVE_CRASH_TAG, ['View.a', 'ViewRootImpl.b'], MAX_FAULT_MSG)).toBe('native.crash @ View.a < ViewRootImpl.b');
+  });
+
+  it('is null without frames, and strips what a name cannot hold', () => {
+    expect(formatNativeStack(NATIVE_CRASH_TAG, undefined, MAX_FAULT_MSG)).toBeNull();
+    expect(formatNativeStack(NATIVE_CRASH_TAG, [], MAX_FAULT_MSG)).toBeNull();
+    expect(formatNativeStack(NATIVE_CRASH_TAG, ['a.b(File.kt:12345)', '/data/x y.z'], MAX_FAULT_MSG))
+      .toBe('native.crash @ a.bFile.kt < dataxy.z');
   });
 });

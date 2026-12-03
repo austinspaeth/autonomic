@@ -21,7 +21,8 @@ import { initBreadcrumbs, liveTrail, previousTrail } from './breadcrumbs';
 import { type CrumbTrail, formatWhere } from './crumbs';
 import { describeError } from './env';
 import { MAX_ERRORS, parseErrorLog, pushError, type LoggedError } from './errorBuffer';
-import { describeNativeCrash, isFatalNativeCrash, parseNativeCrashes, tagForNativeCrash } from './nativeCrash';
+import { MAX_FAULT_MSG } from '../errorReport';
+import { describeNativeCrash, formatNativeStack, isFatalNativeCrash, parseNativeCrashes, tagForNativeCrash } from './nativeCrash';
 import { formatStack } from './stack';
 
 export type { LoggedError };
@@ -229,7 +230,16 @@ export function drainNativeCrashes(): void {
       const where = previousTrail(crash.source === 'metrickit' ? undefined : crash.at);
       const msg = describeNativeCrash(crash);
       described.push(msg);
-      logError(tagForNativeCrash(crash), new Error(msg), fatal ? { fatal: true, where } : undefined);
+      const tag = tagForNativeCrash(crash);
+      logError(tag, new Error(msg), fatal ? { fatal: true, where } : undefined);
+      // WHICH CODE, for a Java crash: the frames under the throw. The one frame
+      // the row used to carry is the framework's throw site for a framework
+      // crash, and says nothing (`View.startDragAndDrop`).
+      if (fatal && crash.source === 'java') {
+        const stack = formatNativeStack(tag, crash.frames, MAX_FAULT_MSG);
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        if (stack) try { require('../../store/errorReport').reportFault(CRASH_STACK_TAG, stack, false); } catch { /* not wired up yet */ }
+      }
     }
     // One crash signature is also an INSTRUCTION, not just a record: Health
     // Connect kills the process from inside its own read callback when it

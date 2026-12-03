@@ -21,6 +21,7 @@
  * The shell (MMKV, the AppState listener, the previous-session memory) is in
  * ./breadcrumbs. Everything here is pure so jest can pin the trail's shape.
  */
+import { MAX_FAULT_MSG, redactMessage } from '../errorReport';
 
 export interface Crumb {
   /** Epoch ms. */
@@ -99,11 +100,24 @@ export function trailCovers(trail: CrumbTrail | null | undefined, atMs: number |
  * crash carries the window it was collected in, not the instant it happened,
  * so the previous session's trail is the best available answer and the row
  * says so with a leading `~`.
+ *
+ * The line must fit MAX_FAULT_MSG AFTER redaction, and the cap cuts from the
+ * END, which is where the newest crumb sits — the one crumb that says where
+ * the crash happened. Dec 1 2026 lost exactly that one. So the OLDEST crumbs
+ * are dropped here until the redacted line fits, and a leading `…` marks the
+ * cut. The newest crumb is always kept; if even it alone does not fit (a long
+ * tag), the trim falls on it rather than on nothing.
  */
 export function formatWhere(tag: string, trail: CrumbTrail | null | undefined, opts?: { approx?: boolean }): string {
   const crumbs = trail?.crumbs.slice(-TRAIL_CRUMBS).map((c) => c.s) ?? [];
-  const path = crumbs.length ? crumbs.join(' > ') : 'unknown';
-  return `${tag} @ ${opts?.approx ? '~' : ''}${path}`;
+  const head = `${tag} @ ${opts?.approx ? '~' : ''}`;
+  if (!crumbs.length) return `${head}unknown`;
+  for (let from = 0; from < crumbs.length; from += 1) {
+    const line = `${head}${from ? '…' : ''}${crumbs.slice(from).join(' > ')}`;
+    // Measured as the report will see it: redacted, with no cap of its own.
+    if (redactMessage(line, Infinity).length <= MAX_FAULT_MSG) return line;
+  }
+  return `${head}${crumbs.length > 1 ? '…' : ''}${crumbs[crumbs.length - 1]}`;
 }
 
 /** Parse a persisted trail. Total: a corrupt blob is an empty trail. */

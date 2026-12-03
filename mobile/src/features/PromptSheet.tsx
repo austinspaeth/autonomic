@@ -4,7 +4,7 @@
  * monospace box, and pinned Share / Copy actions with the AI disclaimer.
  */
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -52,7 +52,8 @@ export function PromptSheet({ title, rangeText, prompt, controls, subtitle, head
       {header}
       <Text style={{ color: p.textDim, fontSize: 12, marginTop: 6, marginBottom: 10, fontVariant: ['tabular-nums'] }}>{`${rangeText} · ${prompt.length.toLocaleString()} characters`}</Text>
       <View style={{ backgroundColor: p.surface2, borderColor: p.border, borderWidth: 1, borderRadius: radius.control, padding: 12 }}>
-        <Text selectable style={{ color: p.text, fontFamily: 'Menlo', fontSize: 11, lineHeight: 16 }}>{prompt}</Text>
+        {/* Never selectable on Android: long-pressing inside a selection of only a line break makes the framework drag a 0-wide shadow and crash ("Drag shadow dimensions must be positive", Ping Sep 10 + Dec 1 2026). Copy/Share below cover it. */}
+        <Text selectable={Platform.OS !== 'android'} style={{ color: p.text, fontFamily: 'Menlo', fontSize: 11, lineHeight: 16 }}>{prompt}</Text>
       </View>
       {/* Extra tail room: the pinned footer (disclaimer + buttons) is taller than
           the sheet's default footer clearance. */}

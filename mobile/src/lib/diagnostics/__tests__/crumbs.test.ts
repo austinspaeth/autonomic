@@ -103,6 +103,36 @@ describe('formatWhere', () => {
   });
 });
 
+describe('formatWhere on a long trail', () => {
+  // The Dec 1 2026 trail: the newest crumb was cut off by the 140 cap.
+  const DEC1 = ['tab:journal', 'sheet:Calendar', 'close:Calendar', 'tab:insight', 'sheet:AiReportsSheet',
+    'sheet:PromptSheet', 'close:PromptSheet', 'sheet:SomethingNewest'];
+  const trailOf = (xs: string[]) => xs.reduce((t, s, i) => pushCrumb(t, s, T0 + i), emptyTrail(T0));
+
+  it('drops the OLDEST crumbs to fit, marks the cut, and keeps the newest', () => {
+    const line = formatWhere('native.crash', trailOf(DEC1));
+    expect(line.length).toBeLessThanOrEqual(MAX_FAULT_MSG);
+    expect(line.endsWith('> sheet:SomethingNewest')).toBe(true);
+    expect(line).toMatch(/^native\.crash @ …/);
+    expect(line).not.toContain('tab:journal');
+    expect(redactMessage(line)).toBe(line);
+  });
+
+  it('keeps the newest crumb and the cap with the approx marker too', () => {
+    const line = formatWhere('native.crash', trailOf(DEC1), { approx: true });
+    expect(line).toMatch(/^native\.crash @ ~…/);
+    expect(line.endsWith('sheet:SomethingNewest')).toBe(true);
+    expect(line.length).toBeLessThanOrEqual(MAX_FAULT_MSG);
+  });
+
+  it('never goes over the cap, whatever the crumbs', () => {
+    const long = Array.from({ length: MAX_CRUMBS }, (_, i) => `sheet:VeryLongSheetName${String.fromCharCode(65 + i)}xxxxxxx`);
+    const line = formatWhere('uncaught.fatal', trailOf(long));
+    expect(redactMessage(line, Infinity).length).toBeLessThanOrEqual(MAX_FAULT_MSG);
+    expect(line.endsWith(long[long.length - 1])).toBe(true);
+  });
+});
+
 describe('parseTrail', () => {
   it('round-trips what the shell writes', () => {
     const t = pushCrumb(pushCrumb(emptyTrail(T0), 'launch', T0), 'tab:journal', T0 + 1);

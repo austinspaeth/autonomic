@@ -40,6 +40,11 @@ export interface NativeCrash {
   causeType?: string;
   causeMessage?: string;
   frame?: string;
+  /** Android: the root cause's first few frames as `ClassSimpleName.method`,
+   *  nearest the throw first, no files or line numbers. A framework crash's
+   *  first frame (`View.startDragAndDrop`) says nothing about how it was
+   *  reached; the frames under it do. Framework names are not obfuscated. */
+  frames?: string[];
   /** `crash` (the default), `hang` or `exit`. MetricKit also reports a main
    *  thread stuck for seconds, which is what a JavaScript infinite loop looks
    *  like from outside the process; and a daily tally of how the process was
@@ -134,6 +139,40 @@ export const isFatalNativeCrash = (c: NativeCrash): boolean =>
  *  sitting in the on-device log, which has no such cap. */
 const MAX_DESCRIPTION = 220;
 
+/** Frames kept from a row: what the Android writer stores, and no more. */
+export const MAX_FRAMES = 8;
+
+/** Leading frames that only say "a view did it": the drag crash throws from
+ *  `View.startDragAndDrop`, which is where every such crash throws. */
+const GENERIC_VIEW_FRAME = /^(View|ViewRootImpl)\./;
+
+/** One frame cut to the alphabet a Java name needs. Anything else (a slash, a
+ *  space, a stray file name) is dropped, so the frame survives redaction. */
+function cleanFrame(f: string): string {
+  return f.replace(/[^A-Za-z0-9_$.<>-]+/g, '').replace(/\d{4,}/g, '').slice(0, 64);
+}
+
+/**
+ * The text of a native crash's `crash.stack` row: `native.crash @ Editor.x <
+ * Editor.y < …`, nearest the throw first, the JavaScript row's own shape.
+ *
+ * The leading run of `View.` / `ViewRootImpl.` frames is skipped (once, at the
+ * top only), unless that would leave nothing. Frames are dropped from the END
+ * until the line fits `max`, so the frames nearest the throw always survive.
+ * Null when the row carries no frames (iOS, an older Android build).
+ */
+export function formatNativeStack(tag: string, frames: string[] | undefined, max: number): string | null {
+  let names = (frames ?? []).map(cleanFrame).filter(Boolean);
+  if (!names.length) return null;
+  let skip = 0;
+  while (skip < names.length && GENERIC_VIEW_FRAME.test(names[skip])) skip += 1;
+  if (skip < names.length) names = names.slice(skip);
+  const head = `${tag} @ `;
+  while (names.length > 1 && (head + names.join(' < ')).length > max) names = names.slice(0, -1);
+  const line = head + names.join(' < ');
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
 /** Strip the package off a Java class name: `android.os.BadParcelableException`
  *  is the same fact as `BadParcelableException` and four times the width in a
  *  140-character message that also has to hold the cause. The one place a
@@ -197,6 +236,9 @@ export function parseNativeCrashes(raw: string | null | undefined): NativeCrash[
       causeType: str(r.causeType),
       causeMessage: str(r.causeMessage),
       frame: str(r.frame),
+      frames: Array.isArray(r.frames)
+        ? (r.frames.filter((f) => typeof f === 'string' && f.length > 0) as string[]).slice(0, MAX_FRAMES)
+        : undefined,
       kind: r.kind === 'hang' || r.kind === 'exit' || r.kind === 'swallowed' ? r.kind : 'crash',
       version: str(r.version),
       source: r.source === 'metrickit' ? 'metrickit' : 'java',
