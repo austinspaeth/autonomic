@@ -6,9 +6,10 @@ import { BlurView } from 'expo-blur';
 import Animated, { Easing as REasing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandMark, brandMarkWidth, Icon, IconName } from '../../src/components/Icon';
+import { ChristmasMark } from '../../src/components/Christmas';
 import { TurkeyMark } from '../../src/components/TurkeyMark';
 import { PUMPKIN } from '../../src/lib/seasonal';
-import { useHalloween, useThanksgiving } from '../../src/store/seasonal';
+import { useChristmas, useHalloween, useThanksgiving } from '../../src/store/seasonal';
 import { useToast } from '../../src/components/Toast';
 import { HeaderRule, headerHeight } from '../../src/components/Header';
 import { navBarCover, useSheets } from '../../src/components/Sheet';
@@ -218,6 +219,8 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
   const showPlan = tier !== 'pro' && !gifted;
   const halloween = useHalloween();
   const thanksgiving = useThanksgiving();
+  const christmas = useChristmas();
+  const greeting = christmas ? 'Merry Christmas & Happy New Year :)' : thanksgiving ? 'Gobble gobble! Happy Thanksgiving! 🦃' : 'Happy Halloween 🎃';
   const toast = useToast();
   const [rowH, setRowH] = useState(0);
   const lift = showPlan ? Math.max(0, PLAN_TAB_H + PLAN_EDGE_GAP - 12 - insets.bottom) : 0;
@@ -241,11 +244,11 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
     // greeting included, stacked at the top of the rail.
     const brand = (
       <Pressable
-        disabled={!halloween && !thanksgiving}
-        onPress={() => toast(thanksgiving ? 'Gobble gobble! Happy Thanksgiving! 🦃' : 'Happy Halloween 🎃', 3000)}
+        disabled={!halloween && !thanksgiving && !christmas}
+        onPress={() => toast(greeting, 3000)}
         hitSlop={8}
       >
-        {thanksgiving
+        {christmas ? <ChristmasMark size={18} /> : thanksgiving
           ? <TurkeyMark width={brandMarkWidth(18)} />
           : <BrandMark size={18} color={halloween ? PUMPKIN : undefined} />}
       </Pressable>
@@ -269,8 +272,8 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
       >
         {markFits ? (
           <Pressable
-            disabled={!halloween && !thanksgiving}
-            onPress={() => toast(thanksgiving ? 'Gobble gobble! Happy Thanksgiving! 🦃' : 'Happy Halloween 🎃', 3000)}
+            disabled={!halloween && !thanksgiving && !christmas}
+            onPress={() => toast(greeting, 3000)}
             hitSlop={8}
             style={{ paddingLeft: 8, paddingRight: 6, marginRight: 8, justifyContent: 'center' }}
           >
@@ -278,7 +281,7 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
                 feather fan behind it. Asked for at the BRAND MARK'S OWN WIDTH,
                 so the bar's layout — and the markFits overflow check, which is
                 measured off the row — is identical in and out of the week. */}
-            {thanksgiving
+            {christmas ? <ChristmasMark size={20} /> : thanksgiving
               ? <TurkeyMark width={brandMarkWidth(20)} />
               : <BrandMark size={20} color={halloween ? PUMPKIN : undefined} />}
           </Pressable>

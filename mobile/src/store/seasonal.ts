@@ -8,10 +8,11 @@
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { todayKey } from '../lib/dates';
-import { isHalloweenWeek, isThanksgivingWeek } from '../lib/seasonal';
+import { isChristmasSeason, isHalloweenWeek, isThanksgivingWeek } from '../lib/seasonal';
 
 const halloweenSnapshot = () => isHalloweenWeek(todayKey());
 const thanksgivingSnapshot = () => isThanksgivingWeek(todayKey());
+const christmasSnapshot = () => isChristmasSeason(todayKey());
 
 function subscribe(fn: () => void) {
   const sub = AppState.addEventListener('change', (s) => { if (s === 'active') fn(); });
@@ -20,3 +21,4 @@ function subscribe(fn: () => void) {
 
 export const useHalloween = (): boolean => useSyncExternalStore(subscribe, halloweenSnapshot);
 export const useThanksgiving = (): boolean => useSyncExternalStore(subscribe, thanksgivingSnapshot);
+export const useChristmas = (): boolean => useSyncExternalStore(subscribe, christmasSnapshot);

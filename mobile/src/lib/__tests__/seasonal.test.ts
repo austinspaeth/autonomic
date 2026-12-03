@@ -1,4 +1,4 @@
-import { isHalloweenWeek, isThanksgivingWeek } from '../seasonal';
+import { isChristmasSeason, isHalloweenWeek, isThanksgivingWeek } from '../seasonal';
 
 describe('isHalloweenWeek', () => {
   it('runs Sunday the 25th through Saturday the 31st', () => {
@@ -39,5 +39,24 @@ describe('isThanksgivingWeek', () => {
     for (const dk of ['2026-10-25', '2026-10-31', '2026-11-22', '2026-11-27']) {
       expect(isHalloweenWeek(dk) && isThanksgivingWeek(dk)).toBe(false);
     }
+  });
+});
+
+describe('isChristmasSeason', () => {
+  it('runs December 1st through Christmas Day', () => {
+    expect(isChristmasSeason('2026-11-30')).toBe(false);
+    expect(isChristmasSeason('2026-12-01')).toBe(true);
+    expect(isChristmasSeason('2026-12-15')).toBe(true);
+    expect(isChristmasSeason('2026-12-25')).toBe(true);
+  });
+
+  it('is back to normal on December 26th', () => {
+    expect(isChristmasSeason('2026-12-26')).toBe(false);
+  });
+
+  it('is one season of one year, and never overlaps Thanksgiving', () => {
+    expect(isChristmasSeason('2025-12-15')).toBe(false);
+    expect(isChristmasSeason('2027-12-15')).toBe(false);
+    expect(isChristmasSeason('2026-11-27')).toBe(false);
   });
 });
