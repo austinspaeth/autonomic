@@ -154,8 +154,13 @@ const EARLY_HELD_GAP = 0.5;
  * Goes through `metricSeries` rather than reading entries directly, so "what
  * is this day's resting heart rate" stays answered in exactly one place
  * (trends/metrics.ts) the way strain.ts does it.
+ *
+ * A line the person set themselves (`ctx.exertionBpm`, Settings → Profile)
+ * wins outright: somebody whose specialist gave them a number knows their
+ * line better than resting + 25 does, and it needs no history to exist.
  */
 export function exertionLine(days: DaysMap, dk: string, ctx: ScoreContext, addDays: (k: string, n: number) => string): number | null {
+  if (ctx.exertionBpm != null) return ctx.exertionBpm;
   const keys = keyRange(dk, BASELINE_DAYS, addDays);
   const series = metricSeries(days, keys, ['restingHr'], ctx);
   const vals = series.restingHr.filter((v): v is number => v != null);

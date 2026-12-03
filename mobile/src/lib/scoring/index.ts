@@ -6,6 +6,7 @@
  * Pure module: no UI or store imports. Anything needing profile data
  * (height for BMI, sex for QTc) takes it as an argument.
  */
+import { validExertionBpm } from '../exertion';
 import { ageFromBirthday } from '../dates';
 import { normMedian } from '../hrvNorms';
 import type { Band, CustomTypes, Entry, Protocol, ScoreCat } from '../types';
@@ -297,16 +298,20 @@ export interface ScoreContext {
    *  CPAP_INTERRUPTED_AWAKE_MIN awake, read through `sleepInterruption`.
    *  Duration, the overnight HR and every weight are untouched. */
   cpap?: boolean;
+  /** profile.exertionBpm, already range-checked: the pacing budget's exertion
+   *  line when the person set their own (see `exertionLine`). */
+  exertionBpm?: number;
 }
 
 /** The profile half of a ScoreContext. Build contexts through this so a new
  *  profile-driven scoring input cannot be forgotten at one of the call sites. */
-export const profileCtx = (profile?: { sex?: string; height?: string | number; birthday?: string; pacemaker?: boolean; cpap?: boolean } | null): ScoreContext => ({
+export const profileCtx = (profile?: { sex?: string; height?: string | number; birthday?: string; pacemaker?: boolean; cpap?: boolean; exertionBpm?: number } | null): ScoreContext => ({
   sex: profile?.sex,
   height: profile?.height,
   age: ageFromBirthday(profile?.birthday),
   pacemaker: !!profile?.pacemaker,
   cpap: !!profile?.cpap,
+  ...(validExertionBpm(profile?.exertionBpm) != null ? { exertionBpm: validExertionBpm(profile?.exertionBpm) } : {}),
 });
 
 export function computeScores(r: Entry, ctx: ScoreContext = {}): Record<string, ScoreCat> {

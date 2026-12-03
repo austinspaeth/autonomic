@@ -3294,6 +3294,18 @@ old web app so old `export.json` files import directly.
   EVERY source (the HRV readings' average HR too), redistributing its weight.
   Resting HR is still shown everywhere, just uncoloured. It does not touch HRV,
   the nocturnal dip, strain or the budget.
+- **A hand-set exertion line replaces the derived one, nothing else.**
+  `profile.exertionBpm` (Settings → Profile, "I have my own exertion heart
+  rate") rides every `ScoreContext` as `exertionBpm`, range-checked by
+  `validExertionBpm` (`lib/exertion.ts`, 60-220 whole bpm; anything else is
+  dropped by `migrate` and ignored by `profileCtx`). `exertionLine` returns it
+  outright, ahead of resting + `LINE_ABOVE_RESTING`, and needs no history, so
+  it is the line from the first day. Every caller now passes
+  `profileCtx(profile)`; the two that passed `{}` (the load read in
+  `store/budget.ts`, the alert row in `Reminders.tsx`) would otherwise have
+  charged and described a different line from the strip. Stored days keep the
+  line they were priced with (`DayLoad.lineBpm`), so a change reaches today
+  and later, never history. The recovery line is untouched.
 - **A CPAP raises the "interrupted" bar, nothing else.** `profile.cpap`
   (Settings → Profile, "I sleep with a CPAP") rides every `ScoreContext` as
   `cpap`. Mask adjustments are many short Awake blocks, and the import marks a

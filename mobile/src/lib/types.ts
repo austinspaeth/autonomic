@@ -19,6 +19,10 @@ export interface Profile {
    *  With this on a staged night counts as interrupted only past
    *  `CPAP_INTERRUPTED_AWAKE_MIN` awake (see `ScoreContext.cpap`). */
   cpap?: boolean;
+  /** A heart rate the person set themselves as their exertion line for
+   *  pacing, in bpm (Settings → Profile). Replaces the derived
+   *  resting + LINE_ABOVE_RESTING; absent means derive it. */
+  exertionBpm?: number;
 }
 
 /** Per-stage minutes for a night, when the Health source recorded stages

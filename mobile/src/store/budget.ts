@@ -20,6 +20,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
+import { profileCtx } from '../lib/scoring';
 import { addDays, todayKey } from '../lib/dates';
 import { health, type HealthAuthStatus } from '../lib/health';
 import { stepsAskDue } from '../lib/budget/stepsAsk';
@@ -159,7 +160,7 @@ export async function refreshDayLoad(
       // Reading a past day back must not create a record out of nothing.
       if (opts.requireEvidence && !readHasEvidence(read)) return;
 
-      const lineBpm = exertionLine(state.days, dk, {}, addDays);
+      const lineBpm = exertionLine(state.days, dk, profileCtx(state.profile), addDays);
       const above = hrMinutesAbove(read.hr, lineBpm);
       // Recovery is measured over the WAKING day only: the same excluded
       // windows the upright inference uses already carve out the night.

@@ -248,6 +248,10 @@ describe('migrate: top-level sections', () => {
     expect(migrate({ profile: { cpap: true } }).profile.cpap).toBe(true);
     expect(migrate({ profile: { cpap: 'yes' } }).profile).not.toHaveProperty('cpap');
     expect(migrate({ profile: {} }).profile).not.toHaveProperty('cpap');
+    // A hand-set exertion line survives only as a plausible whole bpm.
+    expect(migrate({ profile: { exertionBpm: 105 } }).profile.exertionBpm).toBe(105);
+    expect(migrate({ profile: { exertionBpm: 30 } }).profile).not.toHaveProperty('exertionBpm');
+    expect(migrate({ profile: { exertionBpm: 'lots' } }).profile).not.toHaveProperty('exertionBpm');
   });
 
   it('sanitizes meta and custom/hidden types', () => {

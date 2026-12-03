@@ -15,6 +15,7 @@ import { Icon, IconName } from '../components/Icon';
 import { useSheets } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { Toggle } from '../components/ui';
+import { profileCtx } from '../lib/scoring';
 import { addDays, fmtTime12, todayKey } from '../lib/dates';
 import { exertionLine } from '../lib/budget';
 import { EXERTION_RUN_MIN, NEARLY_SHARE, alertsEnabled, type PacingAlertKind } from '../lib/budget/alerts';
@@ -230,7 +231,7 @@ function PacingAlertRows() {
   const state = useAppState();
   const perm = useNotificationPermission();
   const [busy, setBusy] = useState(false);
-  const lineBpm = useMemo(() => exertionLine(state.days, todayKey(), {}, addDays), [state.days]);
+  const lineBpm = useMemo(() => exertionLine(state.days, todayKey(), profileCtx(state.profile), addDays), [state.days, state.profile]);
   const granted = perm.status === 'granted';
   // Off while the OS says no, the same rule the per-kind rows follow.
   const masterOn = granted && state.settings.pacingAlertsEnabled !== false;

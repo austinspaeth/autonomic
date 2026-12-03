@@ -12,6 +12,7 @@
  * {...}` would silently REPLACE the prototype of the days map instead of
  * adding a day.
  */
+import { validExertionBpm } from './exertion';
 import { addDays, todayKey, uid } from './dates';
 import { MED_TYPES } from './registry';
 import { isPlausibleHpa, type PressureMap } from './pressure';
@@ -464,6 +465,7 @@ export function migrate(s: unknown): AppState {
       height: str(profile.height),
       ...(profile.pacemaker === true ? { pacemaker: true } : {}),
       ...(profile.cpap === true ? { cpap: true } : {}),
+      ...(validExertionBpm(profile.exertionBpm) != null ? { exertionBpm: validExertionBpm(profile.exertionBpm) } : {}),
     },
     customTypes: cleanCustomTypes(src.customTypes),
     hiddenTypes: cleanHiddenTypes(src.hiddenTypes),

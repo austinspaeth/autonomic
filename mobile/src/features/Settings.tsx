@@ -11,6 +11,8 @@ import * as Haptics from 'expo-haptics';
 import { SheetControls, useSheets } from '../components/Sheet';
 import { Button, Segmented, Toggle } from '../components/ui';
 import { CheckField, DateField, HeightField, TextField, onlyNumeric } from '../components/Field';
+import { EXERTION_BPM_MAX, EXERTION_BPM_MIN, validExertionBpm } from '../lib/exertion';
+import { LINE_ABOVE_RESTING } from '../lib/budget/baseline';
 import { BrandMark, Icon, IconName } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { radius, usePalette } from '../theme';
@@ -301,6 +303,12 @@ function ProfileSheet({ controls }: { controls: SheetControls }) {
   };
   const [pacemaker, setPacemaker] = useState(!!prof.pacemaker);
   const [cpap, setCpap] = useState(!!prof.cpap);
+  // A hand-set exertion line for pacing. The box only matters while ticked,
+  // and Save waits for a usable number rather than quietly dropping it.
+  const [exertionOn, setExertionOn] = useState(prof.exertionBpm != null);
+  const [exertionText, setExertionText] = useState(prof.exertionBpm != null ? String(prof.exertionBpm) : '');
+  const exertionBpm = validExertionBpm(exertionText);
+  const exertionBad = exertionOn && exertionBpm == null;
   const age = ageFromBirthday(birthday);
   return (
     <View>
@@ -371,7 +379,7 @@ function ProfileSheet({ controls }: { controls: SheetControls }) {
         }}
         accessibilityRole="switch"
         accessibilityState={{ checked: cpap }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: 'rgba(255,255,255,0.05)', paddingVertical: 14, paddingHorizontal: 4, marginBottom: 12 }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: 'rgba(255,255,255,0.05)', paddingVertical: 14, paddingHorizontal: 4 }}
       >
         <View style={{ flex: 1 }}>
           <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>I sleep with a CPAP</Text>
@@ -379,6 +387,28 @@ function ProfileSheet({ controls }: { controls: SheetControls }) {
         </View>
         <Toggle on={cpap} />
       </Pressable>
+      <Pressable
+        onPress={() => setExertionOn((v) => !v)}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: exertionOn }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: exertionOn ? 0 : 1, borderColor: 'rgba(255,255,255,0.05)', paddingVertical: 14, paddingHorizontal: 4, marginBottom: exertionOn ? 0 : 12 }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>I have my own exertion heart rate</Text>
+          <Text style={{ color: p.textDim, fontSize: 12.5, marginTop: 2 }}>{`Pacing uses it instead of ${LINE_ABOVE_RESTING} bpm above your resting`}</Text>
+        </View>
+        <Toggle on={exertionOn} />
+      </Pressable>
+      {exertionOn ? (
+        <View style={{ borderBottomWidth: 1, borderColor: 'rgba(255,255,255,0.05)', paddingTop: 4, marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row' }}>
+            <TextField label="Exertion heart rate" unit="bpm" value={exertionText} onChange={setExertionText} keyboardType="numeric" />
+          </View>
+          {exertionBad && exertionText ? (
+            <Text style={{ color: p.textDim, fontSize: 12.5, marginTop: -4, marginBottom: 12, marginHorizontal: 4 }}>{`Enter a heart rate from ${EXERTION_BPM_MIN} to ${EXERTION_BPM_MAX}.`}</Text>
+          ) : null}
+        </View>
+      ) : null}
       <View style={[PROFILE_ROW, { paddingBottom: 20 }]}>
         <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>Units</Text>
         <Segmented
@@ -388,10 +418,14 @@ function ProfileSheet({ controls }: { controls: SheetControls }) {
           style={{ width: PROFILE_SEG_W }}
         />
       </View>
-      <Button title="Save" variant="primary" onPress={() => {
+      <Button title="Save" variant="primary" disabled={exertionBad} onPress={() => {
         const s = getState();
         const cpapTurnedOn = cpap && !s.profile.cpap;
-        s.profile = { sex, birthday, weight: weight.trim(), height: height.trim(), ...(pacemaker ? { pacemaker: true } : {}), ...(cpap ? { cpap: true } : {}) };
+        s.profile = {
+          sex, birthday, weight: weight.trim(), height: height.trim(),
+          ...(pacemaker ? { pacemaker: true } : {}), ...(cpap ? { cpap: true } : {}),
+          ...(exertionOn && exertionBpm != null ? { exertionBpm } : {}),
+        };
         s.settings.units = units;
         save();
         // A profile set to Male turns cycle-aware tracking off: the Journal card

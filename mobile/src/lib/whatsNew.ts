@@ -53,7 +53,10 @@ export const RELEASES: Release[] = [
     version: '2.2',
     date: '2026-12-02',
     notes: [
-      'Bug fixes and performance improvements throughout the app.',
+      'Have a heart rate your doctor gave you for pacing? Set it as your exertion line in Profile, and the pacing budget will use it.',
+      'A gentle tone now plays when an HRV reading or stand test finishes, so you know without looking.',
+      'Stand tests with a strap can now include blood pressure: lying down, then at 5 and 10 minutes standing.',
+      'A festive Christmas theme, through December 25.',
     ],
   },
   {
