@@ -1,70 +1,230 @@
 ---
-title: "Can You Drink Coffee With POTS? Caffeine, Heart Rate and HRV"
+title: "Can You Drink Coffee With POTS, or Does It Make It Worse?"
 slug: caffeine-and-pots-heart-rate-hrv
 published: true
-summary: "Does coffee make POTS worse? Caffeine is a stimulant that raises heart rate and sympathetic drive, but it can also nudge blood pressure up and its effect on HRV is genuinely individual. Here is the physiology, honestly, plus how to test your own response."
-description: "Can you drink coffee with POTS? How caffeine changes heart rate, HRV and standing symptoms, why it varies so much, and how to test your own tolerance."
-keywords: "caffeine and POTS, does caffeine affect HRV, coffee POTS, caffeine heart rate variability, caffeine orthostatic intolerance, caffeine dysautonomia, caffeine tachycardia, how much caffeine POTS, caffeine before bed HRV"
+summary: "Many people with POTS can drink coffee, and a few feel steadier for it, while others get a racing heart and the shakes. Here is what caffeine does to heart rate, blood pressure, sleep and HRV, where the evidence is thin, and how to find your own answer."
+description: "Can you drink coffee with POTS? Many people can. Why caffeine steadies some and worsens others, what it does to heart rate and sleep, and how to test yours."
+keywords: "coffee and pots, pots and coffee, can you drink coffee with pots, does coffee make pots worse, is coffee bad for pots, caffeine and pots, does caffeine make pots worse, caffeine and dysautonomia, is coffee good for pots, caffeine HRV, caffeine heart rate"
 date: 2026-07-18
-updated: 2026-11-12
-reviewed: 2026-11-04
+updated: 2026-12-04
+reviewed: 2026-12-03
 author: "Austin Spaeth"
 photoLocation: "https://images.unsplash.com/photo-1521868212215-fb62189f1889?q=80&w=1760&auto=format&fit=crop"
 photoAttribution: "Nathan Dumlao / Unsplash"
-tldr: "Coffee can make POTS worse for some people, because caffeine raises heart rate and can worsen palpitations, but others find its small lift in blood pressure steadies standing symptoms. The response is individual, so test your own rather than follow a blanket rule. Its direct effect on HRV is inconsistent across studies, but caffeine that disrupts your sleep reliably lowers the next morning's reading. Hold your dose and timing steady, and watch your resting heart rate, HRV and a stand test against your baseline."
 question: "Does coffee make POTS worse?"
+tldr: "Many people with POTS can drink coffee, but it makes some people worse and nobody can tell in advance which group you are in. Caffeine can push your heart rate up and bring on palpitations and jitters, yet it also narrows blood vessels a little, which some people with POTS find steadies them. There are no good trials of coffee in POTS, so the honest answer comes from testing your own response with your clinician. Its most reliable effect is on sleep, and a short night tends to show up as a higher heart rate and lower HRV the next morning."
 app:
   feature: insights
-  hook: "Test what your morning coffee does to you."
-  line: "Log your caffeine each day, and Autonomic checks whether it lines up with your better or worse days and your HRV."
+  hook: "Find out what coffee actually does to you."
+  line: "Log caffeine on the days you have it, and Insights checks whether those days line up with a different HRV, resting heart rate or standing rise."
 categories:
   - pots
   - hrv
 faq:
-  - q: "Does caffeine make POTS worse?"
-    a: "It depends on the person. Caffeine raises sympathetic drive and can push heart rate up, worsen palpitations, tremor, and anxiety, which is a problem for the hyperadrenergic pattern of POTS. But it also mildly raises blood pressure and constricts blood vessels, so a minority of people find a small dose steadies their standing symptoms. There is no universal answer, which is exactly why tracking your own response matters more than any rule."
-  - q: "Does caffeine lower your HRV?"
-    a: "The direct acute effect is inconsistent. Controlled studies show increases, decreases, and no change, and habitual users often show little short-term effect at all, so caffeine does not reliably lower HRV on its own. The more dependable hit is indirect: caffeine has a half-life of roughly five hours, so an afternoon coffee can still be in your system at bedtime, fragment your sleep, and lower the next morning's HRV that way."
-  - q: "How late is too late for caffeine with POTS?"
-    a: "A practical rule is to stop caffeine at least eight to ten hours before bed, because with a five-hour half-life a large afternoon dose can leave a meaningful amount circulating when you are trying to sleep. If your evening resting heart rate runs high or your sleep is fragmented, pulling your last caffeine earlier is one of the highest-yield changes you can make for your next-day numbers."
-  - q: "Should people with POTS avoid coffee entirely?"
-    a: "Not necessarily. Many people with POTS tolerate a modest morning dose, and some rely on it for function. The issues are dose, timing, and hydration: high doses can worsen tachycardia and jitter, late doses hurt sleep, and caffeine is a mild diuretic, so pairing it with extra water and salt is sensible given how much volume matters in POTS. Test a steady small dose against your own baseline before deciding."
-  - q: "Why does caffeine affect me more than other people?"
-    a: "A lot of it is genetics. The liver enzyme CYP1A2 breaks caffeine down, and people carry fast or slow versions of it, so the same coffee clears in a few hours for one person and lingers much longer for another. Tolerance from regular use, body size, medications, and sleep debt all shift the response too, which is why individual testing beats any population average."
+  - q: "Is coffee bad for POTS?"
+    a: "Not for everyone. Johns Hopkins notes that caffeine can make some people with POTS more nervous and lightheaded, while for others it helps blood vessels constrict. Dysautonomia International says the same: it helps some people and makes others worse. There are no controlled trials of coffee in POTS, so the useful question is what it does to you, which you can find out with a simple two-week test and your clinician's input."
+  - q: "Does caffeine raise your heart rate with POTS?"
+    a: "It can. Caffeine increases the activity of your body's stress response, and the FDA lists a faster heart rate and palpitations among the signs of having too much. People with POTS often notice this more because their heart rate already climbs when they stand. How much it adds varies a lot between people, partly because the liver enzyme that clears caffeine works at different speeds in different people."
+  - q: "Does coffee lower HRV?"
+    a: "Not reliably on its own. In a controlled study of 30 regular coffee drinkers, 100 or 200 mg of caffeine made no significant difference to HRV over the next 90 minutes. The more dependable effect is through sleep: a 2023 review of 24 studies found caffeine cut total sleep by about 45 minutes on average, and poor sleep is one of the most common reasons for a low morning reading."
+  - q: "How late can I have coffee with POTS?"
+    a: "There is no POTS-specific rule. In a 2023 review of 24 studies, a standard coffee of about 107 mg needed to be drunk at least 8.8 hours before bed to avoid cutting into total sleep, and a larger 400 mg dose disrupted sleep even when taken 6 hours before bed. If your nights are broken, moving your last coffee earlier is a simple thing to try and track."
+  - q: "Should I quit coffee if I have POTS?"
+    a: "Not unless it is clearly making you worse, and it is worth deciding with your clinician rather than on a hunch. If you do cut back, the FDA advises doing it gradually, because withdrawal can bring headaches and fatigue that are easy to mistake for a POTS flare. A cleaner approach is to change one thing, such as timing or amount, and compare a couple of weeks of readings."
 social:
-  linkedin: |
-    "Does coffee make POTS worse?" is one of the most common questions in dysautonomia, and the honest answer is: it depends on you.
-
-    A few things are clear. Caffeine blocks adenosine and lifts sympathetic drive, so it can raise heart rate and amplify palpitations and tremor, which matters for the hyperadrenergic side of POTS. Its direct effect on HRV, though, is genuinely mixed across controlled studies, with increases, decreases, and no change all reported. What is far more reliable is the indirect route: with a five-hour half-life, an afternoon cup is still circulating at bedtime, fragmenting sleep and lowering the next morning's HRV that way.
-
-    The practical takeaway for patients and clinicians: timing is usually a stronger lever than total dose, and because individual variation is large, the answer that counts is each person's own. Hold dose and timing steady, then read resting heart rate, HRV, and a stand test against baseline over a week.
-
-    Full write-up, including a bedtime-caffeine estimator and a self-test protocol: https://autonomic.care/insights/pots/caffeine-and-pots-heart-rate-hrv/?utm_source=linkedin&utm_medium=social&utm_campaign=caffeine-and-pots-heart-rate-hrv
-
-    #POTS #Dysautonomia #LongCovid #HRV #ChronicIllness
-  reddit: |
-    Subreddit: r/POTS
-    Title: Coffee and POTS: I stopped guessing and actually tested my own response
-
-    I went back and forth on caffeine for ages, half the internet says it wrecks HRV, half says it's fine, so I finally just tested it on myself and it helped to understand the physiology first.
-
-    Couple of things that reframed it for me: the direct effect of caffeine on HRV is genuinely mixed in the research (studies show up, down, and no change), so it's not the guaranteed HRV-killer it gets made out to be. The part that's much more consistent is timing. Caffeine has about a five-hour half-life, so a 3pm coffee is still a third of its peak at bedtime, and that lingering bit lightens sleep, which is what actually dropped my next-morning numbers.
-
-    What worked for me: keep it to the morning, cut off well before bed, and pair it with extra water and salt since it's a mild diuretic and volume matters for us. Then I did a week of my usual, a week of a change, and compared the weekly trend instead of reacting to single days. Your own result is the one that matters, some people even find a small dose steadies their standing symptoms because of the mild blood-pressure bump.
-
-    Not medical advice, and if you're on a beta blocker or ivabradine definitely run changes past your doctor. I wrote up the physiology and a simple self-test here if it's useful: https://autonomic.care/insights/pots/caffeine-and-pots-heart-rate-hrv/?utm_source=reddit&utm_medium=social&utm_campaign=caffeine-and-pots-heart-rate-hrv
   x: |
-    Coffee and POTS: caffeine's HRV effect is mixed. The real lever is timing, an afternoon cup lingers at bedtime. #POTS https://autonomic.care/insights/pots/caffeine-and-pots-heart-rate-hrv/?utm_source=x&utm_medium=social&utm_campaign=caffeine-and-pots-heart-rate-hrv
+    Can you drink coffee with POTS? Many can. It speeds some hearts and steadies others, and no trials settle it. Test yours: https://autonomic.care/insights/pots/caffeine-and-pots-heart-rate-hrv/?utm_source=x&utm_medium=social&utm_campaign=caffeine-and-pots-heart-rate-hrv #POTS
   facebook: |
-    If you have POTS and you love your coffee, you have probably wondered if you are making things worse. The honest answer is that it is very individual. Caffeine can push heart rate up and worsen palpitations for some, while a small morning dose steadies standing symptoms for others, and its direct effect on HRV is genuinely mixed in the research.
+    Coffee and POTS is one of the most common questions we hear, and the honest answer is that it depends on you. Johns Hopkins and Dysautonomia International both say caffeine helps some people with POTS and makes others worse, and there are no proper trials to settle it.
 
-    The one thing that is reliable: caffeine's five-hour half-life means an afternoon cup can still be in your system at bedtime and quietly lower your next-morning numbers. So timing tends to matter more than the total amount. Have you noticed a difference when you move your last cup earlier? We put together the physiology plus a simple week-long self-test here: https://autonomic.care/insights/pots/caffeine-and-pots-heart-rate-hrv/?utm_source=facebook&utm_medium=social&utm_campaign=caffeine-and-pots-heart-rate-hrv
+    What is clear: caffeine's biggest effect is often on sleep, and a short night shows up as a higher heart rate and lower HRV the next morning. We wrote up what the research does and doesn't show, plus a simple two-week way to test your own response. Has coffee helped or hurt you? https://autonomic.care/insights/pots/caffeine-and-pots-heart-rate-hrv/?utm_source=facebook&utm_medium=social&utm_campaign=caffeine-and-pots-heart-rate-hrv #POTS #Dysautonomia
+  reddit: |
+    Subreddit: r/AutonomicApp
+    Title: Can you drink coffee with POTS? What the research actually shows
 
-    #POTS #Dysautonomia #LongCovid
+    Short version: there are no controlled trials of coffee in POTS. Johns Hopkins and Dysautonomia International both say caffeine helps some people (it narrows blood vessels a little) and makes others worse (faster heart rate, jitters). The closest systematic review, in neurogenic orthostatic hypotension, found five small studies, all at high risk of bias, with inconsistent results for caffeine alone.
+
+    What is better studied is sleep. A 2023 review of 24 studies found caffeine cut total sleep by about 45 minutes, and a standard coffee needed about 8.8 hours before bed to avoid that. Poor sleep is one of the most common reasons for a higher morning heart rate and lower HRV.
+
+    The useful move is to test your own response: keep everything else steady, change one thing (timing or amount) for two weeks, and compare. Not medical advice; talk to your clinician first, especially if you take heart rate or blood pressure medication. Full write-up with sources: https://autonomic.care/insights/pots/caffeine-and-pots-heart-rate-hrv/?utm_source=reddit&utm_medium=social&utm_campaign=caffeine-and-pots-heart-rate-hrv
 ---
 
+You finally sit down with your morning coffee, and twenty minutes later you are wondering whether the pounding in your chest is the coffee, the POTS, or both. **Many people with POTS can drink coffee, but caffeine makes some people worse, steadies a few, and the only way to know which one you are is to test it on yourself.** Coffee and POTS comes up constantly, and for good reason: the big medical sites give a shrug of an answer, and the research is thinner than you would expect. Here is what caffeine actually does, what the evidence can and cannot tell you, and a simple way to find your own answer.
+
+## Does coffee make POTS worse?
+
+For some people, yes. For others, no, and for a few it seems to help. That is not a dodge; it is what the people who treat POTS say.
+
+Johns Hopkins puts it plainly: caffeine can make some people more nervous and lightheaded, but for some it helps blood vessels constrict ([Johns Hopkins Medicine](https://www.hopkinsmedicine.org/health/conditions-and-diseases/postural-orthostatic-tachycardia-syndrome-pots)). Dysautonomia International's lifestyle advice says caffeine helps some POTS patients and worsens symptoms in others, so it is worth working out which applies to you ([Dysautonomia International](https://www.dysautonomiainternational.org/page.php?ID=44)).
+
+The reason it can go either way is that caffeine pushes on two levers at once:
+
+- **It revs up your stress response.** Caffeine blocks adenosine, a chemical that builds up through the day and tells your body to settle. With that brake off, heart rate can rise. The FDA lists a faster heart rate, palpitations, jitters and anxiety among the signs of too much caffeine ([FDA](https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much)). If your POTS already leaves you shaky and wired when you stand, that can feel like pouring fuel on it.
+- **It tightens blood vessels a little.** Narrower vessels and a small rise in blood pressure are the same direction that salt, fluids and compression push in. That is why a few people find a small morning coffee makes standing a bit easier.
+
+Which lever wins depends on you: how much you drink, how fast you clear it, what else is going on that day, and what kind of POTS you have.
+
+## What does the research actually show?
+
+Less than you would hope. We could not find a single controlled trial of coffee or caffeine in people with POTS. The closest evidence comes from a related condition. A 2021 systematic review of caffeine in neurogenic orthostatic hypotension, where blood pressure drops on standing, found only five studies with 5 to 16 people each. Results for caffeine on its own were inconsistent, and every study had a high risk of bias ([Gibbon and Frith, 2021](https://doi.org/10.1007/s10286-021-00814-5)). That is weak evidence, and it is not even about POTS.
+
+So anyone who tells you coffee is definitely good or definitely bad for POTS is going further than the science does. Here is what is better established, and how strong each piece is.
+
+<div class="table-wrap">
+
+| What caffeine does | What the studies show | How strong |
+| --- | --- | --- |
+| Raises blood pressure for a few hours | 200 to 300 mg raised systolic pressure about 8 mmHg for 3 hours or more in people with high blood pressure, but not after two weeks of regular coffee | Moderate, not in POTS |
+| Changes HRV | No significant change over 90 minutes in 30 regular coffee drinkers | Small, healthy men only |
+| Cuts into sleep | About 45 minutes less sleep on average across 24 studies | Good |
+| Makes you pee more | Only at large doses in people who had gone without; regular drinkers adapt | Moderate |
+| Helps or worsens POTS symptoms | No trials; expert sources say it varies | Weak |
+
+</div>
+
+The blood pressure numbers come from a review of people with high blood pressure, where 200 to 300 mg of caffeine raised systolic pressure by about 8.1 mmHg and diastolic by 5.7 mmHg within the first hour, lasting at least three hours. In trials where people drank coffee for two weeks, that rise was gone ([Mesas et al., 2011](https://doi.org/10.3945/ajcn.111.016667)). Your body gets used to a habit, which is one reason a steady daily coffee often behaves differently from an occasional one.
+
+## Why does coffee hit some people so much harder?
+
+If your friend can drink an espresso at 9pm and sleep like a baby while one cup leaves you buzzing until midnight, you are not imagining it.
+
+About 95% of the caffeine you drink is broken down by one liver enzyme, CYP1A2, and common genetic differences make it work faster in some people than others. Age, sex hormones, smoking, liver health, diet and several medications also change how quickly caffeine clears ([Nehlig, 2018](https://doi.org/10.1124/pr.117.014407)). Caffeine levels peak 30 to 120 minutes after you drink it, and its half-life is usually quoted at 3 to 6 hours, so half of a morning coffee can still be around in the early afternoon ([Mort and Kruse, 2008](https://doi.org/10.1345/aph.1K337)).
+
+The dose also varies more than people think. A "cup of coffee" can mean very different things.
+
+| Drink (12 fl oz unless noted) | Typical caffeine |
+| --- | --- |
+| Brewed coffee | 113 to 247 mg |
+| Energy drink | 41 to 246 mg |
+| Black tea | 71 mg |
+| Caffeinated soft drink | 23 to 83 mg |
+| Green tea | 37 mg |
+| Decaf coffee (8 fl oz) | 2 to 15 mg |
+
+Figures from the [FDA](https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much). For most healthy adults the FDA cites 400 mg a day as an amount not generally linked to harm, but it also says sensitivity varies widely and that some conditions and medications make people more sensitive. If palpitations or a racing heart are part of your POTS, your own limit may be far lower, and that is a conversation for your clinician.
+
+## Does caffeine lower HRV?
+
+Not as reliably as the internet suggests. In a randomized, double-blind study, 30 regular coffee drinkers took a placebo, 100 mg or 200 mg of caffeine, and their HRV showed no significant change over the next 90 minutes ([Rauh et al., 2006](https://doi.org/10.1111/j.1475-097X.2006.00663.x)). That study was small and only included young healthy men, so it does not settle the question for someone with POTS. But it does suggest that a modest coffee is not an automatic hit to your numbers.
+
+The bigger effect is overnight. Caffeine is very good at making sleep shorter and lighter, and short or broken sleep is one of the most common reasons for a higher resting heart rate and a lower HRV the next morning. If your morning readings bounce around, [our guide to day-to-day HRV changes](/insights/hrv/hrv-day-to-day-fluctuation-normal-variation/) explains why one low morning usually means less than it seems.
+
+## How does coffee affect your sleep?
+
+This is the best-studied part of the whole story. A 2023 review pooled 24 studies and found that caffeine reduced total sleep by about 45 minutes and sleep efficiency by 7%. It took about 9 minutes longer to fall asleep, people spent about 12 more minutes awake during the night, and deep sleep fell by about 11 minutes ([Gardiner et al., 2023](https://doi.org/10.1016/j.smrv.2023.101764)).
+
+<figure class="prose-figure">
+  <svg class="fig-d" viewBox="0 0 720 208" role="img" aria-label="Bar chart of how caffeine changed sleep across 24 studies: 45 minutes less total sleep, 11.4 minutes less deep sleep, 12 minutes more time awake after falling asleep, and 9 minutes longer to fall asleep.">
+    <g font-family="Space Grotesk, sans-serif" font-size="14" fill="var(--dim)">
+      <text x="20" y="34">Less total sleep</text>
+      <text x="20" y="74">Less deep sleep</text>
+      <text x="20" y="114">More time awake at night</text>
+      <text x="20" y="154">Longer to fall asleep</text>
+    </g>
+    <rect x="300" y="18" width="297" height="24" rx="5" fill="#e03127"/>
+    <rect x="300" y="58" width="75" height="24" rx="5" fill="#e03127"/>
+    <rect x="300" y="98" width="79" height="24" rx="5" fill="#e03127"/>
+    <rect x="300" y="138" width="59" height="24" rx="5" fill="#e03127"/>
+    <g font-family="Space Mono, monospace" font-size="13" fill="var(--dim)">
+      <text x="607" y="35">45 min</text>
+      <text x="385" y="75">11.4 min</text>
+      <text x="389" y="115">12 min</text>
+      <text x="369" y="155">9 min</text>
+      <text x="20" y="198">Gardiner et al., 2023. Average effect of caffeine on that night's sleep, 24 studies.</text>
+    </g>
+  </svg>
+  <svg class="fig-m" viewBox="0 0 360 274" role="img" aria-label="Bar chart of how caffeine changed sleep across 24 studies: 45 minutes less total sleep, 11.4 minutes less deep sleep, 12 minutes more time awake after falling asleep, and 9 minutes longer to fall asleep.">
+    <g font-family="Space Grotesk, sans-serif" font-size="13" fill="var(--dim)">
+      <text x="16" y="22">Less total sleep</text>
+      <text x="16" y="74">Less deep sleep</text>
+      <text x="16" y="126">More time awake at night</text>
+      <text x="16" y="178">Longer to fall asleep</text>
+    </g>
+    <rect x="16" y="30" width="207" height="20" rx="4" fill="#e03127"/>
+    <rect x="16" y="82" width="52" height="20" rx="4" fill="#e03127"/>
+    <rect x="16" y="134" width="55" height="20" rx="4" fill="#e03127"/>
+    <rect x="16" y="186" width="41" height="20" rx="4" fill="#e03127"/>
+    <g font-family="Space Mono, monospace" font-size="12" fill="var(--dim)">
+      <text x="231" y="45">45 min</text>
+      <text x="76" y="97">11.4 min</text>
+      <text x="79" y="149">12 min</text>
+      <text x="65" y="201">9 min</text>
+      <text x="16" y="232">Gardiner et al., 2023.</text>
+      <text x="16" y="250">Average effect on that night, 24 studies.</text>
+    </g>
+  </svg>
+  <figcaption>Caffeine's clearest effect is on sleep, and short or broken sleep is one of the most reliable ways to wake up to a higher heart rate and a lower HRV. In this review, a standard coffee needed about 8.8 hours before bed to stop cutting into total sleep.</figcaption>
+</figure>
+
+Timing matters more than most people expect. In that review, a standard coffee of about 107 mg needed to be drunk at least 8.8 hours before bed to avoid cutting total sleep. In an earlier home study, 400 mg of caffeine disrupted sleep whether it was taken at bedtime, 3 hours before or 6 hours before ([Drake et al., 2013](https://doi.org/10.5664/jcsm.3170)). So that 3pm pick-me-up could easily still be working when you turn the light off. For how much the night shapes your next day, see [sleep and autonomic recovery](/insights/recovery/sleep-and-autonomic-recovery/).
+
+Try your own last cup against the clock. This uses a 5-hour half-life, the middle of the usual range, so treat it as a rough guide, not a blood level.
+
+<div class="metric-calc" id="caff-calc">
+  <p class="mc-head">How much caffeine is left at bedtime?</p>
+  <div class="mc-row">
+    <div class="mc-field">
+      <label class="mc-label" for="caff-dose">Caffeine in your last drink (mg)</label>
+      <input class="mc-input" id="caff-dose" type="number" inputmode="decimal" placeholder="e.g. 150" />
+    </div>
+    <div class="mc-field">
+      <label class="mc-label" for="caff-hours">Hours until you go to sleep</label>
+      <input class="mc-input" id="caff-hours" type="number" inputmode="decimal" placeholder="e.g. 8" />
+    </div>
+  </div>
+  <div class="mc-out">
+    <span class="mc-grade" id="caff-mg">...</span>
+    <span class="mc-note" id="caff-note">Enter the caffeine and the hours until you sleep.</span>
+  </div>
+</div>
+
+{@html caffScript}
+
+## Does coffee dehydrate you if you have POTS?
+
+Probably less than you have been told. Many people with POTS run low on blood volume, which is why salt and fluids are such a big part of managing it ([what the research says on salt and fluids](/insights/research/science-of-salt-and-fluids-for-pots/)). So it is natural to worry that coffee drains what you are working to build up.
+
+A review of the evidence found that caffeine only clearly increases urine output at larger doses, around 250 to 300 mg at once, in people who have gone without it for days or weeks. Regular drinkers develop a strong tolerance, and normal servings of coffee, tea and soft drinks showed no diuretic effect. The authors found no evidence that caffeinated drinks as part of a normal routine leave you with less fluid than you drank ([Maughan and Griffin, 2003](https://doi.org/10.1046/j.1365-277X.2003.00477.x)).
+
+Those studies were not in people with POTS, though, and your fluid and salt targets are personal. If you rely on coffee, many people find it simpler not to count it toward their daily fluids at all, and to check with their clinician how it fits their plan.
+
+## How can you test your own response to coffee?
+
+Since the research cannot give you a personal answer, your own data can. The trick is to change one thing at a time and give it long enough to see past the daily noise. Talk to your clinician before you start, especially if you take any medicine for heart rate or blood pressure, since those work on the same things caffeine nudges.
+
+1. **Pick one thing to change.** Usually timing (nothing after noon) or amount (half your usual). Not both.
+2. **Keep everything else steady.** Same salt and fluids, same bedtime, same medication routine.
+3. **Measure the same way each morning.** A morning HRV and resting heart rate reading before coffee, and, if you can, a [home stand test](/insights/pots/the-orthostatic-stand-test-at-home/) a couple of times a week to see how far your heart rate climbs when you get up.
+4. **Note how you feel.** Palpitations, shakiness, dizziness on standing, and how well you slept.
+5. **Give it two weeks each way.** One day proves nothing. Compare the stretches, not single mornings.
+6. **Cut back slowly if you are reducing.** The FDA notes that caffeine withdrawal is not dangerous but can be unpleasant, and a withdrawal headache in the first few days can look a lot like a flare.
+
+If you use Autonomic, log Caffeine on the days you have it. Once you have at least eight days with caffeine and eight without, Insights compares them and shows whether your caffeine days line up with a different HRV, resting heart rate, standing heart rate rise or symptom load, on the same day or the next. It shows links, not proof, but it turns "I think coffee makes me worse" into something you can actually look at, and show your doctor. If you drink coffee every single day, there are no "without" days to compare, which is one more reason the timing or amount experiment above is worth running.
+
+If palpitations are the part that worries you, [our guide to palpitations and ectopic beats in POTS](/insights/pots/palpitations-ectopic-beats-pots-hrv/) explains which ones are common and which need a doctor.
+
+## The bottom line
+
+You can drink coffee with POTS if it agrees with you, and many people do. Caffeine can raise your heart rate and bring on palpitations and jitters, but it also narrows blood vessels a little, which is why some people with POTS feel steadier on a small morning cup. There are no proper trials of coffee in POTS, so no one can tell you in advance which way you will go. What is well established is that caffeine eats into sleep, and a short night tends to show up in your next-day numbers. Keep it earlier in the day, change one thing at a time, and let a couple of weeks of your own readings, and a conversation with your clinician, decide where coffee fits.
+
+<div class="callout callout-warn"><strong>Not medical advice.</strong> This article is educational and does not replace care from a clinician who knows your history. Caffeine can interact with heart rate and blood pressure medicines, so talk to your doctor before making changes, and never start, stop or change a medication on your own. Get medical care for chest pain, fainting, or palpitations that are new, worsening or frightening.</div>
+
+## Sources
+
+- Johns Hopkins Medicine. [Postural orthostatic tachycardia syndrome (POTS)](https://www.hopkinsmedicine.org/health/conditions-and-diseases/postural-orthostatic-tachycardia-syndrome-pots). Health library.
+- Dysautonomia International. [Lifestyle adaptations for POTS](https://www.dysautonomiainternational.org/page.php?ID=44).
+- Gibbon JR, Frith J. [The effects of caffeine in adults with neurogenic orthostatic hypotension: a systematic review](https://doi.org/10.1007/s10286-021-00814-5). *Clinical Autonomic Research*, 2021.
+- Mesas AE, Leon-Muñoz LM, Rodriguez-Artalejo F, Lopez-Garcia E. [The effect of coffee on blood pressure and cardiovascular disease in hypertensive individuals: a systematic review and meta-analysis](https://doi.org/10.3945/ajcn.111.016667). *American Journal of Clinical Nutrition*, 2011.
+- Nehlig A. [Interindividual differences in caffeine metabolism and factors driving caffeine consumption](https://doi.org/10.1124/pr.117.014407). *Pharmacological Reviews*, 2018.
+- Mort JR, Kruse HR. [Timing of blood pressure measurement related to caffeine consumption](https://doi.org/10.1345/aph.1K337). *Annals of Pharmacotherapy*, 2008.
+- Rauh R, Burkert M, Siepmann M, Mueck-Weymann M. [Acute effects of caffeine on heart rate variability in habitual caffeine consumers](https://doi.org/10.1111/j.1475-097X.2006.00663.x). *Clinical Physiology and Functional Imaging*, 2006.
+- Gardiner C, Weakley J, Burke LM, et al. [The effect of caffeine on subsequent sleep: a systematic review and meta-analysis](https://doi.org/10.1016/j.smrv.2023.101764). *Sleep Medicine Reviews*, 2023.
+- Drake C, Roehrs T, Shambroom J, Roth T. [Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed](https://doi.org/10.5664/jcsm.3170). *Journal of Clinical Sleep Medicine*, 2013.
+- Maughan RJ, Griffin J. [Caffeine ingestion and fluid balance: a review](https://doi.org/10.1046/j.1365-277X.2003.00477.x). *Journal of Human Nutrition and Dietetics*, 2003.
+- US Food and Drug Administration. [Spilling the beans: how much caffeine is too much?](https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much)
+
 <script>
-  // Injected verbatim into the prerendered HTML via {@html} below. With csr off,
+  // Injected verbatim into the prerendered HTML via {@html} above. With csr off,
   // this is what makes the in-article calculator run in the browser.
   const caffScript = `<script>
 (function () {
@@ -74,29 +234,23 @@ social:
   var out = document.getElementById('caff-mg');
   var note = document.getElementById('caff-note');
   var card = document.getElementById('caff-calc');
-  var HALF_LIFE = 5; // hours, a common average
-  function band(mg) {
-    if (mg < 25) return ['#54d98a', 'Little left. Unlikely to touch your sleep.'];
-    if (mg < 50) return ['#22c55e', 'A small residual. Fine for most people.'];
-    if (mg < 100) return ['#eab308', 'Enough to fragment sleep for many. Consider an earlier cutoff.'];
-    if (mg < 175) return ['#f97316', 'A real dose still circulating at bedtime. Likely to blunt tomorrow\\x27s HRV.'];
-    return ['#ef4444', 'A large amount left. Expect disrupted sleep and a lower next-morning reading.'];
-  }
+  var HALF_LIFE = 5;
   function update() {
     var d = parseFloat(dose.value);
     var h = parseFloat(hours.value);
     if (isNaN(d) || isNaN(h) || d <= 0 || h < 0) {
-      out.textContent = '\\u2014';
-      note.textContent = 'Enter a dose and the hours until you sleep.';
+      out.textContent = '...';
+      note.textContent = 'Enter the caffeine and the hours until you sleep.';
       if (card) card.style.setProperty('--mc-accent', 'var(--line-2)');
       return;
     }
-    var remaining = d * Math.pow(0.5, h / HALF_LIFE);
-    var b = band(remaining);
-    out.textContent = Math.round(remaining) + ' mg';
-    out.style.color = b[0];
-    note.textContent = b[1];
-    if (card) card.style.setProperty('--mc-accent', b[0]);
+    var left = d * Math.pow(0.5, h / HALF_LIFE);
+    var cups = left / 107;
+    var col = left < 25 ? '#54d98a' : left < 60 ? '#eab308' : '#f97316';
+    out.textContent = Math.round(left) + ' mg';
+    out.style.color = col;
+    note.textContent = 'Roughly ' + (cups < 0.1 ? 'a sliver' : cups.toFixed(1)) + ' of a standard 107 mg coffee still in you at bedtime. A slow metaboliser could have more.';
+    if (card) card.style.setProperty('--mc-accent', col);
   }
   dose.addEventListener('input', update);
   hours.addEventListener('input', update);
@@ -104,234 +258,3 @@ social:
 })();
 <\/script>`;
 </script>
-
-You have POTS, you love coffee, and every time you drink it you wonder if you are making things worse. It is one of the most common questions people with dysautonomia ask, and the honest answer is more interesting than a simple yes or no. **Caffeine and POTS** is a genuinely individual relationship: the same cup that steadies one person's standing symptoms sends another into palpitations. This article walks through what caffeine actually does to your heart rate, your HRV, and your orthostatic symptoms, where the science is solid, where it is genuinely mixed, and how to find your own answer by tracking rather than guessing.
-
-These are educational field notes, not medical advice. Nothing here diagnoses or treats anything, and any change to how you use caffeine, especially if you take heart-rate or blood-pressure medication, is worth running past your clinician.
-
-## What caffeine actually does inside you
-
-Caffeine's main trick is that it looks a lot like **adenosine**, a molecule that builds up through the day and tells your brain and blood vessels to settle down. Caffeine slots into adenosine's receptors and blocks them. With that "calm down" signal muffled, you feel alert, and a chain of downstream effects follows:
-
-- **Sympathetic drive rises.** Blocking adenosine nudges up the release of catecholamines like adrenaline and noradrenaline, the "fight or flight" messengers. That is the same branch of the nervous system that already runs hot in many people with POTS.
-- **Heart rate can climb.** More sympathetic tone, plus the loss of adenosine's slowing effect on the heart, can raise heart rate, especially at higher doses and in people who do not drink caffeine often.
-- **Blood vessels constrict slightly.** Adenosine widens vessels; blocking it does the opposite, which is part of why caffeine can give a small, temporary bump in blood pressure.
-- **It is a mild diuretic.** Caffeine can increase urine output, though regular users develop substantial tolerance to this effect.
-
-None of these are dramatic on their own at a normal dose. But layered onto an autonomic system that is already dysregulated, small pushes can be felt clearly, and that is why POTS makes you notice your coffee in a way you never did before.
-
-## Does caffeine lower your HRV?
-
-This is where people expect a clean answer, and the research refuses to give one. Controlled studies of caffeine's **acute** effect on heart rate variability have found increases, decreases, and no change at all. A <a href="https://pubmed.ncbi.nlm.nih.gov/35272883/" target="_blank" rel="noopener">2022 systematic review and meta-analysis</a> of caffeine and post-exercise HRV recovery concluded the effect was not significant across time-domain ([RMSSD](/insights/basics/rmssd-and-pnn50-vagal-tone-metrics/)) and frequency-domain (HF power) measures. A <a href="https://pubmed.ncbi.nlm.nih.gov/16640511/" target="_blank" rel="noopener">study in habitual caffeine consumers</a> found no significant HRV changes in the 90 minutes after a modest dose. The picture that emerges is not "caffeine tanks your HRV," it is "the direct effect is small, variable, and depends heavily on the person, the dose, and their tolerance."
-
-<div class="callout callout-note">
-  <strong>Why the mixed results make sense.</strong> Caffeine pushes two levers at once. The sympathetic bump would tend to lower HRV, but the small rise in blood pressure triggers the baroreflex, which can raise vagal tone and HRV. When two opposing effects are close in size, the net result swings with dose, timing, fitness, and habituation. That is a genuinely uncertain signal, not a hidden one.
-</div>
-
-So the direct story is muddy. The **indirect** story is not, and it is the one that matters most for your daily numbers.
-
-## The sleep pathway: caffeine's most reliable hit to your HRV
-
-Caffeine has a half-life of roughly **five hours**, meaning that five hours after your last cup, about half of it is still in your bloodstream, and ten hours later a quarter remains. That long tail is why an innocent 3pm coffee can still be working at 11pm, keeping your nervous system a notch more alert than it should be while you are trying to sleep.
-
-<figure class="prose-figure">
-  <svg class="fig-d" viewBox="0 0 720 260" role="img" aria-label="Two caffeine decay curves across a day. A morning coffee curve falls to near zero by bedtime, while an afternoon coffee curve is still one third elevated at the bedtime marker.">
-    <line x1="60" y1="200" x2="700" y2="200" stroke="var(--line)" stroke-width="1.5"/>
-    <line x1="60" y1="40" x2="60" y2="200" stroke="var(--line)" stroke-width="1.5"/>
-    <line x1="660" y1="40" x2="660" y2="200" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 5"/>
-    <text x="656" y="32" text-anchor="end" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="12">Bedtime</text>
-    <polyline fill="none" stroke="#54d98a" stroke-width="2.5" points="60,50 100,70 140,88 180,103 220,116 260,127 300,138 340,146 380,153 420,159 460,164 500,168 540,172 580,175 620,178 660,181"/>
-    <polyline fill="none" stroke="#e03127" stroke-width="2.5" points="340,55 380,75 420,92 460,107 500,118 540,128 580,136 620,143 660,150"/>
-    <text x="120" y="60" fill="#54d98a" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="14">Morning coffee</text>
-    <text x="392" y="64" fill="#e03127" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="14">Afternoon coffee</text>
-    <text x="60" y="220" text-anchor="middle" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="12">8am</text>
-    <text x="260" y="220" text-anchor="middle" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="12">1pm</text>
-    <text x="460" y="220" text-anchor="middle" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="12">6pm</text>
-    <text x="660" y="220" text-anchor="middle" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="12">11pm</text>
-  </svg>
-  <svg class="fig-m" viewBox="0 0 360 226" role="img" aria-label="Two caffeine decay curves across a day. A morning coffee curve falls to near zero by bedtime, while an afternoon coffee curve is still one third elevated at the bedtime marker.">
-    <line x1="44" y1="176" x2="344" y2="176" stroke="var(--line)" stroke-width="1.5"/>
-    <line x1="44" y1="40" x2="44" y2="176" stroke="var(--line)" stroke-width="1.5"/>
-    <line x1="325" y1="40" x2="325" y2="176" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 5"/>
-    <text x="321" y="32" text-anchor="end" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="11.5">Bedtime</text>
-    <polyline fill="none" stroke="#54d98a" stroke-width="2.5" points="44,48 63,66 82,81 100,94 119,105 138,114 156,123 175,130 194,136 213,141 232,145 250,149 269,152 288,155 306,157 325,160"/>
-    <polyline fill="none" stroke="#e03127" stroke-width="2.5" points="175,53 194,70 213,84 232,97 250,106 269,115 288,122 306,128 325,134"/>
-    <text x="60" y="66" fill="#54d98a" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="13">Morning coffee</text>
-    <text x="190" y="46" fill="#e03127" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="13">Afternoon coffee</text>
-    <text x="44" y="198" text-anchor="middle" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="11.5">8am</text>
-    <text x="138" y="198" text-anchor="middle" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="11.5">1pm</text>
-    <text x="232" y="198" text-anchor="middle" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="11.5">6pm</text>
-    <text x="325" y="198" text-anchor="middle" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="11.5">11pm</text>
-  </svg>
-  <figcaption>Same size cup, different timing. A morning dose has mostly cleared by bed, while an afternoon one is still a third of its peak when you lie down. The residual is what fragments sleep and shows up as a lower HRV the next morning.</figcaption>
-</figure>
-
-Even when caffeine does not stop you falling asleep, it tends to lighten sleep and cut into deep and REM stages, and disrupted sleep is one of the most dependable ways to lower next-morning HRV and raise resting heart rate. If you want the fuller picture of how the night sets your recovery numbers, [sleep and autonomic recovery](/insights/recovery/sleep-and-autonomic-recovery/) goes deeper. The practical upshot is simple: for most people, moving caffeine earlier does more for their HRV than cutting the total amount.
-
-Try your own last cup against the five-hour clock:
-
-<div class="metric-calc" id="caff-calc">
-  <p class="mc-head">Caffeine-at-bedtime estimate</p>
-  <div class="mc-row">
-    <div class="mc-field">
-      <label class="mc-label" for="caff-dose">Caffeine dose (mg)</label>
-      <input class="mc-input" id="caff-dose" type="number" inputmode="decimal" placeholder="e.g. 95" />
-    </div>
-    <div class="mc-field">
-      <label class="mc-label" for="caff-hours">Hours until you sleep</label>
-      <input class="mc-input" id="caff-hours" type="number" inputmode="decimal" placeholder="e.g. 8" />
-    </div>
-  </div>
-  <div class="mc-out">
-    <span class="mc-grade" id="caff-mg">&mdash;</span>
-    <span class="mc-note" id="caff-note">Enter a dose and the hours until you sleep.</span>
-  </div>
-</div>
-
-{@html caffScript}
-
-<div class="callout callout-note">
-  This uses a single five-hour half-life, an average. Slow metabolizers can hold caffeine far longer, so treat the number as a rough guide to timing, not a precise blood level.
-</div>
-
-## The bigger issue for POTS: heart rate, jitter, and standing
-
-For many people with POTS, the HRV question is almost beside the point. The felt problem is that caffeine can push an already-fast heart faster and turn up the volume on **palpitations, tremor, chest flutter, and anxiety**. If your POTS runs on the hyperadrenergic side, with a lot of standing tachycardia and adrenaline surges, adding a stimulant can be the difference between a manageable morning and a wired, shaky one.
-
-But there is a genuine other side, and it is worth stating fairly. Caffeine's mild vasoconstriction and small blood-pressure bump are the same directions you are trying to push when you use salt, fluids, and compression. A subset of people, particularly those whose POTS overlaps with low blood pressure or blood pooling, find that a small, consistent morning dose actually **steadies** their standing symptoms rather than worsening them. This is not a recommendation, it is an acknowledgment that the response is real and it goes both ways.
-
-<figure class="prose-figure">
-  <svg class="fig-d" viewBox="0 0 720 300" role="img" aria-label="Horizontal bar chart of approximate caffeine content in milligrams for common drinks, from cold brew at about 200 down to green tea at about 28.">
-    <g font-family="Manrope, sans-serif" font-size="13" fill="var(--dim-2)">
-      <text x="20" y="52">Cold brew (16 oz)</text>
-      <text x="20" y="86">Brewed coffee (8 oz)</text>
-      <text x="20" y="120">Energy drink (8 oz)</text>
-      <text x="20" y="154">Espresso (1 shot)</text>
-      <text x="20" y="188">Black tea (8 oz)</text>
-      <text x="20" y="222">Cola (12 oz)</text>
-      <text x="20" y="256">Green tea (8 oz)</text>
-    </g>
-    <g fill="#e03127">
-      <rect x="210" y="38" width="480" height="20" rx="3"/>
-      <rect x="210" y="72" width="228" height="20" rx="3"/>
-      <rect x="210" y="106" width="192" height="20" rx="3"/>
-      <rect x="210" y="140" width="151" height="20" rx="3"/>
-      <rect x="210" y="174" width="113" height="20" rx="3"/>
-      <rect x="210" y="208" width="82" height="20" rx="3"/>
-      <rect x="210" y="242" width="67" height="20" rx="3"/>
-    </g>
-    <g font-family="Space Mono, monospace" font-size="12" fill="var(--dim-2)">
-      <text x="698" y="53">~200 mg</text>
-      <text x="446" y="87">~95 mg</text>
-      <text x="410" y="121">~80 mg</text>
-      <text x="369" y="155">~63 mg</text>
-      <text x="331" y="189">~47 mg</text>
-      <text x="300" y="223">~34 mg</text>
-      <text x="285" y="257">~28 mg</text>
-    </g>
-  </svg>
-  <svg class="fig-m" viewBox="0 0 360 290" role="img" aria-label="Horizontal bar chart of approximate caffeine content in milligrams for common drinks, from cold brew at about 200 down to green tea at about 28.">
-    <g font-family="Manrope, sans-serif" font-size="12.5" fill="var(--dim-2)">
-      <text x="20" y="22">Cold brew (16 oz)</text>
-      <text x="20" y="62">Brewed coffee (8 oz)</text>
-      <text x="20" y="102">Energy drink (8 oz)</text>
-      <text x="20" y="142">Espresso (1 shot)</text>
-      <text x="20" y="182">Black tea (8 oz)</text>
-      <text x="20" y="222">Cola (12 oz)</text>
-      <text x="20" y="262">Green tea (8 oz)</text>
-    </g>
-    <g fill="#e03127">
-      <rect x="20" y="28" width="260" height="14" rx="3"/>
-      <rect x="20" y="68" width="124" height="14" rx="3"/>
-      <rect x="20" y="108" width="104" height="14" rx="3"/>
-      <rect x="20" y="148" width="82" height="14" rx="3"/>
-      <rect x="20" y="188" width="61" height="14" rx="3"/>
-      <rect x="20" y="228" width="44" height="14" rx="3"/>
-      <rect x="20" y="268" width="36" height="14" rx="3"/>
-    </g>
-    <g font-family="Space Mono, monospace" font-size="11.5" fill="var(--dim-2)">
-      <text x="288" y="40">~200 mg</text>
-      <text x="152" y="80">~95 mg</text>
-      <text x="132" y="120">~80 mg</text>
-      <text x="110" y="160">~63 mg</text>
-      <text x="89" y="200">~47 mg</text>
-      <text x="72" y="240">~34 mg</text>
-      <text x="64" y="280">~28 mg</text>
-    </g>
-  </svg>
-  <figcaption>Approximate caffeine per serving. Real values swing widely with brew, bean, and cup size, a large cold brew can carry more than two strong coffees.</figcaption>
-</figure>
-
-## Caffeine, hydration, and blood volume
-
-POTS is, to a large degree, a volume problem: many people run low on circulating blood volume, which is why [salt and fluids](/insights/research/science-of-salt-and-fluids-for-pots/) are a cornerstone of management. Caffeine's diuretic reputation makes people nervous here, and the reputation is only half right. Caffeine does have a mild diuretic effect, but regular drinkers build tolerance to it, and at moderate intakes the water in your coffee roughly offsets the extra output, so a habitual morning cup is not the dehydration bomb it is sometimes made out to be.
-
-The sensible middle ground: if you rely on caffeine and you are working to hold your volume up, pair it with extra water and your usual salt rather than counting it as one of your daily fluids. Watch how your standing symptoms and your morning readings actually respond, and let that, not folklore, set your habit.
-
-## How much caffeine is reasonable with POTS?
-
-For the general healthy population, up to about **400 mg a day** is considered moderate. POTS does not come with a special number, but a few principles hold up well:
-
-| Lever | Lower-risk pattern | Why it matters for POTS |
-| --- | --- | --- |
-| Dose | Start small, one modest cup | Smaller doses cause less of a heart-rate and adrenaline bump |
-| Timing | Morning only, cut off 8 to 10 hours before bed | Protects sleep, which protects next-day HRV |
-| Consistency | Same dose most days | Steady intake avoids tolerance swings and withdrawal spikes |
-| Hydration | Add water and salt alongside | Offsets the mild diuretic effect and supports blood volume |
-| Form | Plain coffee or tea over energy drinks | Avoids stacked stimulants, sweeteners, and huge single doses |
-
-Two cautions worth flagging. First, sudden **withdrawal** has its own autonomic cost: cutting caffeine cold can bring headaches, fatigue, and its own heart-rate and mood swings for a few days, so taper rather than quit abruptly if you want to reduce. Second, caffeine can interact with POTS medications and with other stimulants, so if you take a beta blocker, ivabradine, a stimulant, or anything for blood pressure, that is a specific conversation for your clinician, not a guess.
-
-## How to test your own caffeine response
-
-Because the population data is mixed and the individual variation is large, the only answer that really counts is your own. You can run a clean, low-effort experiment on yourself:
-
-1. **Pick one variable to test.** Usually dose or timing. Hold everything else steady.
-2. **Measure the same way each morning.** A resting [HRV reading](/insights/basics/rmssd-and-pnn50-vagal-tone-metrics/), your [resting heart rate](/insights/basics/resting-heart-rate-and-mean-rr/), and a [stand test](/insights/pots/the-orthostatic-stand-test-at-home/) done the same way, same time, same posture.
-3. **Run a week each way.** A week of your usual coffee, then a week of a change (say, half the dose, or none after noon). One day proves nothing; a week smooths out the noise.
-4. **Compare the trend, not the day.** Look at your rolling baseline across each week rather than reacting to any single reading. If nothing moves, caffeine is probably not your lever. If your morning numbers and standing symptoms clearly improve, you have your answer, in your own data.
-
-<figure class="prose-figure">
-  <svg class="fig-d" viewBox="0 0 720 220" role="img" aria-label="Two week-long baselines compared. Week one with late caffeine sits lower; week two with a morning-only cutoff sits higher, illustrating a self-test.">
-    <line x1="60" y1="180" x2="700" y2="180" stroke="var(--line)" stroke-width="1.5"/>
-    <text x="150" y="40" fill="#e03127" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="14">Week 1: caffeine after 3pm</text>
-    <polyline fill="none" stroke="#e03127" stroke-width="2.5" points="80,150 155,138 230,158 305,144 360,150"/>
-    <line x1="360" y1="60" x2="360" y2="180" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 5"/>
-    <text x="420" y="40" fill="#54d98a" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="14">Week 2: morning-only cutoff</text>
-    <polyline fill="none" stroke="#54d98a" stroke-width="2.5" points="400,120 475,108 550,98 625,90 690,84"/>
-    <text x="80" y="205" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="12">morning HRV, same reading each day</text>
-  </svg>
-  <svg class="fig-m" viewBox="0 0 360 206" role="img" aria-label="Two week-long baselines compared. Week one with late caffeine sits lower; week two with a morning-only cutoff sits higher, illustrating a self-test.">
-    <line x1="40" y1="176" x2="344" y2="176" stroke="var(--line)" stroke-width="1.5"/>
-    <text x="20" y="26" fill="#e03127" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="11.5">Week 1: caffeine after 3pm</text>
-    <polyline fill="none" stroke="#e03127" stroke-width="2.5" points="50,133 85,123 121,140 156,128 182,133"/>
-    <line x1="182" y1="46" x2="182" y2="176" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 5"/>
-    <text x="344" y="26" text-anchor="end" fill="#54d98a" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="11.5">Week 2: morning-only cutoff</text>
-    <polyline fill="none" stroke="#54d98a" stroke-width="2.5" points="202,107 237,97 273,88 308,82 339,76"/>
-    <text x="40" y="198" fill="var(--dim-2)" font-family="Space Mono, monospace" font-size="11">morning HRV, same reading each day</text>
-  </svg>
-  <figcaption>A simple self-test: hold everything steady, change one caffeine variable, and read the weekly baseline. This is illustrative, your own result is the one that counts.</figcaption>
-</figure>
-
-<div class="callout callout-tip">
-  <strong>Autonomic is built for exactly this kind of self-test.</strong> Log your HRV, resting heart rate, and stand test each morning and the app scores every reading against both medical thresholds and your own rolling baseline, so a caffeine change shows up as a real trend instead of a hunch. It is private and offline, all your data stays on your device, and it brings your chest strap, ring, and cuff into one timeline you can actually read. <a href="/">See how it works &rarr;</a>
-</div>
-
-## The bottom line
-
-Caffeine is a stimulant that blocks adenosine, lifts sympathetic drive, and can raise your heart rate and turn up palpitations, which is why POTS makes you feel it. Its direct effect on HRV is genuinely mixed in the research and highly individual, so it does not reliably wreck your numbers on its own. What does reliably lower your next-morning HRV is caffeine reaching into your sleep, so timing is your strongest lever: keep it to the morning, cut off well before bed, pair it with water and salt, and keep the dose steady. Then stop debating the internet and test it on yourself. Hold everything constant, change one thing, and let a week of your own readings, not a headline, tell you where caffeine sits in your recovery. For the broader logic of trends over single days, the [complete HRV guide](/insights/hrv/hrv-complete-guide/) and [why one low morning is usually noise](/insights/hrv/hrv-dropped-overnight-how-to-read-it/) are good next reads.
-
-<div class="callout callout-warn">
-  <strong>Not medical advice.</strong> This is educational content to help you understand and track your own data, not a diagnosis or a treatment plan. Caffeine interacts with heart-rate and blood-pressure medications, and everyone's autonomic system is different, so discuss any real change with a clinician who knows your history.
-</div>
-
-## Sources
-
-- Porto AA, Benjamim CJR, Gonzaga LA, et al. [Caffeine intake and its influences on heart rate variability recovery in healthy active adults after exercise: a systematic review and meta-analysis](https://doi.org/10.1016/j.numecd.2022.01.015). *Nutrition, Metabolism and Cardiovascular Diseases*, 2022.
-- Rauh R, Burkert M, Siepmann M, et al. [Acute effects of caffeine on heart rate variability in habitual caffeine consumers](https://doi.org/10.1111/j.1475-097X.2006.00663.x). *Clinical Physiology and Functional Imaging*, 2006.
-- Gardiner C, Weakley J, Burke LM, et al. [The effect of caffeine on subsequent sleep: a systematic review and meta-analysis](https://doi.org/10.1016/j.smrv.2023.101764). *Sleep Medicine Reviews*, 2023.
-- Drake C, Roehrs T, Shambroom J, et al. [Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed](https://doi.org/10.5664/jcsm.3170). *Journal of Clinical Sleep Medicine*, 2013.
-- Mort JR, Kruse HR. [Timing of blood pressure measurement related to caffeine consumption](https://doi.org/10.1345/aph.1K337). *Annals of Pharmacotherapy*, 2008.
-- Nehlig A. [Interindividual differences in caffeine metabolism and factors driving caffeine consumption](https://doi.org/10.1124/pr.117.014407). *Pharmacological Reviews*, 2018.
-- Maughan RJ, Griffin J. [Caffeine ingestion and fluid balance: a review](https://doi.org/10.1046/j.1365-277X.2003.00477.x). *Journal of Human Nutrition and Dietetics*, 2003.
-- US Food and Drug Administration. [Spilling the beans: how much caffeine is too much?](https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much). Updated 2024.
