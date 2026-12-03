@@ -207,7 +207,10 @@ export function StandTestSession({ controls }: { controls: SheetControls }) {
   const setStageBoth = (s: Stage) => { stageRef.current = s; setStage(s); stageStartRef.current = clock(); };
   const testElapsedNow = () => Math.round((clock() - testStartRef.current) / 1000);
   const stageElapsedNow = () => (clock() - stageStartRef.current) / 1000;
-  const running = () => testStartRef.current > 0 && !finishedRef.current;
+  // `bpEnd` is past the test's end: the last blood pressure is being typed in,
+  // and nothing the strap sends then belongs to the test (beats, or a
+  // disconnect logged after the end event and read as the test's end).
+  const running = () => testStartRef.current > 0 && !finishedRef.current && stageRef.current !== 'bpEnd';
   const note = (kind: StandEventKind, how?: string) => {
     eventsRef.current.push({ t: Math.max(0, clock() - testStartRef.current), kind, ...(how ? { how } : null) });
   };

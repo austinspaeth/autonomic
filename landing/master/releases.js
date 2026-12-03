@@ -310,5 +310,66 @@ window.RELEASES = [
       "Interrupted Apple Watch readings are now stitched back together, so you get every metric, including power.",
       "Polar 360 and other Polar optical bands now work for HRV readings."
     ]
+  },
+  {
+    "version": "1.37",
+    "date": "2026-10-24",
+    "notes": [
+      "Your HRV readings now sync reliably to Apple Health and Health Connect, so the other apps you use can see them too.",
+      "Adding and editing your own activity types is now simpler.",
+      "Not sure which bowel movement type to pick? Tap the new ? on the form for a quick guide.",
+      "Various bug fixes and performance improvements."
+    ]
+  },
+  {
+    "version": "1.38",
+    "date": "2026-10-26",
+    "notes": [
+      "NEW - Cycle impact tracking. Log your period or bring your history in from Apple Health or Health Connect, and see how your cycle moves your RMSSD, heart rate, symptoms and score. Your scores and warnings now account for it too."
+    ]
+  },
+  {
+    "version": "1.39",
+    "date": "2026-11-05",
+    "notes": [
+      "NEW: Import what you already log in Apple Health. The symptoms you log there now come into your journal, and on iOS 26 so do the doses from the Health app’s own medication list. Turn it on under Settings, Apple Health. No more logging the same thing twice.",
+      "Bug fixes and improvements suggested by people reaching out. Thank you!"
+    ]
+  },
+  {
+    "version": "1.40",
+    "date": "2026-11-09",
+    "notes": [
+      "The lowest daily grade is now called Severe instead of Crash. Plenty of people live with an unusually low HRV every day, and that is not a crash. Crash warnings still use the word for an actual slide.",
+      "Your HRV grades are now based on clinical data for your age and sex, when your profile has a birthday. An improvement to the model behind your grades.",
+      "Fixed a number of bugs and made the app faster throughout."
+    ]
+  },
+  {
+    "version": "2.0",
+    "date": "2026-11-15",
+    "notes": [
+      "Bug fixes and performance improvements throughout the app.",
+      "If you sleep with a CPAP, you can now say so in Settings, Profile. Brief wake-ups from adjusting your mask will no longer lower your sleep grade or your score."
+    ]
+  },
+  {
+    "version": "2.1",
+    "date": "2026-11-25",
+    "notes": [
+      "Made for the folding iPhone. Closed, your tabs sit in a slim rail beside the camera. Open in landscape, a sidebar keeps today’s score and your pacing in view.",
+      "Fixed background updates on iPhone, so Apple Health syncing, pacing alerts and your widgets keep working while the app is closed.",
+      "Bug fixes and performance improvements throughout the app."
+    ]
+  },
+  {
+    "version": "2.2",
+    "date": "2026-12-02",
+    "notes": [
+      "Have a heart rate your doctor gave you for pacing? Set it as your exertion line in Profile, and the pacing budget will use it.",
+      "A gentle tone now plays when an HRV reading or stand test finishes, so you know without looking.",
+      "Stand tests with a strap can now include blood pressure: lying down, then at 5 and 10 minutes standing.",
+      "A festive Christmas theme, through December 25."
+    ]
   }
 ];
