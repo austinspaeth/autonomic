@@ -12,7 +12,7 @@
  * filter slices every route by store, except the cards that ARE the store
  * split (they would have nothing left to compare).
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, ScrollView } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import * as Haptics from 'expo-haptics';
@@ -23,6 +23,7 @@ import { MetricTiles, type Change, type Comparison, type MetricSpec } from '../c
 import { Card, Divider, Segmented } from '../components/ui';
 import { DeepDive, DeepDiveGrid } from '../components/DeepDive';
 import { useData } from '../lib/data';
+import { api, type CancelRow, type HeardText } from '../lib/api';
 import { addDays, dayDate, easternClock, easternDay, shortDate } from '../lib/dates';
 import { garminShapeLabel, garminWatches, type GarminWatch } from '../lib/usage';
 import { buildPace, TYPICAL_DAY } from '../lib/pace';
@@ -59,6 +60,8 @@ import {
   newOn,
   offerFunnel,
   reviewAsks,
+  heardFrom,
+  HEARD_ANSWERS,
   paceDay,
   pctChange,
   platformsOver,
@@ -861,6 +864,143 @@ function CohortBar({ ix, row, day, days, total }: { ix: UsageIndex; row: { age: 
 
 /* Returning against first runs across the range. On the main screen, under
    the day's own chart, because it is the one range chart read every visit. */
+/** The words behind "Other", newest first, inside the range and the filter.
+ *  Fetched on its own (authenticated, never on the shared report). */
+function HeardTexts({ days, platform }: { days: string[]; platform: PlatformKey }) {
+  const [rows, setRows] = useState<HeardText[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.heardFrom().then((r) => { if (live) setRows(r.rows || []); }).catch(() => { if (live) setRows([]); });
+    return () => { live = false; };
+  }, []);
+  if (!rows) return null;
+  const first = days[0];
+  const last = days[days.length - 1];
+  const letter = platform === 'ios' ? 'I' : platform === 'android' ? 'A' : null;
+  const shown = rows.filter((r) => {
+    if (r.dev) return false;
+    if (letter && r.platform !== letter) return false;
+    const d = r.at ? easternDay(Date.parse(r.at)) : null;
+    return !!d && (!first || d >= first) && (!last || d <= last);
+  });
+  if (!shown.length) return null;
+  return (
+    <>
+      <Divider />
+      <Rows
+        rows={shown.slice(0, 30).map((r) => ({
+          label: `\u201c${r.text}\u201d`,
+          value: r.platform === 'I' ? 'iOS' : r.platform === 'A' ? 'Android' : '?',
+          sub: r.cohort ? `Installed ${shortDate(r.cohort)}` : undefined,
+        }))}
+      />
+    </>
+  );
+}
+
+const CANCEL_REASON_ROWS = [
+  { L: 'E', label: 'Too expensive' },
+  { L: 'N', label: 'Not using it' },
+  { L: 'T', label: 'Technical issue' },
+  { L: 'A', label: 'Not accurate' },
+  { L: 'M', label: 'Missing a feature' },
+  { L: 'O', label: 'Using another app' },
+  { L: 'B', label: 'Feeling better' },
+  { L: 'R', label: 'Other' },
+  { L: 'W', label: 'Rather not say' },
+] as const;
+const CANCEL_LABEL: Record<string, string> = Object.fromEntries(CANCEL_REASON_ROWS.map((r) => [r.L, r.label]));
+
+/** Why subscribers start to cancel: the reasons (counters, per install-day),
+ *  what the follow-up card got them to do, and the words + device reports
+ *  (authenticated, fetched on their own). */
+function CancelCard({ ix, days }: { ix: UsageIndex; days: string[] }) {
+  const c = slotsOver(ix, 'cxl', days);
+  const shown = c.S || 0;
+  const reasons = CANCEL_REASON_ROWS.reduce((a, r) => a + (c[r.L] || 0), 0);
+  const [rows, setRows] = useState<CancelRow[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.cancels().then((r) => { if (live) setRows(r.rows || []); }).catch(() => { if (live) setRows([]); });
+    return () => { live = false; };
+  }, []);
+  const first = days[0];
+  const last = days[days.length - 1];
+  const letter = ix.platform === 'ios' ? 'I' : ix.platform === 'android' ? 'A' : null;
+  const words = (rows || []).filter((r) => {
+    if (r.dev) return false;
+    if (letter && r.platform !== letter) return false;
+    const d = r.at ? easternDay(Date.parse(r.at)) : null;
+    return !!d && (!first || d >= first) && (!last || d <= last);
+  });
+  return (
+    <Card title="Why they cancel">
+      {shown || reasons ? (
+        <>
+          <Rows
+            rows={[
+              { label: 'Opened the cancel survey', value: int(shown), sub: `${int(reasons)} gave a reason · ${int(c.X || 0)} closed it` },
+              ...CANCEL_REASON_ROWS.filter((r) => c[r.L]).map((r) => ({
+                label: r.label,
+                value: `${int(c[r.L])}${reasons ? ` · ${pct((c[r.L] / reasons) * 100, 0)}` : ''}`,
+              })),
+            ]}
+          />
+          <Divider />
+          <Rows
+            rows={[
+              { label: 'Tapped the promo year', value: int(c.P || 0) },
+              { label: 'Turned on the daily reminder', value: int(c.D || 0) },
+              { label: 'Emailed for help', value: int(c.H || 0) },
+              { label: 'Went on to the store', value: int(c.C || 0) },
+            ]}
+          />
+        </>
+      ) : (
+        <Note>Nobody has opened the cancel survey in this range. It ships in 2.2; the lambda must be deployed first.</Note>
+      )}
+      {words.length ? (
+        <>
+          <Divider />
+          {words.slice(0, 30).map((r, i) => <CancelWords key={`${r.at}-${i}`} row={r} />)}
+        </>
+      ) : null}
+      <Note>
+        Counts are installs per day, by letter. Typed answers and device reports (technical and accuracy reasons) are listed newest first; reports hold the
+        phone&apos;s build and its redacted error log, never health data.
+      </Note>
+    </Card>
+  );
+}
+
+function CancelWords({ row }: { row: CancelRow }) {
+  const [open, setOpen] = useState(false);
+  const spec = row.report?.specs || {};
+  const device = [spec.manufacturer, spec.model, spec.os && `${spec.os} ${spec.osVersion || ''}`.trim(), spec.appVersion && `v${spec.appVersion}`]
+    .filter(Boolean).join(' · ');
+  const errors = row.report?.errors || [];
+  const when = row.at ? shortDate(easternDay(Date.parse(row.at))) : '';
+  return (
+    <Pressable onPress={() => errors.length && setOpen((o) => !o)} style={{ paddingVertical: 8 }}>
+      <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>
+        {CANCEL_LABEL[row.reason || ''] || row.reason}
+        <Text style={{ color: C.dim, fontWeight: '400' }}>{`  ${when} · ${row.platform === 'I' ? 'iOS' : row.platform === 'A' ? 'Android' : '?'}${row.cohort ? ` · installed ${shortDate(row.cohort)}` : ''}`}</Text>
+      </Text>
+      {row.text ? <Text style={{ color: C.text, fontSize: 14, marginTop: 3 }}>{`\u201c${row.text}\u201d`}</Text> : null}
+      {row.report ? (
+        <Text style={{ color: C.dim, fontSize: 12, marginTop: 3 }}>
+          {`${device || 'Device unknown'} · ${errors.length ? `${errors.length} logged error${errors.length === 1 ? '' : 's'}${open ? '' : ' (tap)'}` : 'no logged errors'}`}
+        </Text>
+      ) : null}
+      {open ? errors.slice().reverse().map((e, i) => (
+        <Text key={i} style={{ color: e.fatal ? C.down : C.dim, fontSize: 12, marginTop: 2 }}>
+          {`${e.tag}${e.n > 1 ? ` ×${e.n}` : ''}${e.ageDays !== null ? ` · ${e.ageDays}d ago` : ''}: ${e.msg}`}
+        </Text>
+      )) : null}
+    </Pressable>
+  );
+}
+
 function GrowthCard({ ix, days, mode, setMode }: { ix: UsageIndex; days: string[]; mode: 'count' | 'share'; setMode: (m: 'count' | 'share') => void }) {
   const growth = days.map((d) => ({ x: d, values: { back: returningOn(ix, d), fresh: newOn(ix, d) } }));
   return (
@@ -1037,6 +1177,7 @@ function RangeSection({
   ];
   const offers = offerFunnel(ix, days);
   const ra = reviewAsks(ix, days);
+  const hf = heardFrom(ix, days);
   const fdays = days.map((d) => ({ d, f: faultDay(ix, d) }));
   const lineRows = (lines: { kind: PingKind; L?: string; label: string }[]) =>
     lines
@@ -1352,6 +1493,47 @@ function RangeSection({
           {ra.promptKnown ? '' : ' No store prompt has been asked in this range.'}
         </Note>
       </Card>
+
+      <Card title="How they found us">
+        {hf.known && (hf.shown || hf.answered) ? (
+          <>
+            <Rows
+              rows={[
+                { label: 'Asked', value: int(hf.shown), sub: `${int(hf.answered)} answered · ${pct(hf.answeredPct, 0)} · ${int(hf.dismissed)} closed it` },
+                ...HEARD_ANSWERS.map((a) => {
+                  const n = hf.answers[a.L] || 0;
+                  const plat = hf.byPlatform[a.L];
+                  const split = plat
+                    ? a.L === 'A' ? `${int(plat.I)} App Store · ${int(plat.A)} Google Play` : `${int(plat.I)} iOS · ${int(plat.A)} Android`
+                    : undefined;
+                  return { label: a.label, value: `${int(n)}${hf.answered ? ` · ${pct((n / hf.answered) * 100, 0)}` : ''}`, sub: split };
+                }),
+              ]}
+            />
+            {hf.byInstallWeek.length ? (
+              <>
+                <Divider />
+                <Rows
+                  rows={hf.byInstallWeek.map((w) => ({
+                    label: `Installed week of ${shortDate(w.week)}`,
+                    value: int(w.total),
+                    sub: HEARD_ANSWERS.filter((a) => w.answers[a.L]).map((a) => `${a.label} ${int(w.answers[a.L])}`).join(' · '),
+                  }))}
+                />
+              </>
+            ) : null}
+          </>
+        ) : (
+          <Note>Nobody has been asked in this range yet. The card ships in 2.2; the lambda must be deployed first.</Note>
+        )}
+        <HeardTexts days={days} platform={ix.platform} />
+        <Note>
+          Asked once per install, after its first reading, on a calm Journal. Answers are counted by when they arrived; the weeks below are when each
+          install first ran. The platform split ignores the filter.
+        </Note>
+      </Card>
+
+      <CancelCard ix={ix} days={days} />
 
       <Card title="What people do in there">
         <Rows

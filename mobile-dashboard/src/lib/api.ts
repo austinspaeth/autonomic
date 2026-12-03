@@ -60,11 +60,26 @@ export const api = {
   sync: (payload: SyncPayload) => call<{ ok?: boolean }>('SYNC', payload),
   /** Rewrites every campaign page from what is stored. */
   republishLinks: () => call<{ ok?: boolean; published?: number }>('LINKS_REPUBLISH'),
+  /** What people typed under "Other" on the how-did-you-hear card, newest first. */
+  heardFrom: () => call<{ rows: HeardText[] }>('HEARD_FROM'),
+  /** Cancellation survey words and device reports, newest first. */
+  cancels: () => call<{ rows: CancelRow[] }>('CANCELS'),
   /** Every access code and whether it has been used. */
   codes: () => call<{ rows: AccessCode[] }>('CODES'),
   /** A new access code; an empty `code` asks the server to generate one. */
   createCode: (payload: { kind?: 'days' | 'promo'; days: number; code?: string; note?: string }) =>
     call<{ ok: boolean; code?: AccessCode; error?: string }>('CODE_CREATE', payload),
+};
+
+export type HeardText = {
+  text: string; cohort: string | null; platform: 'I' | 'A' | 'U';
+  tier: string | null; version: string | null; dev: boolean; at: string | null;
+};
+
+export type CancelRow = {
+  reason: string | null; text: string | null;
+  report: { specs: Record<string, string>; errors: { tag: string; msg: string; n: number; ageDays: number | null; fatal: boolean }[] } | null;
+  cohort: string | null; platform: 'I' | 'A' | 'U'; tier: string | null; version: string | null; dev: boolean; at: string | null;
 };
 
 export type SyncPayload = {

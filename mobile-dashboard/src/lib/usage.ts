@@ -60,7 +60,7 @@ export type UsageIndex = {
 
 export const KINDS: PingKind[] = [
   'open', 'sub', 'rst', 'lap', 'act', 'cap', 'hrv', 'sav', 'pay', 'not', 'pot', 'see', 'err',
-  'osh', 'odm', 'oac', 'ofl', 'log', 'use', 'fnd', 'rpt', 'rdg', 'mbp', 'stp', 'rvw', 'rvc',
+  'osh', 'odm', 'oac', 'ofl', 'log', 'use', 'fnd', 'rpt', 'rdg', 'mbp', 'stp', 'rvw', 'rvc', 'hdy', 'cxl',
 ];
 
 export const TRIAL_LAST_DAY = 14;
@@ -418,6 +418,85 @@ export function reviewAsks(ix: UsageIndex, days: string[]): ReviewAsks {
     intent,
     intentPct: cardKnown && card ? (intent / card) * 100 : null,
     ignored: Math.max(0, card - intent - dismissed),
+  };
+}
+
+/* ------------------------------------------------------- heard from */
+
+/** The seven answers on the `hdy` route, in the order the card shows them. `A`
+ *  is whichever store the phone has; the platform split says which. */
+export const HEARD_ANSWERS = [
+  { L: 'F', label: 'Facebook' },
+  { L: 'A', label: 'App Store / Google Play' },
+  { L: 'G', label: 'Google Search' },
+  { L: 'T', label: 'TikTok' },
+  { L: 'D', label: 'Doctor or clinic' },
+  { L: 'R', label: 'From a friend' },
+  { L: 'O', label: 'Other' },
+] as const;
+
+export type HeardFrom = {
+  /** The route has reported at all in this range. */
+  known: boolean;
+  /** `S`: cards raised. */
+  shown: number;
+  /** `X`: closed without an answer. */
+  dismissed: number;
+  /** Answer letter -> installs, inside the platform filter. */
+  answers: Record<string, number>;
+  answered: number;
+  /** Answered of raised. Null while nothing has been raised. */
+  answeredPct: number | null;
+  /** Answer letter -> platform letter -> installs, UNFILTERED (it is the split). */
+  byPlatform: Record<string, Record<Letter, number>>;
+  /** Install week (Monday) -> answer letter -> installs, inside the filter,
+   *  newest week first. Read off each ping's cohort date, never its arrival. */
+  byInstallWeek: { week: string; answers: Record<string, number>; total: number }[];
+};
+
+/**
+ * "How did you hear about Autonomic?" over a range of ARRIVAL days.
+ *
+ * The card is raised once per install ever, so every letter is a headcount and
+ * nobody is counted twice for one answer. The cohort key on each ping is the
+ * install's own first day and platform, which is what the two splits read.
+ */
+export function heardFrom(ix: UsageIndex, days: string[]): HeardFrom {
+  const letter: Letter | null = ix.platform === 'ios' ? 'I' : ix.platform === 'android' ? 'A' : null;
+  const inRange = new Set(days);
+  const rows = (ix.report?.hdy || []).filter((r) => inRange.has(r.day));
+  const answers: Record<string, number> = { F: 0, A: 0, G: 0, T: 0, D: 0, R: 0, O: 0 };
+  const byPlatform: Record<string, Record<Letter, number>> = {};
+  const weeks: Record<string, Record<string, number>> = {};
+  let shown = 0;
+  let dismissed = 0;
+  rows.forEach((r) => (r.cohorts || []).forEach((c) => {
+    const p = (c.platform || 'U') as Letter;
+    const L = c.slot || '';
+    if (L in answers) (byPlatform[L] ||= zero())[p] += c.count;
+    if (letter && p !== letter) return;
+    if (L === 'S') shown += c.count;
+    else if (L === 'X') dismissed += c.count;
+    else if (L in answers) {
+      answers[L] += c.count;
+      const w = weekStart(c.cohort);
+      bump((weeks[w] ||= {}), L, c.count);
+    }
+  }));
+  const answered = Object.values(answers).reduce((a, b) => a + b, 0);
+  return {
+    known: days.some((d) => known(ix, 'hdy', d)),
+    shown,
+    dismissed,
+    answers,
+    answered,
+    answeredPct: shown ? (answered / shown) * 100 : null,
+    byPlatform,
+    byInstallWeek: Object.keys(weeks).sort().reverse().map((week) => ({
+      week,
+      answers: weeks[week],
+      total: Object.values(weeks[week]).reduce((a, b) => a + b, 0),
+    })),
   };
 }
 

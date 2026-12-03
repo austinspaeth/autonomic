@@ -4523,7 +4523,33 @@
     { kind: 'rvc', slot: 'S', name: 'Review card: shown', color: COLOR.muted },
     { kind: 'rvc', slot: 'R', name: 'Review card: left a review', color: COLOR.green },
     { kind: 'rvc', slot: 'N', name: 'Review card: sent a note', color: COLOR.s3 },
-    { kind: 'rvc', slot: 'X', name: 'Review card: dismissed', color: COLOR.red }
+    { kind: 'rvc', slot: 'X', name: 'Review card: dismissed', color: COLOR.red },
+    /* "How did you hear about Autonomic?", asked once per install. `S` is the
+       denominator; each answer's cohort key (install day + platform) is in the
+       raw Pings tab. */
+    { kind: 'hdy', slot: 'S', name: 'Heard from: asked', color: COLOR.muted },
+    { kind: 'hdy', slot: 'F', name: 'Heard from: Facebook', color: COLOR.s1 },
+    { kind: 'hdy', slot: 'A', name: 'Heard from: App Store / Google Play', color: COLOR.s2 },
+    { kind: 'hdy', slot: 'G', name: 'Heard from: Google Search', color: COLOR.s3 },
+    { kind: 'hdy', slot: 'T', name: 'Heard from: TikTok', color: COLOR.s7 },
+    { kind: 'hdy', slot: 'D', name: 'Heard from: doctor or clinic', color: COLOR.s5 },
+    { kind: 'hdy', slot: 'R', name: 'Heard from: a friend', color: COLOR.green },
+    { kind: 'hdy', slot: 'O', name: 'Heard from: other', color: COLOR.s4 },
+    { kind: 'hdy', slot: 'X', name: 'Heard from: closed', color: COLOR.red },
+    /* The cancellation survey: S opened, a reason letter, then what the
+       follow-up got them to do. The typed words and device reports are only
+       on the authenticated CANCELS action (the phone dashboard lists them). */
+    { kind: 'cxl', slot: 'S', name: 'Cancel survey: opened', color: COLOR.muted },
+    { kind: 'cxl', slot: 'E', name: 'Cancel: too expensive', color: COLOR.s1 },
+    { kind: 'cxl', slot: 'N', name: 'Cancel: not using it', color: COLOR.s2 },
+    { kind: 'cxl', slot: 'T', name: 'Cancel: technical issues', color: COLOR.red },
+    { kind: 'cxl', slot: 'A', name: 'Cancel: readings not accurate', color: COLOR.s3 },
+    { kind: 'cxl', slot: 'M', name: 'Cancel: missing a feature', color: COLOR.s4 },
+    { kind: 'cxl', slot: 'O', name: 'Cancel: using another app', color: COLOR.s5 },
+    { kind: 'cxl', slot: 'B', name: 'Cancel: feeling better', color: COLOR.green },
+    { kind: 'cxl', slot: 'R', name: 'Cancel: other', color: COLOR.s6 },
+    { kind: 'cxl', slot: 'W', name: 'Cancel: rather not say', color: COLOR.s7 },
+    { kind: 'cxl', slot: 'P', name: 'Cancel survey: promo year tapped', color: COLOR.s8 }
   ];
 
   function renderSlotLines(ix, days, lines, chartId, noteId, emptyText) {
@@ -10308,7 +10334,9 @@
     { key: 'mbp', label: 'Morning card', color: COLOR.s5, note: 'shown, took it, closed' },
     { key: 'stp', label: 'Strap card', color: COLOR.s6, note: 'shown after failed readings, Amazon tapped' },
     { key: 'rvw', label: 'Review asked', color: COLOR.green, note: 'store review prompt requested (not necessarily shown)' },
-    { key: 'rvc', label: 'Review card', color: COLOR.s2, note: 'shown, reviewed, note sent, dismissed' }
+    { key: 'rvc', label: 'Review card', color: COLOR.s2, note: 'shown, reviewed, note sent, dismissed' },
+    { key: 'cxl', label: 'Cancel survey', color: COLOR.red, note: 'S opened, a reason (E N T A M O B R W), X closed, then P promo / D reminder / H email / C store' },
+    { key: 'hdy', label: 'Heard from', color: COLOR.s1, note: 'how they heard of us: F Facebook, A App Store / Google Play (by platform), G Google Search, T TikTok, D doctor or clinic, R friend, O other (S asked, X closed)' }
   ];
 
   /**

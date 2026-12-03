@@ -7,6 +7,7 @@ import { BrandMark, brandMarkWidth } from '../../src/components/Icon';
 import { HangingSpider } from '../../src/components/Halloween';
 import { useHalloween } from '../../src/store/seasonal';
 import { useSheets } from '../../src/components/Sheet';
+import { useHeardFromPrompt } from '../../src/features/HeardFrom';
 import { DaySummary } from '../../src/features/DaySummary';
 import { JournalSections } from '../../src/features/JournalSections';
 import { useCaptureDeepLink } from '../../src/features/forms';
@@ -66,6 +67,9 @@ export default function JournalScreen() {
   const halloween = useHalloween();
   // Home-screen widgets' Start HRV buttons land here (autonomic://?capture=hrv).
   useCaptureDeepLink();
+  // "How did you hear about Autonomic?", once per install: raised here because
+  // only the Journal knows it is the screen being looked at.
+  useHeardFromPrompt();
   // Arriving on the Journal is the moment the pacing strip is actually looked
   // at. AppState alone does not see it: coming back from Progress foregrounds
   // nothing, and the bar would carry whatever the last tick left it with.

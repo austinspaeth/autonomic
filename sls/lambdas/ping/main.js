@@ -192,6 +192,8 @@ const zlib = require('zlib');
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, UpdateCommand, QueryCommand } = require('@aws-sdk/lib-dynamodb');
 const { readGiveaway, writeGiveaway } = require('./giveaway');
+const { readHeardFrom, writeHeardFrom } = require('./heardFrom');
+const { readCancel, writeCancel } = require('./cancel');
 const { readRedeem, redeemCode } = require('./codes');
 
 /* Instant pushes to the owner's phone for new installs, sales and crashes. */
@@ -220,6 +222,7 @@ const KINDS = {
   osh: 'OSH', odm: 'ODM', oac: 'OAC', ofl: 'OFL',
   log: 'LOG', use: 'USE', fnd: 'FND', rpt: 'RPT',
   rdg: 'RDG', mbp: 'MBP', stp: 'STP', rvw: 'RVW', rvc: 'RVC',
+  hdy: 'HDY', cxl: 'CXL',
 };
 
 /** The routes whose slot letter is a capture SENSOR. */
@@ -396,6 +399,34 @@ const STRAP_CARD = { C: 'shown-camera', G: 'shown-garmin', T: 'amazon-tapped' };
 const REVIEW_CARD = { S: 'shown', R: 'review-tapped', N: 'note-tapped', X: 'dismissed' };
 
 /**
+ * "How did you hear about Autonomic?" — the HDY route. One card's outcomes,
+ * the REVIEW_CARD shape: `S` raised, then ONE of the seven answers or `X`
+ * closed without one. `A` is the app store, and the platform letter says
+ * which (App Store on iOS, Google Play on Android). The card is raised at most once per install ever, so
+ * each letter is a headcount, the answers over `S` are the response rate, and
+ * the cohort key says which install day and platform each answer came from.
+ */
+/**
+ * The cancellation survey — the CXL route. `S` the card was raised, then ONE
+ * reason (E expensive / N not using it / T technical issues / A readings not
+ * accurate / M missing a feature / O using another app / B feeling better /
+ * R other / W rather not say) or `X` closed without one, and then what they did
+ * on the follow-up card (P switched to the promo year tapped / D daily reminder
+ * turned on / H emailed for help / C opened the store to cancel). Per letter,
+ * so each is a headcount of installs that day. Typed words and device reports
+ * ride POST /ping/cxt (./cancel.js), never this route.
+ */
+const CANCEL_SURVEY = {
+  S: 'shown', E: 'expensive', N: 'not-using', T: 'technical', A: 'accuracy', M: 'missing-feature',
+  O: 'other-app', B: 'feeling-better', R: 'other', W: 'rather-not-say', X: 'dismissed',
+  P: 'promo-tapped', D: 'reminder-on', H: 'email-tapped', C: 'store-opened',
+};
+
+const HEARD_FROM = {
+  S: 'shown', F: 'facebook', A: 'app-store', G: 'google-search', T: 'tiktok', D: 'doctor', R: 'friend', O: 'other', X: 'dismissed',
+};
+
+/**
  * The alphabet each route speaks, or null for the routes that carry no letter.
  *
  * Validated per route rather than globally, because the same slot means
@@ -411,6 +442,7 @@ const ALPHABET = {
   OSH: OFFERS, ODM: OFFERS, OAC: OFFERS, OFL: OFFER_FAILS,
   LOG: LOGS, USE: FEATURES, FND: FINDINGS, RPT: REPORTS,
   RDG: READING_TYPES, MBP: MORNING_PROMPT, STP: STRAP_CARD, RVC: REVIEW_CARD,
+  HDY: HEARD_FROM, CXL: CANCEL_SURVEY,
   SUB: PLANS, RST: PLANS, LAP: PLANS,
 };
 
@@ -1464,6 +1496,43 @@ const handleGiveaway = async (event) => {
   return json(200, { ok: true, entries: g.entries.length });
 };
 
+/* ------------------------------------------------ heard from, in words */
+
+/**
+ * `POST /ping/hdt/{code}`: the "Other" answer to "How did you hear about
+ * Autonomic?", as typed. NOT a ping (it carries text); see ./heardFrom.js.
+ */
+const handleHeardText = async (event) => {
+  if (event?.requestContext?.http?.method !== 'POST') return json(405, { ok: false });
+  const install = decodeCohort(event?.pathParameters?.cohort);
+  if (!install) return json(400, { ok: false });
+  const now = Date.now();
+  if (install.iso < EPOCH || Date.parse(`${install.iso}T00:00:00Z`) > now + SKEW_MS) return json(400, { ok: false });
+  const h = readHeardFrom(event);
+  if (!h) return json(400, { ok: false });
+  await writeHeardFrom(ddb, TABLE, h, install, now);
+  return json(200, { ok: true });
+};
+
+/* ------------------------------------------- cancellation survey, body */
+
+/**
+ * `POST /ping/cxt/{code}`: the cancellation survey's typed words and, for a
+ * technical or accuracy reason, the phone's build + error log. NOT a ping;
+ * see ./cancel.js. Messages are redacted again with the fault route's rule.
+ */
+const handleCancelBody = async (event) => {
+  if (event?.requestContext?.http?.method !== 'POST') return json(405, { ok: false });
+  const install = decodeCohort(event?.pathParameters?.cohort);
+  if (!install) return json(400, { ok: false });
+  const now = Date.now();
+  if (install.iso < EPOCH || Date.parse(`${install.iso}T00:00:00Z`) > now + SKEW_MS) return json(400, { ok: false });
+  const c = readCancel(event, { redact: redactFault, safeTag });
+  if (!c) return json(400, { ok: false });
+  await writeCancel(ddb, TABLE, c, install, now);
+  return json(200, { ok: true });
+};
+
 /* ------------------------------------------------------- access codes */
 
 /**
@@ -1495,6 +1564,26 @@ const handler = async (event) => {
     } catch (err) {
       // Without the body: it holds the code.
       console.error('code redeem failed', err?.name || err);
+      return json(500, { ok: false });
+    }
+  }
+
+  if (path.startsWith('/ping/cxt/')) {
+    try {
+      return await handleCancelBody(event);
+    } catch (err) {
+      // Without the body: it holds what somebody typed.
+      console.error('cancel survey write failed', err?.name || err);
+      return json(500, { ok: false });
+    }
+  }
+
+  if (path.startsWith('/ping/hdt/')) {
+    try {
+      return await handleHeardText(event);
+    } catch (err) {
+      // Without the body: it holds what somebody typed.
+      console.error('heard-from write failed', err?.name || err);
       return json(500, { ok: false });
     }
   }

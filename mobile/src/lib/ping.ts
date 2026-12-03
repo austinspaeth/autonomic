@@ -69,6 +69,7 @@
  */
 
 import { redactMessage } from './errorReport';
+import type { CancelCode } from './cancelSurvey';
 import { isTrustedReading } from './hrvQuality';
 import type { Entry } from './types';
 
@@ -104,6 +105,10 @@ export type PingKind =
   | 'mbp'                           // the morning baseline prompt card
   | 'stp'                           // the strap suggestion card: shown (by sensor) · Amazon tapped
   | 'rvc'                           // the review request card: shown · reviewed · noted · dismissed
+  | 'hdy'                           // "how did you hear about us": shown · an answer · closed
+  | 'hdt'                           // ...the "Other" answer as typed (POST, not a counter)
+  | 'cxl'                           // the cancellation survey: shown · a reason · closed · follow-ups
+  | 'cxt'                           // ...its typed words and device report (POST, not a counter)
   | 'rvw'                           // the store review prompt was REQUESTED
   | 'gvw'                           // the giveaway sign-up (POST, carries an email; NOT a counter)
   | 'cde';                          // an access code redeemed (POST, answers with its days; NOT a counter)
@@ -491,6 +496,33 @@ export function reviewCardCode(action: string | undefined): ReviewCardCode | und
 }
 
 /**
+ * "How did you hear about Autonomic?" — the `hdy` route. `S` the card was
+ * raised, then ONE of `F` Facebook, `A` the app store (App Store on iOS, Google
+ * Play on Android: the platform letter says which), `G` Google Search, `T`
+ * TikTok, `D` doctor or clinic, `R` from a friend, `O` other (its typed words
+ * go separately, `POST /ping/hdt`), or `X` closed without an answer. Raised at most once per install ever, so
+ * each letter is a headcount and the answers over `S` are the response rate.
+ * The cohort key every ping carries says which install day and platform each
+ * answer came from; nothing else about the person is sent.
+ */
+export type HeardFromCode = 'S' | 'F' | 'A' | 'G' | 'T' | 'D' | 'R' | 'O' | 'X';
+
+export type HeardFromAnswer = 'facebook' | 'store' | 'google' | 'tiktok' | 'doctor' | 'friend' | 'other';
+
+export function heardFromCode(action: HeardFromAnswer | 'shown' | 'dismissed' | string | undefined): HeardFromCode | undefined {
+  if (action === 'shown') return 'S';
+  if (action === 'facebook') return 'F';
+  if (action === 'store') return 'A';
+  if (action === 'google') return 'G';
+  if (action === 'tiktok') return 'T';
+  if (action === 'doctor') return 'D';
+  if (action === 'friend') return 'R';
+  if (action === 'other') return 'O';
+  if (action === 'dismissed') return 'X';
+  return undefined;
+}
+
+/**
  * Which subscription product: `Y` yearly, `M` monthly, `P` the promo year the
  * annual card sells, `F` the founder year. Carried by all three subscriber
  * routes (`sub`, `rst`, `lap`), so new, restored and lapsed read against each
@@ -524,7 +556,7 @@ export function planCode(sku: string | undefined): PlanCode | undefined {
 export type SlotCode =
   | MethodCode | SurfaceCode | NotifyCode | PotsCode | ViewCode | OfferCode
   | LogCode | FeatureCode | FindingCode | ReportCode | PlanCode
-  | ReadingKindCode | MorningPromptCode | StrapCardCode | ReviewCardCode;
+  | ReadingKindCode | MorningPromptCode | StrapCardCode | ReviewCardCode | HeardFromCode | CancelCode;
 
 /**
  * What this install could do at the moment it pinged: `F` free, `T` trial (the

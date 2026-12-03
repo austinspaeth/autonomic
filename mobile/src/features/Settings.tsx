@@ -20,7 +20,8 @@ import { ageFromBirthday } from '../lib/dates';
 import { CPAP_INTERRUPTED_AWAKE_MIN } from '../lib/scoring/day';
 import { cmToInches, getUnits, heightCmText, weightText, weightToLb, weightUnit, type UnitSystem } from '../lib/units';
 import { DATE_KEY_RE, assertImportVersion, isPlainObject } from '../lib/migrate';
-import { useIap, paywallBypassed, manageSubscription, restore, priceOf, storeName, MONTHLY_SKU, YEARLY_SKU } from '../store/iap';
+import { CancelSurveySheet } from './CancelSurvey';
+import { useIap, paywallBypassed, restore, priceOf, storeName, MONTHLY_SKU, YEARLY_SKU } from '../store/iap';
 import { getTrialDaysLeft, useAccessGrant, useTier } from '../store/tier';
 import { AccessCodeSheet } from './AccessCode';
 import { grantStatusText, showsAsPro } from '../lib/accessCode';
@@ -457,7 +458,6 @@ function SubscriptionSheet({ controls }: { controls: SheetControls }) {
       <Text style={{ color: p.textDim, fontSize: 14, lineHeight: 21, marginBottom: 16 }}>{blurb}</Text>
       <View style={{ gap: 10 }}>
         {!isPro && !proByCode ? <Button title="Upgrade to Pro" variant="primary" onPress={() => { controls.close(); openPaywall(); }} /> : null}
-        <Button title={`Manage in ${storeName()}`} variant={isPro ? 'primary' : 'default'} onPress={() => manageSubscription()} />
         {/* Hidden from a subscriber, for whom a code
             would be spent and change nothing. A bypassed build (dev,
             TestFlight, sideload) reads as Pro with nobody having paid, and is
@@ -466,6 +466,12 @@ function SubscriptionSheet({ controls }: { controls: SheetControls }) {
           <Button title="Redeem a code" variant="default" onPress={() => openSheet((c) => <AccessCodeSheet controls={c} />, { fitContent: true })} />
         ) : null}
         <Button title={busy ? 'Restoring…' : 'Restore purchase'} variant="default" disabled={busy} onPress={onRestore} />
+        {/* Only while something is actually being paid for: a code or a trial
+            has nothing to cancel. The card asks why, then sends them to the
+            store, which is the only place a subscription can be cancelled. */}
+        {isPro && !proByCode ? (
+          <Button title="Cancel subscription" variant="danger" onPress={() => openSheet((c) => <CancelSurveySheet controls={c} />, { fitContent: true })} />
+        ) : null}
         {restored === 'ok' ? <StoreOkNotice text="Subscription restored." /> : null}
         {restored === 'none' ? (
           <StoreError text={`No active subscription found on this ${storeName()} account.`} />

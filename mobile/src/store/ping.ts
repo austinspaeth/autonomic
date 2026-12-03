@@ -83,12 +83,13 @@
 import { AppState as RNAppState, Platform } from 'react-native';
 import { MMKV } from 'react-native-mmkv';
 import {
-  doorCode, easternDay, featureCode, findingCode, logCode, methodCode, morningPromptCode, notifyCode, strapCardCode, reviewCardCode, offerCode,
+  doorCode, easternDay, featureCode, findingCode, logCode, methodCode, morningPromptCode, notifyCode, strapCardCode, reviewCardCode, heardFromCode, offerCode,
   offerFailureBody, pingUrl, planCode, platformCode, readingKindCode, reportCode, resolveCohort, shouldPingDaily,
   surfaceCode, tierCode, type PlanCode,
   type LogKind, type OfferFailureBody, type PingKind, type PotsCode, type PurchaseOutcome,
-  type DoorCode, type SlotCode, type SurfaceCode, type ViewCode,
+  type DoorCode, type HeardFromAnswer, type SlotCode, type SurfaceCode, type ViewCode,
 } from '../lib/ping';
+import { cancelCode, type CancelAction, type CancelBody, type CancelReason } from '../lib/cancelSurvey';
 import {
   afterSend, duplicateOf, notePurchase, RESTORE_SETTLE_MS, subscriberStep, TAP_WINDOW_MS, type SubscriberMemory,
 } from '../lib/subscriberPing';
@@ -131,6 +132,8 @@ const KEY_LAST_RDG = 'pingLastRdg';     // + the reading-kind letter
 const KEY_LAST_MBP = 'pingLastMbp';     // + the morning-prompt letter
 const KEY_LAST_STP = 'pingLastStp';     // + the strap-card letter
 const KEY_LAST_RVC = 'pingLastRvc';     // + the review-card letter
+const KEY_LAST_HDY = 'pingLastHdy';     // + the heard-from letter
+const KEY_LAST_CXL = 'pingLastCxl';     // + the cancel-survey letter
 const KEY_LAST_RVW = 'pingLastRvw';     // ISO date (Eastern) of the last review-ask ping
 /** Written by ./tier.ts on first launch: this install's birthday. */
 const KEY_TRIAL_STARTED = 'trialStartedAt';
@@ -710,7 +713,7 @@ export function pingViewOpened(view: 'insights' | 'progress' | 'pacing'): void {
  * route exists for — and `logCode` returns undefined on purpose for most
  * reading types.
  */
-function pingPerLetter(kind: 'log' | 'use' | 'fnd' | 'rpt' | 'rdg' | 'mbp' | 'stp' | 'rvc', base: string, slot: SlotCode | undefined): void {
+function pingPerLetter(kind: 'log' | 'use' | 'fnd' | 'rpt' | 'rdg' | 'mbp' | 'stp' | 'rvc' | 'hdy' | 'cxl', base: string, slot: SlotCode | undefined): void {
   if (!slot) return;
   pingDaily(kind, slotKey(base, slot), slot);
 }
@@ -778,6 +781,49 @@ export function pingMorningPrompt(action: 'shown' | 'take' | 'closed'): void {
  */
 export function pingReviewCard(action: 'shown' | 'review' | 'note' | 'dismissed'): void {
   pingPerLetter('rvc', KEY_LAST_RVC, reviewCardCode(action));
+}
+
+/** "How did you hear about Autonomic?": `'shown'` when the card is raised,
+ *  then one answer, or `'dismissed'` when it closed without one. */
+export function pingHeardFrom(action: HeardFromAnswer | 'shown' | 'dismissed'): void {
+  pingPerLetter('hdy', KEY_LAST_HDY, heardFromCode(action));
+}
+
+/**
+ * The "Other" answer to "How did you hear about Autonomic?", as typed:
+ * `POST /ping/hdt/{code}` with `{ text }`. The letter `O` is counted on the
+ * `hdy` route as usual; this is the words behind it, read back only through
+ * the authenticated dashboard API. Sent once, no retry: the count already
+ * landed, and a lost sentence is not worth a queue. Dev builds and excluded
+ * devices send nothing, like every ping.
+ */
+export function postHeardFromText(text: string): void {
+  const t = text.trim().slice(0, 200);
+  if (!t || __DEV__ || isPingExcluded()) return;
+  const url = pingUrl(
+    'hdt', cohortDate(Date.now()), platformCode(Platform.OS), undefined, tierCode(getTier()), appVersion(),
+  );
+  void post(url, { text: t });
+}
+
+/** The cancellation survey: `'shown'`, the reason, `'dismissed'` for a close
+ *  with no reason, then what was done on the follow-up card. */
+export function pingCancel(action: CancelReason | CancelAction): void {
+  pingPerLetter('cxl', KEY_LAST_CXL, cancelCode(action));
+}
+
+/**
+ * The cancellation survey's body: typed words and, for a technical or accuracy
+ * reason, this phone's build + redacted error log (`cancelBody`). `POST
+ * /ping/cxt/{code}`, read back only through the authenticated dashboard API.
+ * Sent once, no retry. Dev builds and excluded devices send nothing.
+ */
+export function postCancelFeedback(body: CancelBody): void {
+  if (__DEV__ || isPingExcluded()) return;
+  const url = pingUrl(
+    'cxt', cohortDate(Date.now()), platformCode(Platform.OS), undefined, tierCode(getTier()), appVersion(),
+  );
+  void post(url, body);
 }
 
 /** The strap suggestion card: shown after failed `'camera'` or `'garmin'`

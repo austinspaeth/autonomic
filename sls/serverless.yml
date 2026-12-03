@@ -314,6 +314,38 @@ functions:
       - httpApi:
           method: GET
           path: /ping/rvw/{cohort}
+      # The review request card (S shown / R review tapped / N note tapped /
+      # X dismissed). Per letter, like /ping/stp. It shipped in 1.39 with the
+      # lambda's alphabet but WITHOUT this path, so API Gateway answered 404
+      # and no review-card ping was ever counted.
+      - httpApi:
+          method: GET
+          path: /ping/rvc/{cohort}
+      # "How did you hear about Autonomic?" (S shown / F Facebook / A App
+      # Store or Google Play, by platform / G Google Search / T TikTok /
+      # D doctor or clinic / R from a friend / O other / X closed without an answer). Raised once
+      # per install ever; per letter, so each letter is a headcount.
+      - httpApi:
+          method: GET
+          path: /ping/hdy/{cohort}
+      # ...and the "Other" answer in the user's own words. NOT a counter: a
+      # POST with the typed text, read back only through the authenticated
+      # /master API (HEARD_FROM). See lambdas/ping/heardFrom.js.
+      - httpApi:
+          method: POST
+          path: /ping/hdt/{cohort}
+      # The cancellation survey (S shown / E expensive / N not using it /
+      # T technical / A readings not accurate / M missing a feature / O another
+      # app / B feeling better / R other / W rather not say / X closed; then
+      # P promo tapped / D reminder on / H email tapped / C store opened). Per
+      # letter. Its typed words and device reports are the POST beside it, read
+      # back only through the authenticated /master API (CANCELS).
+      - httpApi:
+          method: GET
+          path: /ping/cxl/{cohort}
+      - httpApi:
+          method: POST
+          path: /ping/cxt/{cohort}
       # A FAULT report — the one route here that is not a counter. Its own path
       # prefix on purpose: every route above is a fixed alphabet and a number
       # that means "how many people", and this one carries text (a tag naming

@@ -13,6 +13,8 @@
  *   REPLACE_ALL    { entries, sales, churn, settings } -> wipes and rewrites all three
  *   PINGS          { since } -> the mobile app's cohort-ping counters
  *   GIVEAWAY       {} -> every giveaway sign-up (email, entries, install)
+ *   HEARD_FROM     {} -> every typed "Other" answer to how they heard of us
+ *   CANCELS        {} -> cancellation survey words + device reports
  *   CODES          {} -> every access code and whether it has been used
  *   CODE_CREATE    { kind?, days, code?, note? } -> a new access code (never edited or deleted); kind "promo" sells the $24.99 year
  *   STORE_VERSIONS { force } -> what is live in the App Store and on Play
@@ -41,6 +43,8 @@ const {
 /* One implementation of the ping read, shared with the public keyed route. */
 const { report: pingReport } = require('../ping/main');
 const { readGiveaways } = require('../ping/giveaway');
+const { readHeardFroms } = require('../ping/heardFrom');
+const { readCancels } = require('../ping/cancel');
 const { listCodes, createCode } = require('../ping/codes');
 /* The push half: registering a device here, sending to it from the hourly
    schedule. Both halves share one definition of a subscription's key so the
@@ -832,6 +836,14 @@ const handler = async (event) => {
          behind the token and the allowlist — never on the shared-key report. */
       case 'GIVEAWAY':
         return json(200, await readGiveaways(ddb, TABLE));
+      /* What people typed under "Other" on the how-did-you-hear card. Free
+         text, so like the giveaway it is read only here. */
+      case 'HEARD_FROM':
+        return json(200, await readHeardFroms(ddb, TABLE));
+      /* Why people cancel, in their words, plus the phone's own error log for
+         a technical or accuracy reason. Read only here, like the giveaway. */
+      case 'CANCELS':
+        return json(200, await readCancels(ddb, TABLE));
       /* Access codes: days of full access the owner hands out. Created here and
          nowhere else; the app redeems them on the public /ping/cde route. There
          is deliberately no delete — see lambdas/ping/codes.js. */

@@ -30,16 +30,18 @@ export async function emailSupport(toast: (m: string) => void) {
   }
 }
 
-export function SupportCard({ prompt = 'Questions? Concerns? Email us!', style }: {
+export function SupportCard({ prompt = 'Questions? Concerns? Email us!', style, onPress }: {
   /** The line above the address. Settings asks generally; a setup card asks
    *  about the thing the user is stuck on. */
   prompt?: string;
   style?: { marginTop?: number };
+  /** Runs before the mail client opens (the cancel survey counts the tap). */
+  onPress?: () => void;
 }) {
   const toast = useToast();
   return (
     <Pressable
-      onPress={() => emailSupport(toast)}
+      onPress={() => { onPress?.(); void emailSupport(toast); }}
       style={({ pressed }) => [
         { marginTop: style?.marginTop ?? 22, paddingVertical: 18, paddingHorizontal: 16, borderRadius: radius.card, backgroundColor: '#242427' },
         pressed && { opacity: 0.6 },

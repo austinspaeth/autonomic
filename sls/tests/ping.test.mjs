@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { decodeCohort, cohortKey, buildKey, ALPHABET, KINDS } = require('../lambdas/ping/main.js');
@@ -128,6 +129,15 @@ test('each route validates the slot against ITS OWN alphabet', () => {
   assert.ok(!speaks('RVC', 'C'));
   assert.ok(!speaks('RVC', 'T'));
 
+  // How they heard: shown, the four answers, or closed. Nothing else.
+  assert.ok(['S', 'F', 'A', 'G', 'T', 'D', 'R', 'O', 'X'].every((l) => speaks('HDY', l)));
+  assert.ok(!speaks('HDY', 'N'));
+  assert.ok(!speaks('HDY', 'B'));
+
+  // The cancellation survey: shown, nine reasons, closed, four follow-ups.
+  assert.ok('SENTAMOBRWXPDHC'.split('').every((l) => speaks('CXL', l)));
+  assert.ok(!speaks('CXL', 'F'));
+
   // The three subscriber routes share ONE plan alphabet, so new, restored and
   // lapsed can be read against each other per plan.
   ['Y', 'M', 'P', 'F'].forEach((l) => assert.ok(speaks('SUB', l) && speaks('RST', l) && speaks('LAP', l)));
@@ -144,8 +154,18 @@ test('every route name the client can send has a storage kind', () => {
   // The handler resolves a route by name, so a route added to serverless.yml
   // but not here answers 204 and counts nothing — silently.
   ['open', 'sub', 'rst', 'lap', 'act', 'cap', 'hrv', 'sav', 'pay', 'not', 'pot', 'see', 'err', 'osh', 'odm', 'oac', 'ofl',
-    'log', 'use', 'fnd', 'rpt', 'rdg', 'mbp', 'stp', 'rvw', 'rvc']
+    'log', 'use', 'fnd', 'rpt', 'rdg', 'mbp', 'stp', 'rvw', 'rvc', 'hdy', 'cxl']
     .forEach((k) => assert.ok(KINDS[k], `no storage kind for /ping/${k}`));
+});
+
+test('every counter route has an API Gateway path', () => {
+  // The other half of the rule above: a kind the handler knows but
+  // serverless.yml never routes is a 404 at API Gateway, which the app treats
+  // as an ordinary failed ping. /ping/rvc shipped exactly that way.
+  const yml = readFileSync(new URL('../serverless.yml', import.meta.url), 'utf8');
+  Object.keys(KINDS).forEach((k) => {
+    assert.ok(yml.includes(`path: /ping/${k}/{cohort}`), `serverless.yml has no path for /ping/${k}`);
+  });
 });
 
 test('the build key is a complete partition, so unknowns are named', () => {

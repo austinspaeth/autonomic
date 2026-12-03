@@ -2650,6 +2650,65 @@ old web app so old `export.json` files import directly.
   period another app logged arrives with a receipt; cycle symptoms mirror to
   Apple Health (`writeCycleSymptoms`, iOS only — Health Connect has no symptom
   records).
+- **"How did you hear about us?" is asked ONCE per install, ever**
+  (`features/HeardFrom.tsx` over `lib/heardFrom.ts`, pure + tested, and
+  `lib/heardFromMemory.ts`, flags MMKV). A small `fitContent` card with six
+  plain buttons, two to a row (Facebook, App Store or Google Play by
+  platform, Google Search, TikTok, Doctor or Clinic, From a Friend), and a
+  full-width Other that opens a text field with a Submit button disabled
+  until something is typed, raised from the
+  Journal screen (`useHeardFromPrompt`) once the install holds a completed HRV
+  reading AND the Journal is the only thing on screen: focused, no sheet, no
+  live reading (a minimized one empties the stack), foreground, after a short
+  settle. An existing install with a reading meets it on its next open; a new
+  one right after its first results card closes. It is spent when RAISED
+  (stamped before it renders), so the ✕, a tap outside and Android back are as
+  final as an answer. Counted on the `hdy` route, per letter: `S` shown, `F` /
+  `A` (the store; the platform letter says which) / `G` / `T` / `D` / `R` /
+  `O` the answer, `X` closed without one (reported from the card's
+  unmount, the one thing every way of closing it shares). The cohort key is
+  what says which install day and platform each answer came from; the phone
+  dashboard's "How they found us" card splits answers by platform and by
+  install week, and the web dashboard's raw Pings tab lists every cohort key.
+  **The typed Other answer is the one part that is not a counter**: it goes
+  as `POST /ping/hdt/{code}` with `{ text }` (`postHeardFromText`, never in a
+  dev build or from an excluded device), stored one row per submission under
+  `PK HEARDFROM` (`sls/lambdas/ping/heardFrom.js`: trimmed, capped at 200,
+  an address replaced with `<email>`) and read back ONLY through the
+  authenticated `/master` API (`HEARD_FROM`), like the giveaway, never the
+  shared-key report. The phone dashboard lists it under the card.
+  **The lambda (alphabet + the `serverless.yml` path) must be deployed before a
+  build carrying it ships.** That path rule is now a test
+  (`sls/tests/ping.test.mjs`): `/ping/rvc` shipped in 1.39 with the lambda's
+  alphabet and no API Gateway path, so no review-card ping was ever counted.
+- **"Cancel subscription" asks why, and then sends people to the store**
+  (`features/CancelSurvey.tsx` over `lib/cancelSurvey.ts`, pure + tested).
+  The button sits in Settings → Subscription only while a subscription is
+  active (never for code access). One `fitContent` card whose content steps
+  from "Why are you cancelling?" to a follow-up for the reason, so one ✕ ends
+  it: Too expensive offers the promo year (`PROMO_YEARLY_SKU`), Not using it
+  offers the morning reminder (`enableReminder`), Technical issues and
+  Readings not accurate offer an email AND send a report, Missing a feature
+  offers an email, Using another app asks which, Feeling better is a heart,
+  Other and the app name are text fields with Submit disabled until typed.
+  **Every follow-up ends with the same note**: the app cannot cancel a store
+  subscription, and a button opens the store's page (`manageSubscription`).
+  Counted on `cxl`, per letter: `S` shown, the reason
+  (`E N T A M O B R W`), `X` closed without one, then `P` promo tapped / `D`
+  reminder on / `H` email tapped / `C` store opened. Typed words and the
+  REPORT go as `POST /ping/cxt` (`postCancelFeedback`, never in a dev build or
+  from an excluded device): the report is the phone's build and hardware plus
+  the newest `MAX_REPORT_ERRORS` error-log entries, messages through
+  `redactMessage` and timestamps reduced to ages, and the lambda
+  (`sls/lambdas/ping/cancel.js`) whitelists the spec keys and re-redacts every
+  message with `redactFault`. Stored under `PK CANCEL` with a 365-day TTL and
+  read back ONLY through the authenticated `/master` API (`CANCELS`); the
+  phone dashboard's "Why they cancel" card lists them (tap a report for its
+  errors). **A plan change on Play needs the old purchase**: `subscribe()`
+  now passes the active purchase token and a `deferred` product replacement
+  when a different plan is already active on Android, or Play would bill a
+  second subscription beside the first. Untested against a real Play
+  purchase. **The lambda must be deployed before a build carrying it ships.**
 - **Repeated failed readings with a weak sensor raise the strap card.**
   `features/hrv/StrapSuggestion.tsx` (camera and Garmin copy, a drawn Coospo
   H808S, an Amazon affiliate link `STRAP_AMAZON_URL` opened in the browser,

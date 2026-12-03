@@ -248,6 +248,10 @@ export const paywallBypassed = () => shouldBypassPaywall();
  *  rebuild. Leave false in committed code. */
 const PREVIEW_PAYWALL = false;
 
+/** The Play purchase token behind `activeSku`, kept beside it (never in the
+ *  observable state, never sent anywhere) for a plan change. */
+let activeToken: string | undefined;
+
 type IapState = {
   ready: boolean;
   isPro: boolean;
@@ -560,6 +564,7 @@ async function connect() {
       if (evidence) noteNewPurchase({ sku: purchase.productId, acknowledged: false, evidence, txn, original });
       const acked = await acknowledge(purchase, 'iap.ack');
       if (evidence && acked) noteNewPurchase({ sku: purchase.productId, acknowledged: true, evidence, txn, original });
+      activeToken = purchase.purchaseToken || undefined;
       set({ isPro: true, activeSku: purchase.productId, activeAcked: acked, purchasing: false, error: undefined });
       settleAttempt('purchased');
     });
@@ -690,6 +695,7 @@ export async function refreshEntitlement(): Promise<boolean> {
     const txn = hit ? txnOf(hit) : undefined;
     if (hit && evidence) noteNewPurchase({ sku: hit.productId, acknowledged: false, evidence, txn });
     const storeAcked = !!hit && (Platform.OS !== 'android' || !unacked || (!!txn && ackedThisSession.has(txn)));
+    activeToken = hit?.purchaseToken || undefined;
     set({ isPro: !!hit, activeSku: hit?.productId, activeAcked: storeAcked, answeredAt: Date.now() });
     if (hit && unacked) {
       const acked = await acknowledge(hit, 'iap.ackRetry');
@@ -992,9 +998,19 @@ export async function subscribe(sku: string = YEARLY_SKU, origin?: PurchaseOrigi
         );
       }
       reached = true;
+      // Buying a DIFFERENT product while one is active is a plan change on
+      // Play only if it says so: without the old purchase token and a
+      // replacement, Play sells a second subscription billed beside the first.
+      // `deferred` starts the new plan at the next renewal, which is the fair
+      // shape for the one path that does this (the cancel survey's cheaper
+      // year). iOS needs nothing: plans in one subscription group replace each
+      // other, and the store decides when.
+      const replacing = state.isPro && state.activeSku && state.activeSku !== sku && activeToken
+        ? { purchaseToken: activeToken, subscriptionProductReplacementParams: { oldProductId: state.activeSku, replacementMode: 'deferred' as const } }
+        : {};
       await withBilling(() => requestPurchase({
         type: 'subs',
-        request: { google: { skus: [sku], subscriptionOffers: [{ sku, offerToken: offer.offerTokenAndroid }] } },
+        request: { google: { skus: [sku], subscriptionOffers: [{ sku, offerToken: offer.offerTokenAndroid }], ...replacing } },
       }));
     } else {
       reached = true;
