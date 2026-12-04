@@ -811,9 +811,13 @@ export const clearIapError = () => { if (state.error) set({ error: undefined });
 export type PurchaseOrigin = 'annual' | 'founder' | 'holiday' | 'paywall';
 export type PurchaseOutcomeEvent = {
   sku: string; origin?: PurchaseOrigin; outcome: PurchaseOutcome; error?: unknown;
+  /** When the buy tap behind this attempt was made. A `timeout` is held from
+   *  here until the tap window ends (lib/offerHold.ts), since a purchase of
+   *  the same SKU inside it means the attempt did not fall through. */
+  tappedAt?: number;
 };
 
-let attempt: { sku: string; origin?: PurchaseOrigin } | undefined;
+let attempt: { sku: string; origin?: PurchaseOrigin; tappedAt: number } | undefined;
 
 /**
  * The last buy tap, kept PAST its attempt's settlement: an attempt the
@@ -959,8 +963,9 @@ const outcomeOf = (e: unknown): PurchaseOutcome => (PENDING_CODES.has(codeOf(e))
  *  handed off; false when it couldn't start (and `state.error` says why). */
 export async function subscribe(sku: string = YEARLY_SKU, origin?: PurchaseOrigin): Promise<boolean> {
   if (state.purchasing) return false;
-  attempt = { sku, origin };
-  lastTap = { sku, at: Date.now(), origin };
+  const tappedAt = Date.now();
+  attempt = { sku, origin, tappedAt };
+  lastTap = { sku, at: tappedAt, origin };
   // Already known impossible on this device. Say so without touching the store,
   // so the answer is the remedy rather than another failed round trip.
   if (state.blocked) {

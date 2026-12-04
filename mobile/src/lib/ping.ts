@@ -755,7 +755,9 @@ export function resolveCohort(
  *   timeout    the sheet opened and neither answer arrived before the purchase
  *              watchdog. Play's sheet can close without an error, so this is a
  *              real outcome; a purchase that completes after it still lands as
- *              `sub`
+ *              `sub`. The report is HELD until the buy tap's window ends and
+ *              withdrawn if a purchase of the tapped SKU arrives inside it
+ *              (lib/offerHold.ts), so a slow sale is not also a fall-through
  */
 export type PurchaseOutcome = 'purchased' | 'cancelled' | 'failed' | 'pending' | 'unstarted' | 'timeout';
 

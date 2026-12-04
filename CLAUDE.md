@@ -2302,7 +2302,13 @@ old web app so old `export.json` files import directly.
   carry must exist on the failure route, or an accepted offer could fail into a
   letter that route cannot spell. Unlike every other ping it is QUEUED (`pingOflQueue`) and retried on
   foreground, since `network-error` is a likely reason the purchase failed at
-  all. Read back as `ofl` + `offerFailures` on the report; the dashboard does not
+  all. **A `timeout` is HELD in that queue until the buy tap's window
+  (`TAP_WINDOW_MS`) ends, and withdrawn unsent when `onNewPurchase` confirms
+  the tapped SKU inside it** (`lib/offerHold.ts`, pure + tested): a sheet that
+  outlived the two-minute watchdog (slow Face ID, a bank's SCA page) and then
+  sold used to count as a fall-through AND a sale. Its `d` claim is made on
+  release. No new outcome string, so the lambda is untouched; every other
+  outcome still settles once and is sent at once. Read back as `ofl` + `offerFailures` on the report; the dashboard does not
   draw it yet.
   **A reading taken on the WRIST fires `cap`, `hrv` and `act` from the RECEIVER
   instead** (`pingWristReading` in `store/ping.ts`, called by
