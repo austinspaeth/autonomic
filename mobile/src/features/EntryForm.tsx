@@ -16,7 +16,8 @@ import { FieldInputs, FieldLabel, useFormState } from '../components/Field';
 import { ConfirmDeleteSheet, DaySaveButton, Segmented } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { usePalette } from '../theme';
-import { entryFields, isDivider, isNumberField, READING_TYPES, readingLabel } from '../lib/registry';
+import { entryFields, isDivider, READING_TYPES, readingLabel } from '../lib/registry';
+import { applyFormFields, saveBlocker } from '../lib/entryFormSave';
 import { isWristHrv, kindOf, kindUndecided, withKind, type HrvKind } from '../lib/hrvKind';
 import { computeScores, profileCtx } from '../lib/scoring';
 import { health, healthAppName } from '../lib/health';
@@ -26,8 +27,8 @@ import { splitWaveform } from '../lib/waveforms';
 import { ageFromBirthday, defaultTimeFor, uid } from '../lib/dates';
 import { defaultPeriod } from '../lib/period';
 import type { Entry, TypeDef } from '../lib/types';
-import { fieldStored } from '../lib/units';
 import { metThresholdFor } from '../lib/pots/live';
+import { StoreError } from './Paywall';
 
 export type ArrKey = 'readings' | 'activities' | 'meds' | 'symptoms';
 type OpenSheet = ReturnType<typeof useSheets>['openSheet'];
@@ -60,7 +61,12 @@ export function EntryForm({ typeMap, arrKey, dk, type, existing, prefill = null,
     const h = parseInt(String(initial.time || ''), 10);
     initial.period = defaultPeriod(type, dk, Number.isFinite(h) ? h : undefined);
   }
-  const [form, set] = useFormState(fields, initial);
+  const [form, setField] = useFormState(fields, initial);
+  // Why the last Save was refused, shown INSIDE the form above the button: a
+  // toast draws under the sheet, so a refusal reported that way looked like a
+  // dead button. Any edit clears it, since the form it described has changed.
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const set = (k: string, v: string | boolean) => { setBlocked(null); setField(k, v); };
   // A wrist reading's kind is the wearer's answer, not something the phone
   // chose before it began, so its form can change it. Undecided shows neither
   // segment chosen, and saving without touching it leaves it undecided.
@@ -74,20 +80,9 @@ export function EntryForm({ typeMap, arrKey, dk, type, existing, prefill = null,
   } : null);
 
   const save = () => {
-    const numFields = fields.filter(isNumberField);
-    const anyNum = numFields.some((f) => String(form[f.key!] ?? '').trim() !== '');
-    const anyCheck = fields.filter((f) => f.type === 'check').some((f) => !!form[f.key!]);
-    if (type === 'bp') {
-      if (!String(form.sys || '').trim() && !String(form.dia || '').trim()) return toast('Enter a blood pressure');
-    } else if (numFields.length && !anyNum && !anyCheck) {
-      return toast('Enter a value');
-    }
-    let r: Entry = { ...initial };
-    fields.forEach((f) => {
-      if (isDivider(f) || !f.key) return;
-      if (f.type === 'check') r[f.key] = !!form[f.key];
-      else r[f.key] = fieldStored(f.unit, String(form[f.key] ?? '').trim());
-    });
+    const why = saveBlocker(type, fields, form);
+    if (why) { setBlocked(why); return; }
+    let r: Entry = applyFormFields(initial, fields, form);
     // The stand test's flag follows its sustained rise; the form has no
     // checkbox for it, so an edited rise can never disagree with the flag.
     if (arrKey === 'readings' && type === 'standTest') {
@@ -136,7 +131,17 @@ export function EntryForm({ typeMap, arrKey, dk, type, existing, prefill = null,
       ) : null}
       <FieldInputs fields={fields} form={form} set={set} />
       <SheetFooter>
-        <DaySaveButton dk={dk} title={arrKey === 'activities' && !existing ? 'Save activity' : 'Save'} onPress={save} />
+        {blocked ? (
+          // In the footer rather than under the fields, so it is on screen
+          // however far down a long form (an activity) the user has scrolled.
+          // The footer is a row; the column holds the note over the button.
+          <View style={{ flex: 1, gap: 10 }}>
+            <StoreError text={blocked} />
+            <DaySaveButton dk={dk} title={arrKey === 'activities' && !existing ? 'Save activity' : 'Save'} onPress={save} style={{ flex: 0 }} />
+          </View>
+        ) : (
+          <DaySaveButton dk={dk} title={arrKey === 'activities' && !existing ? 'Save activity' : 'Save'} onPress={save} />
+        )}
       </SheetFooter>
     </View>
   );
