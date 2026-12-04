@@ -1,6 +1,8 @@
 /* Shapes returned by sls/lambdas/api/main.js (LOAD, STORE_VERSIONS) and
    sls/lambdas/ping/main.js (PINGS). Only the fields this app reads. */
 
+import type { OfferFailureRow } from './offerFailures';
+
 export type Platform = 'ios' | 'android';
 
 export type Entry = {
@@ -141,7 +143,12 @@ export type PingKind =
   | 'not' | 'pot' | 'see' | 'err' | 'osh' | 'odm' | 'oac' | 'ofl'
   | 'log' | 'use' | 'fnd' | 'rpt' | 'rdg' | 'mbp' | 'stp' | 'rvw' | 'rvc' | 'hdy' | 'cxl';
 
-export type PingReport = { since: string; faults: Fault[] } & Partial<Record<PingKind, PingRow[]>>;
+export type PingReport = {
+  since: string;
+  faults: Fault[];
+  /** POST /ping/ofl rows: buy taps that did not become a subscription. */
+  offerFailures?: OfferFailureRow[];
+} & Partial<Record<PingKind, PingRow[]>>;
 
 export type StoreSide = {
   version?: string | null;

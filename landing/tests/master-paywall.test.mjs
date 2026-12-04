@@ -139,6 +139,28 @@ const HRV = {
    And one card on T-0 from a build sending a letter this dashboard does not
    know. It is in the chart's bars, which pool every letter, so it has to be in
    a row too or the table and the chart quietly stop adding up. */
+/* Purchase attempts that did not become a subscription (POST /ping/ofl), in
+   the shape readOfferFailures returns. The PAYWALL (P) leads: 3 cancelled, 3
+   failed (network-error twice, Play response 6 once), 1 timeout. The
+   holiday card (H) failed once, the annual card (A) went pending once. One P
+   row is from BEFORE the range and must not be counted. */
+const ofail = (day, offer, outcome, attempts, extra = {}) => ({
+  key: `${day}#${offer}#${outcome}#${extra.hash || 'aaaaaaaa'}`, day, offer, outcome,
+  code: extra.code || null, response: extra.response ?? null, sub: extra.sub || null, msg: '',
+  attempts, installs: attempts, platforms: extra.platforms || { I: attempts }, versions: {}, tiers: {},
+});
+const OFFER_FAILURES = [
+  ofail(T(40), 'P', 'cancelled', 9),
+  ofail(T(2), 'P', 'cancelled', 2),
+  ofail(T(1), 'P', 'cancelled', 1, { hash: 'bbbbbbbb' }),
+  ofail(T(1), 'P', 'failed', 1, { code: 'network-error', hash: 'cccccccc' }),
+  ofail(T(0), 'P', 'failed', 1, { code: 'network-error', hash: 'dddddddd' }),
+  ofail(T(0), 'P', 'failed', 1, { response: 6, hash: 'eeeeeeee', platforms: { A: 1 } }),
+  ofail(T(0), 'P', 'timeout', 1, { hash: 'ffffffff' }),
+  ofail(T(1), 'H', 'failed', 1, { code: 'service-error', hash: '11111111' }),
+  ofail(T(2), 'A', 'pending', 1, { hash: '22222222' }),
+];
+
 const OSH = {
   [T(2)]: { [T(4)]: { A: 4, F: 1 } }, [T(1)]: { [T(4)]: { A: 4 } },
   [T(0)]: { [T(4)]: { A: 2, '?': 1 } },
@@ -198,6 +220,7 @@ window.fetch = (url, opts) => {
       pot: shapeTiered(POT, 'surface'),
       not: shapeTiered(NOT, 'surface'),
       err: shapeTiered(ERR, 'surface'),
+      offerFailures: OFFER_FAILURES,
     });
   }
   return reply({ ok: true });
@@ -353,7 +376,7 @@ check('and the platform row says which store they were raised on',
    volume. */
 check('the accepted tile counts the buy-button taps', taken && taken.value === '3', taken && taken.value);
 check('and splits them by which offer was taken, and only that',
-  taken.splits.length === 1 && /Half-off annual 2/.test(taken.splits[0]) &&
+  taken.splits.length === 1 && /Annual offer \(founder price\) 2/.test(taken.splits[0]) &&
   /Founding member 1/.test(taken.splits[0]), JSON.stringify(taken.splits));
 
 /* The distinction that must survive any rewording, on the tile as much as in
@@ -369,7 +392,7 @@ check('the offer card drew a band per outcome', $('pgOffers').querySelectorAll('
 const offerLegend = $('pgOffers').querySelector('.legend').textContent;
 check('the chart is legended by outcome, not by offer',
   ['Accepted', 'Dismissed', 'Ignored'].every((n) => offerLegend.includes(n)) &&
-  !/Half-off annual/.test(offerLegend), offerLegend);
+  !/Annual offer/.test(offerLegend), offerLegend);
 
 /* 2 accepted of 10 shown = 20%, 3 dismissed, and the remaining 5 ignored. */
 check('the offer funnel reports accepts over shows',
@@ -384,6 +407,29 @@ check('the ignored outcome is counted rather than left implied',
 check('accepted is not described as a purchase',
   /tap on the card's buy button, not a completed purchase/.test(text('pgOfferNote')),
   text('pgOfferNote'));
+
+/* ------------------------------------- purchases that did not complete */
+
+/* Per DOOR (the paywall and each offer card), what became of every attempt
+   that did not end in a purchase: the five outcomes the client reports, never
+   pooled into one "incomplete", and the store's own codes for the failures. */
+const fails = text('pgOfferFails');
+check('the paywall has its own row of failed purchases',
+  /Paywall/.test(fails), fails);
+const failRow = (name) => [...$('pgOfferFails').querySelectorAll('.mini-rows > div')]
+  .find((d) => d.querySelector('span').textContent === name);
+const pw = failRow('Paywall');
+check('and it splits by outcome: 7 taps = 3 cancelled, 3 failed, 1 timeout (nothing from before the range)',
+  !!pw && pw.querySelector('b').textContent === '7' &&
+  /3 cancelled · 3 failed · 1 timeout/.test(pw.textContent), pw && pw.textContent);
+check('with the top error codes for the failures',
+  /network-error 2/.test(fails) && /Play response 6 1/.test(fails), fails);
+check('the holiday card is named, not a bare letter',
+  /Holiday offer/.test(fails) && !/\bH 1\b/.test(fails), fails);
+check('the annual card carries its new name',
+  /Annual offer \(founder price\)/.test(fails) && /1 pending/.test(fails), fails);
+check('and nobody calls a cancel a failure',
+  /cancelled/.test(fails) && /not a failure/i.test(fails), fails);
 
 /* ---------------------------------------------------- offers, day by day */
 
@@ -417,13 +463,13 @@ check('the newest day leads the table',
   JSON.stringify(offerRows[0]));
 
 check('the offer type is named on its own row rather than pooled',
-  offerRows.filter((r) => /Half-off annual/.test(r[1])).length === 3 &&
+  offerRows.filter((r) => /Annual offer \(founder price\)/.test(r[1])).length === 3 &&
   offerRows.filter((r) => /Founding member/.test(r[1])).length === 2,
   offerRows.map((r) => r[1]).join(' | '));
 
 /* Shown, and then what became of it. T-2's annual card: 4 raised, 2 dismissed,
    nothing accepted, so 2 were ignored — and the three add back up to the 4. */
-const t2Annual = offerRows.find((r) => /Half-off annual/.test(r[1]) && r[2] === '4' && r[4] === '2');
+const t2Annual = offerRows.find((r) => /Annual offer \(founder price\)/.test(r[1]) && r[2] === '4' && r[4] === '2');
 check('the outcomes add back up to the offers raised',
   !!t2Annual && t2Annual[3] === '0' && t2Annual[5] === '2', JSON.stringify(t2Annual));
 

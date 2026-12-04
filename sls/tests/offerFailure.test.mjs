@@ -106,3 +106,63 @@ test('every accept letter has a failure letter, but not the reverse', () => {
   const extra = Object.keys(ALPHABET.OFL).filter((l) => !ALPHABET.OAC[l]);
   assert.deepEqual(extra, ['P']);
 });
+
+/* ------------------------------------------- the handler, end to end
+
+   The client has sent slot P (the ordinary paywall) since Sep 14, and the
+   handler refused it: it checked the three offer letters (A/F/H) rather than
+   the failure route's own alphabet, so every main-paywall purchase failure got
+   a 204 and was stored nowhere. */
+
+const { DynamoDBDocumentClient } = require('@aws-sdk/lib-dynamodb');
+const ping = require('../lambdas/ping/main.js');
+
+const installCode = (slot) => {
+  const d = new Date(Date.now() - 3 * 86_400_000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `D${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${String(d.getUTCFullYear()).slice(2)}A${slot}-TT-V2.2.0`;
+};
+const oflEvent = (slot, body) => ({
+  requestContext: { http: { method: 'POST', path: `/ping/ofl/${installCode(slot)}` } },
+  pathParameters: { cohort: installCode(slot) },
+  body: JSON.stringify(body),
+});
+
+test('a paywall (slot P) purchase failure is STORED, with its outcome', async (t) => {
+  const sent = [];
+  t.mock.method(DynamoDBDocumentClient.prototype, 'send', async (cmd) => { sent.push(cmd.input); return {}; });
+  await ping.handler(oflEvent('P', { outcome: 'cancelled', code: 'user-cancelled', d: 1 }));
+  const row = sent.find((c) => c.Key && c.Key.PK === 'OFFERFAIL');
+  assert.ok(row, 'no OFFERFAIL row written for slot P');
+  assert.match(row.Key.SK, /#P#cancelled#[0-9a-f]{8}$/);
+  // And the day counter moved too, on the OFL route.
+  assert.ok(sent.some((c) => c.Key && c.Key.PK === 'PING#OFL'), 'no PING#OFL bump');
+});
+
+test('the offer letters still store, and a letter the route cannot spell still does not', async (t) => {
+  const sent = [];
+  t.mock.method(DynamoDBDocumentClient.prototype, 'send', async (cmd) => { sent.push(cmd.input); return {}; });
+  for (const L of ['A', 'F', 'H']) {
+    // eslint-disable-next-line no-await-in-loop
+    await ping.handler(oflEvent(L, { outcome: 'failed', code: 'network-error' }));
+  }
+  const keys = sent.filter((c) => c.Key && c.Key.PK === 'OFFERFAIL').map((c) => c.Key.SK.split('#')[1]);
+  assert.deepEqual([...new Set(keys)].sort(), ['A', 'F', 'H']);
+  sent.length = 0;
+  await ping.handler(oflEvent('Z', { outcome: 'failed' }));
+  assert.equal(sent.length, 0, 'an unknown letter belongs to nobody');
+});
+
+test('the report names the paywall row, and the offers by their current names', async (t) => {
+  t.mock.method(DynamoDBDocumentClient.prototype, 'send', async (cmd) => {
+    if (cmd.input.ExpressionAttributeValues?.[':pk'] !== 'OFFERFAIL') return { Items: [] };
+    return { Items: [
+      { SK: '2026-12-02#P#cancelled#aaaaaaaa', day: '2026-12-02', offer: 'P', outcome: 'cancelled', attempts: 2, installs: 1 },
+      { SK: '2026-12-02#H#failed#bbbbbbbb', day: '2026-12-02', offer: 'H', outcome: 'failed', attempts: 1, installs: 1 },
+    ] };
+  });
+  const r = await ping.report('2026-12-01');
+  const by = Object.fromEntries(r.offerFailures.map((f) => [f.offer, f.offerName]));
+  assert.equal(by.P, 'paywall');
+  assert.equal(by.H, 'holiday');
+});

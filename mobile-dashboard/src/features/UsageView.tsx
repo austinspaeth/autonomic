@@ -26,6 +26,7 @@ import { useData } from '../lib/data';
 import { api, type CancelRow, type HeardText } from '../lib/api';
 import { addDays, dayDate, easternClock, easternDay, shortDate } from '../lib/dates';
 import { garminShapeLabel, garminWatches, type GarminWatch } from '../lib/usage';
+import { DOOR_OFFER_LABEL, OFFER_FAIL_OUTCOMES, OFFER_LABEL, offerFailureBreakdown } from '../lib/offerFailures';
 import { buildPace, TYPICAL_DAY } from '../lib/pace';
 import { int } from '../lib/format';
 import { bookOn, ledger, proRetention } from '../lib/sales';
@@ -107,11 +108,12 @@ const WALLS: Key[] = [
   { key: 'S', label: 'Settings (went looking)', color: '#8a8a90' },
   { key: '?', label: 'Unknown', color: C.unknown },
 ];
-/* The door a sale came through: the walls above, plus the two offer cards. */
+/* The door a sale came through: the walls above, plus the three offer cards. */
 const DOORS: Key[] = [
   ...WALLS.filter((w) => w.key !== '?').map((w) => (w.key === 'S' ? { ...w, label: 'Settings upgrade' } : w)),
-  { key: 'A', label: 'Annual offer card', color: '#5ac8fa' },
-  { key: 'F', label: 'Founder offer card', color: '#8b5cf6' },
+  { key: 'A', label: DOOR_OFFER_LABEL.A, color: '#5ac8fa' },
+  { key: 'F', label: DOOR_OFFER_LABEL.F, color: '#8b5cf6' },
+  { key: 'H', label: DOOR_OFFER_LABEL.H, color: '#ff9f0a' },
 ];
 const doorName = (L: string) => DOORS.find((d) => d.key === L)?.label ?? L;
 const TIERS: Key[] = [
@@ -1381,11 +1383,11 @@ function RangeSection({
             rows={DOORS.filter((k) => sold.doors[k.key])
               .sort((a, b) => sold.doors[b.key] - sold.doors[a.key])
               .map((k) => {
-                const met = k.key === 'A' || k.key === 'F' ? offerFunnel(ix, days, k.key).shown : walls[k.key] || 0;
+                const met = k.key === 'A' || k.key === 'F' || k.key === 'H' ? offerFunnel(ix, days, k.key).shown : walls[k.key] || 0;
                 return {
                   label: k.label,
                   value: int(sold.doors[k.key]),
-                  sub: met ? `${int(met)} install-days ${k.key === 'A' || k.key === 'F' ? 'were shown it' : 'met it first'}` : undefined,
+                  sub: met ? `${int(met)} install-days ${k.key === 'A' || k.key === 'F' || k.key === 'H' ? 'were shown it' : 'met it first'}` : undefined,
                 };
               })}
           />
@@ -1451,11 +1453,21 @@ function RangeSection({
           rows={[
             { label: 'Raised', value: int(offers.shown) },
             { label: 'Accepted', value: `${int(offers.accepted)} · ${pct(offers.acceptPct)}`, sub: 'The buy button was tapped, not a purchase' },
-            ...(['A', 'F'] as const)
+            ...(['A', 'F', 'H'] as const)
               .map((L) => ({ L, f: offerFunnel(ix, days, L) }))
               .filter((x) => x.f.shown > 0)
               .sort((a, b) => b.f.shown - a.f.shown)
-              .map(({ L, f }) => ({ label: L === 'A' ? 'Half-off annual' : 'Founding member', value: `${pct(f.acceptPct)} accepted`, sub: `${int(f.shown)} shown · ${int(f.dismissed)} dismissed` })),
+              .map(({ L, f }) => ({ label: OFFER_LABEL[L], value: `${pct(f.acceptPct)} accepted`, sub: `${int(f.shown)} shown · ${int(f.dismissed)} dismissed` })),
+            /* Buy taps that did not become a subscription, per door (the
+               paywall included), by outcome. A cancel is not a failure. */
+            ...offerFailureBreakdown(ix.report, days, ix.platform).map((g) => ({
+              label: `${g.name}: did not complete`,
+              value: int(g.attempts),
+              sub: [
+                OFFER_FAIL_OUTCOMES.filter((o) => g.outcomes[o]).map((o) => `${int(g.outcomes[o] || 0)} ${o}`).join(' · '),
+                g.codes.length ? `top errors: ${g.codes.slice(0, 3).map((c) => `${c.code} ${int(c.attempts)}`).join(', ')}` : '',
+              ].filter(Boolean).join(' · '),
+            })),
           ]}
         />
       </Card>
