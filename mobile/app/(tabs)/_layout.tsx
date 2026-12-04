@@ -20,6 +20,7 @@ import { useAccessGrant, useTier } from '../../src/store/tier';
 import { RailBar, SideNav, SolidCog, usePlanStatus } from '../../src/features/FoldNav';
 import { currentSceneWidth, useHeaderTop, useNavLayout } from '../../src/store/fold';
 import { noteCrumb } from '../../src/lib/diagnostics/breadcrumbs';
+import { markSlotWidth, navMarkFits } from '../../src/lib/navMarkFit';
 
 /**
  * The Journal is where the app opens, always.
@@ -40,6 +41,9 @@ const TABS: { name: string; label: string; icon: IconName }[] = [
 const PAD = 5; // bar inner padding; the highlight pill is inset by this top/bottom
 // Minimum breathing room between the floating bar and the screen edges.
 const BAR_GUTTER = 12;
+// Room the 20pt brand mark takes in the bar's row (every seasonal mark is laid
+// out at the same width). Kept in step with the mark Pressable's style below.
+const MARK_SLOT_W = markSlotWidth(brandMarkWidth(20));
 // Slight elastic bounce (damping ratio ~0.7) — a soft overshoot, not springy.
 const SPRING = { damping: 19, stiffness: 210, mass: 1 };
 
@@ -144,19 +148,21 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
   // edge. The brand mark is the only thing in the bar that does nothing, so
   // it's what gives way, keeping every control reachable.
   //
-  // Overflow is read directly rather than compared against the screen: the cog
-  // is the last child, so content wider than the row means its right edge lands
-  // past the row's own width. Latched — hiding the mark can only shrink the
-  // content, so the decision can't oscillate — and reset when the inputs that
-  // drive it change (rotation, or the user changing text size in Settings).
+  // The decision is navMarkFits (src/lib/navMarkFit.ts): the tabs and the cog
+  // are measured as ONE block whose width does not depend on whether the mark
+  // is mounted, the mark's slot is a constant, and the sum is compared with the
+  // space the shell can have. It used to be read off the row the mark sits in
+  // and LATCHED once false; hiding the mark shrank that row, so nothing could
+  // ever say it fitted again, and one stray layout pass mid-session (a sheet
+  // closing, a resume) hid it until a cold start. Now every layout re-asks, in
+  // both directions, and a real overflow (large text) clears by itself.
   const avail = winW - BAR_GUTTER * 2;
-  const [markFits, setMarkFits] = useState(true);
   const [rowW, setRowW] = useState(0);
-  const [cogEnd, setCogEnd] = useState(0);
-  useEffect(() => { setMarkFits(true); }, [winW, fontScale]);
+  const [controlsW, setControlsW] = useState(0);
+  const markFits = navMarkFits({ avail, border: 2, pad: PAD, controlsW, slotW: MARK_SLOT_W });
   useEffect(() => {
-    if (rowW > 0 && cogEnd > 0 && cogEnd + PAD > rowW + 0.5) setMarkFits(false);
-  }, [rowW, cogEnd]);
+    if (!markFits) noteCrumb(`nav:markHidden:${Math.round(avail)}:${Math.round(controlsW)}:${fontScale.toFixed(2)}`);
+  }, [markFits, avail, controlsW, fontScale]);
   const activeIndex = Math.max(0, tabRoutes.findIndex((r) => state.routes.indexOf(r) === state.index));
   // Which tab the user is on, for the crash context trail (lib/diagnostics/crumbs).
   const activeName = tabRoutes[activeIndex]?.name;
@@ -267,7 +273,11 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
       <View style={{ zIndex: 2, elevation: 8 }}>
       <BarShell maxWidth={avail}>
       <View
-        onLayout={(e) => { setRowW(e.nativeEvent.layout.width); setRowH(e.nativeEvent.layout.height); }}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          setRowW((w) => (w === width ? w : width));
+          setRowH((h) => (h === height ? h : height));
+        }}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 2, padding: PAD, backgroundColor: Platform.OS === 'ios' ? 'rgba(6,6,9,0.82)' : '#0a0a0e' }}
       >
         {markFits ? (
@@ -279,17 +289,29 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
           >
             {/* Thanksgiving week wears the turkey: the same mark, with a
                 feather fan behind it. Asked for at the BRAND MARK'S OWN WIDTH,
-                so the bar's layout — and the markFits overflow check, which is
-                measured off the row — is identical in and out of the week. */}
+                so the bar's layout — and MARK_SLOT_W, which navMarkFits adds
+                for the mark — is identical in and out of the week. */}
             {christmas ? <ChristmasMark size={20} /> : thanksgiving
               ? <TurkeyMark width={brandMarkWidth(20)} />
               : <BrandMark size={20} color={halloween ? PUMPKIN : undefined} />}
           </Pressable>
         ) : null}
+        {/* The tabs and the cog, as ONE measured block (navMarkFits): its
+            width is the same with or without the mark beside it. Its children
+            don't shrink, so it reports its full width even while the shell
+            clips it. The highlight pill lives in here too, so its x and the
+            tabs' measured x share one origin. */}
+        <View
+          onLayout={(e) => {
+            const w = e.nativeEvent.layout.width;
+            setControlsW((prev) => (prev === w ? prev : w));
+          }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0 }}
+        >
         {/* Sliding highlight pill sits behind the tabs. */}
         <Animated.View
           pointerEvents="none"
-          style={[{ position: 'absolute', top: PAD, bottom: PAD, left: 0, borderRadius: 999, backgroundColor: p.dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)' }, pillStyle]}
+          style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 999, backgroundColor: p.dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.07)' }, pillStyle]}
         />
         {tabRoutes.map((route, i) => {
           const focused = i === shownIndex;
@@ -328,14 +350,11 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
           accessibilityRole="button"
           accessibilityLabel="Settings"
           onPress={() => openSheet((c) => <MenuSheet controls={c} />)}
-          onLayout={(e) => {
-            const { x, width } = e.nativeEvent.layout;
-            setCogEnd(x + width);
-          }}
           style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' }}
         >
           <SolidCog size={22} color={p.textDim} />
         </Pressable>
+        </View>
       </View>
       </BarShell>
       </View>

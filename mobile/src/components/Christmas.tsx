@@ -4,8 +4,8 @@
  *
  * ChristmasMark is the brand mark in pine green with a small gold star on its
  * spike, read as a tree. It is laid out at exactly the brand mark's size; the
- * star hangs ABOVE that box, so the bar around it does not move and the
- * markFits overflow check measures the same row in and out of the season.
+ * star hangs ABOVE that box (absolutely positioned, so it adds nothing to any
+ * measured frame), and the bar's MARK_SLOT_W holds in and out of the season.
  */
 import React from 'react';
 import { Platform, View } from 'react-native';
