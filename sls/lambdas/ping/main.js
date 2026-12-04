@@ -868,10 +868,81 @@ const FAULT_TAG_MAX = 40;
  *  destroying it, and no honest report gets near it. */
 const FAULT_MAX_N = 99999;
 
-/** Rows one read may return. A dashboard that has to draw ten thousand rows has
- *  stopped being a diagnostic tool; if this is ever hit, the answer is on the
- *  first page anyway (the query is newest-day-last, and the UI sorts). */
-const FAULT_READ_MAX = 4000;
+/**
+ * A SAFETY CEILING on the rows one fault or offer-failure read may return, not
+ * a page size, and reaching it is reported rather than hidden.
+ *
+ * It used to be 4,000 with the query running OLDEST first, so once the table
+ * held more than that from `since` onwards (the dashboards always ask for 400
+ * days) the report kept June and silently dropped everything after about
+ * Nov 20: the Failures tab drew 0 crashes for days the read never returned,
+ * and the per-attempt capture funnel (`hrv.*`) stopped with it.
+ *
+ * Now both reads run NEWEST first, so if the ceiling is ever met it is the
+ * oldest days that are missing, and `coverage` says exactly which. It sits far
+ * above what the table holds today (fault rows expire after FAULT_TTL_DAYS, at
+ * a few dozen signatures a day) and below what the 20 s timeout and the 6 MB
+ * response limit can carry: a synthetic fault row with every split filled is
+ * ~0.4 KB as JSON, so 25,000 rows is ~9 MB raw and under 1 MB gzipped (real
+ * messages compress less well than synthetic ones; budget 2 MB), read in about
+ * a dozen 1 MB query pages. Both dashboards take gzip; an uncompressed caller
+ * asking for a long range already meets gzipReport's 413 on the counters.
+ */
+const FAULT_READ_MAX = 25000;
+
+/**
+ * Read a day-led partition from `since` to the newest row, NEWEST FIRST,
+ * following LastEvaluatedKey until the range is exhausted or FAULT_READ_MAX
+ * rows are held. Returns the rows ASCENDING (the order every consumer was
+ * written against) and a coverage record a dashboard can use to tell "nothing
+ * failed" from "this was never read":
+ *
+ *   { truncated, rows, oldestDay, newestDay }
+ *
+ * `truncated` means rows older than `oldestDay` exist in range and were left
+ * out. Empty partition: zero rows and null days.
+ */
+const readDayPartition = async (pk, since, toRow) => {
+  const rows = [];
+  let ExclusiveStartKey;
+  let truncated = false;
+  do {
+    // eslint-disable-next-line no-await-in-loop
+    const res = await ddb.send(new QueryCommand({
+      TableName: TABLE,
+      KeyConditionExpression: 'PK = :pk AND SK >= :since',
+      ExpressionAttributeValues: { ':pk': pk, ':since': since },
+      ScanIndexForward: false,
+      ExclusiveStartKey,
+    }));
+    const items = res.Items || [];
+    for (let i = 0; i < items.length; i += 1) {
+      if (rows.length >= FAULT_READ_MAX) { truncated = true; break; }
+      rows.push(toRow(items[i]));
+    }
+    ExclusiveStartKey = res.LastEvaluatedKey;
+    // Held the ceiling with more still to come: the next page is older rows.
+    if (rows.length >= FAULT_READ_MAX && ExclusiveStartKey) truncated = true;
+  } while (ExclusiveStartKey && !truncated);
+  rows.sort((a, b) => a.key.localeCompare(b.key));
+  return {
+    rows,
+    coverage: {
+      truncated,
+      rows: rows.length,
+      oldestDay: rows.length ? rows[0].day : null,
+      newestDay: rows.length ? rows[rows.length - 1].day : null,
+    },
+  };
+};
+
+/** What a read that threw reports: unknown, never an empty range. */
+const failedCoverage = () => ({ truncated: false, failed: true, rows: 0, oldestDay: null, newestDay: null });
+
+const numMap = (m) => Object.keys(m || {}).reduce((a, k) => {
+  a[k] = Number(m[k]) || 0;
+  return a;
+}, {});
 
 /**
  * A tag is a stable dotted key the app chose (`store.persist`, `health.check`).
@@ -1055,52 +1126,30 @@ const bumpFault = async (day, tag, msg, fatal, platform, tier, version, n, insta
  * with obvious names — a platform letter, a tier letter, a version string —
  * and there is no composite key to take apart.
  */
-const readFaults = async (since) => {
-  const rows = [];
-  let ExclusiveStartKey;
-  do {
-    // eslint-disable-next-line no-await-in-loop
-    const res = await ddb.send(new QueryCommand({
-      TableName: TABLE,
-      KeyConditionExpression: 'PK = :pk AND SK >= :since',
-      ExpressionAttributeValues: { ':pk': 'FAULT', ':since': since },
-      ExclusiveStartKey,
-    }));
-    (res.Items || []).forEach((item) => {
-      const num = (m) => Object.keys(m || {}).reduce((a, k) => {
-        a[k] = Number(m[k]) || 0;
-        return a;
-      }, {});
-      rows.push({
-        key: item.SK,
-        day: item.day || String(item.SK || '').slice(0, 10),
-        tag: item.tag || 'unknown',
-        msg: item.msg || '',
-        fatal: !!item.fatal,
-        // Three numbers, never one. `occurrences` is how many times it
-        // happened; `installs` is install-days, which is as close to "how many
-        // phones" as a system with no identifier can honestly get; `reports` is
-        // how many requests carried them and is diagnostic only.
-        occurrences: Number(item.occurrences) || 0,
-        installs: Number(item.installs) || 0,
-        reports: Number(item.reports) || 0,
-        firstAt: item.firstAt || null,
-        lastAt: item.lastAt || null,
-        // The three splits are install-days and each sums to `installs`;
-        // `occPlatforms` is occurrences and sums to `occurrences`. Weighting a
-        // version split by occurrences would let one looping phone report the
-        // build it happens to be on as the whole of a failure.
-        platforms: num(item.platforms),
-        versions: num(item.versions),
-        tiers: num(item.tiers),
-        occPlatforms: num(item.occPlatforms),
-      });
-    });
-    ExclusiveStartKey = res.LastEvaluatedKey;
-  } while (ExclusiveStartKey && rows.length < FAULT_READ_MAX);
-  rows.sort((a, b) => a.key.localeCompare(b.key));
-  return rows.slice(0, FAULT_READ_MAX);
-};
+const readFaults = (since) => readDayPartition('FAULT', since, (item) => ({
+  key: item.SK,
+  day: item.day || String(item.SK || '').slice(0, 10),
+  tag: item.tag || 'unknown',
+  msg: item.msg || '',
+  fatal: !!item.fatal,
+  // Three numbers, never one. `occurrences` is how many times it happened;
+  // `installs` is install-days, which is as close to "how many phones" as a
+  // system with no identifier can honestly get; `reports` is how many requests
+  // carried them and is diagnostic only.
+  occurrences: Number(item.occurrences) || 0,
+  installs: Number(item.installs) || 0,
+  reports: Number(item.reports) || 0,
+  firstAt: item.firstAt || null,
+  lastAt: item.lastAt || null,
+  // The three splits are install-days and each sums to `installs`;
+  // `occPlatforms` is occurrences and sums to `occurrences`. Weighting a version
+  // split by occurrences would let one looping phone report the build it
+  // happens to be on as the whole of a failure.
+  platforms: numMap(item.platforms),
+  versions: numMap(item.versions),
+  tiers: numMap(item.tiers),
+  occPlatforms: numMap(item.occPlatforms),
+}));
 
 /**
  * Every kind, keyed by route name. Shared with the dashboard API.
@@ -1128,18 +1177,29 @@ const report = async (since, opts = {}) => {
     readFaults(from).catch((err) => {
       // A fault read must never take the counters down with it. This is the
       // newest partition in the table and the only one with no rows at all on a
-      // stage that has never received one.
+      // stage that has never received one. Its coverage says it FAILED, so a
+      // dashboard can draw unknown rather than zero.
       console.error('fault read failed', err);
-      return [];
+      return { rows: [], coverage: failedCoverage() };
     }),
     // Same rule for the same reason: a partition with no rows at all on any
     // stage that has not yet seen an offer fall through.
     readOfferFailures(from).catch((err) => {
       console.error('offer failure read failed', err);
-      return [];
+      return { rows: [], coverage: failedCoverage() };
     }),
   ]);
-  const out = { since: from, faults, offerFailures, ...(opts.compact ? { compact: true } : {}) };
+  // `faults` and `offerFailures` stay bare arrays, the shape every consumer
+  // reads; the coverage records sit beside them for a consumer that knows to
+  // ask whether the array reaches the end of the range.
+  const out = {
+    since: from,
+    faults: faults.rows,
+    faultCoverage: faults.coverage,
+    offerFailures: offerFailures.rows,
+    offerFailureCoverage: offerFailures.coverage,
+    ...(opts.compact ? { compact: true } : {}),
+  };
   REPORT_KINDS.forEach((k, i) => { out[k] = rows[i]; });
   return out;
 };
@@ -1406,46 +1466,24 @@ const bumpOfferFailure = async (day, offer, f, platform, tier, version, nowMs) =
 
 /** Every offer fall-through row from `since` onwards, returned under
  *  `offerFailures` on the report. */
-const readOfferFailures = async (since) => {
-  const rows = [];
-  let ExclusiveStartKey;
-  do {
-    // eslint-disable-next-line no-await-in-loop
-    const res = await ddb.send(new QueryCommand({
-      TableName: TABLE,
-      KeyConditionExpression: 'PK = :pk AND SK >= :since',
-      ExpressionAttributeValues: { ':pk': 'OFFERFAIL', ':since': since },
-      ExclusiveStartKey,
-    }));
-    (res.Items || []).forEach((item) => {
-      const num = (m) => Object.keys(m || {}).reduce((a, k) => {
-        a[k] = Number(m[k]) || 0;
-        return a;
-      }, {});
-      rows.push({
-        key: item.SK,
-        day: item.day || String(item.SK || '').slice(0, 10),
-        offer: item.offer || null,
-        offerName: OFFERS[item.offer] || null,
-        outcome: item.outcome || 'unknown',
-        code: item.code || null,
-        response: typeof item.response === 'number' ? item.response : null,
-        sub: item.sub || null,
-        msg: item.msg || '',
-        attempts: Number(item.attempts) || 0,
-        installs: Number(item.installs) || 0,
-        firstAt: item.firstAt || null,
-        lastAt: item.lastAt || null,
-        platforms: num(item.platforms),
-        versions: num(item.versions),
-        tiers: num(item.tiers),
-      });
-    });
-    ExclusiveStartKey = res.LastEvaluatedKey;
-  } while (ExclusiveStartKey && rows.length < FAULT_READ_MAX);
-  rows.sort((a, b) => a.key.localeCompare(b.key));
-  return rows.slice(0, FAULT_READ_MAX);
-};
+const readOfferFailures = (since) => readDayPartition('OFFERFAIL', since, (item) => ({
+  key: item.SK,
+  day: item.day || String(item.SK || '').slice(0, 10),
+  offer: item.offer || null,
+  offerName: OFFERS[item.offer] || null,
+  outcome: item.outcome || 'unknown',
+  code: item.code || null,
+  response: typeof item.response === 'number' ? item.response : null,
+  sub: item.sub || null,
+  msg: item.msg || '',
+  attempts: Number(item.attempts) || 0,
+  installs: Number(item.installs) || 0,
+  firstAt: item.firstAt || null,
+  lastAt: item.lastAt || null,
+  platforms: numMap(item.platforms),
+  versions: numMap(item.versions),
+  tiers: numMap(item.tiers),
+}));
 
 const handleOfferFailure = async (event) => {
   if (event?.requestContext?.http?.method !== 'POST') return noContent;
@@ -1676,6 +1714,6 @@ const handler = async (event) => {
 module.exports = {
   handler, gzipReport, decodeCohort, cohortKey, buildKey, hourKey, easternDay, report, ALPHABET, KINDS,
   LOGS, FEATURES, FINDINGS, REPORTS, PLANS, READING_TYPES, MORNING_PROMPT, STRAP_CARD, DOORS,
-  redactFault, safeTag, faultKey, hash8, FAULT_MSG_MAX, FAULT_TTL_DAYS, FAULT_MAX_N,
+  redactFault, safeTag, faultKey, hash8, FAULT_MSG_MAX, FAULT_TTL_DAYS, FAULT_MAX_N, FAULT_READ_MAX,
   readOfferFailure, offerFailKey, OUTCOMES, OFFER_FAIL_TTL_DAYS,
 };
