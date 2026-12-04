@@ -2465,6 +2465,58 @@ window.Analytics = (function () {
   }
 
   /**
+   * HOW FAR the fault rows in this report reach, so a day the read never
+   * returned is drawn as UNKNOWN and never as "nothing failed".
+   *
+   * The server's fault read used to run oldest-first and stop at 4,000 rows, so
+   * a 400-day report silently ended around Nov 20 and the Failures tab drew
+   * 0 crashes for every day after it. A report from a server that knows says so
+   * itself (`faultCoverage`: newest-first, with `truncated` meaning OLDER days
+   * are missing, or `failed`); one that does not is judged by its rows: when
+   * they stop short of the range end, or there are exactly the old cap of them,
+   * every day after the newest row is unknown.
+   *
+   * Returns { reason, firstKnown, lastKnown, source }. `reason` is null when
+   * the read is complete; otherwise 'failed', 'truncated' (server), 'cap' or
+   * 'stale' (client heuristic). An empty fault list with no server flag claims
+   * nothing: it is a stage that has never received a fault as often as not.
+   */
+  var FAULT_READ_CAP = 4000;
+  function faultCoverage(report, to) {
+    var srv = report && report.faultCoverage;
+    if (srv && typeof srv === 'object') {
+      if (srv.failed) return { reason: 'failed', firstKnown: null, lastKnown: null, source: 'server' };
+      if (srv.truncated && srv.oldestDay) {
+        return { reason: 'truncated', firstKnown: srv.oldestDay, lastKnown: null, source: 'server', rows: srv.rows };
+      }
+      return { reason: null, firstKnown: null, lastKnown: null, source: 'server' };
+    }
+    var list = (report && report.faults) || [];
+    if (!list.length) return { reason: null, firstKnown: null, lastKnown: null, source: 'none' };
+    var newest = null;
+    list.forEach(function (raw) {
+      var d = raw && (raw.day || String(raw.key || '').slice(0, 10));
+      if (d && (!newest || d > newest)) newest = d;
+    });
+    if (list.length >= FAULT_READ_CAP) {
+      return { reason: 'cap', firstKnown: null, lastKnown: newest, source: 'client', rows: list.length };
+    }
+    if (to && newest && newest < to) {
+      return { reason: 'stale', firstKnown: null, lastKnown: newest, source: 'client', rows: list.length };
+    }
+    return { reason: null, firstKnown: null, lastKnown: null, source: 'client' };
+  }
+
+  /** Was the fault read for `day` actually returned? */
+  function faultDayKnown(cov, day) {
+    if (!cov || !cov.reason) return true;
+    if (cov.reason === 'failed') return false;
+    if (cov.firstKnown && day < cov.firstKnown) return false;
+    if (cov.lastKnown && day > cov.lastKnown) return false;
+    return true;
+  }
+
+  /**
    * Every fault in the range, grouped by SIGNATURE — the same failure at the
    * same call site, however many days it spanned.
    *
@@ -2754,7 +2806,7 @@ window.Analytics = (function () {
     offerDay: offerDay, offerDays: offerDays, errorInstalls: errorInstalls,
 
     // faults — not a counter; see the block above `export`
-    faultGroups: faultGroups, faultsOn: faultsOn, faultSummary: faultSummary, faultLaunch: faultLaunch,
+    faultGroups: faultGroups, faultsOn: faultsOn, faultCoverage: faultCoverage, faultDayKnown: faultDayKnown, FAULT_READ_CAP: FAULT_READ_CAP, faultSummary: faultSummary, faultLaunch: faultLaunch,
     faultDay: faultDay, faultDaysOver: faultDaysOver, crashesOn: crashesOn,
     faultTopVersion: faultTopVersion, faultIntensity: faultIntensity,
 

@@ -1142,7 +1142,7 @@
           <button data-v="mbp" aria-pressed="false">Morning card</button>
           <button data-v="stp" aria-pressed="false">Strap card</button>
           <button data-v="rvw" aria-pressed="false">Review asks</button>
-          <button data-v="err" aria-pressed="false">Failures</button>
+          <button data-v="err" aria-pressed="false">First failures</button>
         </div>
         <button class="btn sm" id="pgRawExport">Export CSV</button></header>
       <p class="hint">One row per <b>(route, arrival day, cohort key)</b> — which is exactly how the counter stores it, so nothing here is derived. <b>Arrived</b> is the day the server stamped; <b>cohort</b> is the day that install first ran, carried in the request path. <b>Age</b> is the gap between them, so an open ping at age 0 is a first run and a subscribe at age 20 is someone who paid three weeks in. The counter carries no device id and no body, which is why a row is a count and never a list of people. The range and platform filters above apply; <b>unknown</b> platform means a build that shipped before the store marker existed.</p>

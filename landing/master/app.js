@@ -4460,7 +4460,7 @@
     var err = A.errorInstalls(ix, days);
     var errRow = !err.available ? '' :
       '<div><span>Installs reporting a first failure</span><b>' + fmtInt(err.installs) + '</b>' +
-      '<span class="note">once per install, ever · what broke is in <b>Failures</b></span></div>';
+      '<span class="note">once per install, ever · not crashes · what broke is in <b>Failures</b></span></div>';
 
     document.getElementById('pgEventNote').innerHTML =
       (rows || errRow ? '<div class="mini-rows">' + rows + errRow + '</div>' : '') +
@@ -4626,11 +4626,19 @@
 
   function renderFaultUsage(ix, days, r) {
     var day = ix.last;
-    var crashOn = function (d) { return A.crashesOn(pings.report, pingPlatform(), d); };
-    var faultOn = function (d) { return A.faultsOn(pings.report, pingPlatform(), d); };
+    /* A day the fault read never returned is UNKNOWN: `null` drops it from
+       every delta and chart rather than counting it as a perfect day. */
+    var cov = A.faultCoverage(pings.report, days.length ? days[days.length - 1] : day);
+    var gap = faultGap(cov, days);
+    var known = function (d) { return A.faultDayKnown(cov, d); };
+    var crashOn = function (d) { return known(d) ? A.crashesOn(pings.report, pingPlatform(), d) : null; };
+    var faultOn = function (d) { return known(d) ? A.faultsOn(pings.report, pingPlatform(), d) : null; };
     var today = A.faultDay(pings.report, pingPlatform(), day);
-    var over = A.faultDaysOver(pings.report, pingPlatform(), days);
+    var over = A.faultDaysOver(pings.report, pingPlatform(), days.filter(known));
     var actives = A.activeOn(ix, day);
+    var dayKnown = known(day);
+    var partial = faultPartialNote(cov, gap);
+    var unread = 'not loaded — unknown, not zero';
 
     /* The store split, always drawn from the day's or range's own map so a
        platform filter narrows it rather than leaving a total under one store's
@@ -4651,7 +4659,7 @@
     }
 
     document.getElementById('pgFaultTiles').innerHTML = [
-      tile({
+      !dayKnown ? tile({ label: 'Crashes on ' + labelDay(day), value: NOT_LOADED, meta: unread }) : tile({
         label: 'Crashes on ' + labelDay(day),
         value: fmtInt(today.crashInstalls),
         color: today.crashInstalls ? COLOR.red : COLOR.muted,
@@ -4666,7 +4674,7 @@
         invertDelta: true,
         deltas: dayDeltas(day, days, crashOn)
       }),
-      tile({
+      !dayKnown ? tile({ label: 'Failures on ' + labelDay(day), value: NOT_LOADED, meta: unread }) : tile({
         label: 'Failures on ' + labelDay(day),
         value: fmtInt(today.installs),
         color: today.installs ? COLOR.gold : COLOR.muted,
@@ -4678,26 +4686,26 @@
         invertDelta: true,
         deltas: dayDeltas(day, days, faultOn)
       }),
-      tile({
+      gap.all ? tile({ label: 'Crashes in range', value: NOT_LOADED, meta: unread }) : tile({
         label: 'Crashes in range',
         value: fmtInt(over.crashInstalls),
         color: over.crashInstalls ? COLOR.red : COLOR.muted,
-        meta: over.crashInstalls
+        meta: partial + (over.crashInstalls
           ? fmtInt(over.crashOccurrences) + ' time' + (over.crashOccurrences === 1 ? '' : 's') +
             ' over ' + fmtInt(days.length) + ' day' + (days.length === 1 ? '' : 's')
-          : 'no uncaught failure in this range',
+          : 'no uncaught failure in this range'),
         split: split(over.crashPlatforms),
         invertDelta: true,
         delta: rangeDelta(ix, days, crashOn)
       }),
-      tile({
+      gap.all ? tile({ label: 'Failures in range', value: NOT_LOADED, meta: unread }) : tile({
         label: 'Failures in range',
         value: fmtInt(over.installs),
         color: over.installs ? COLOR.gold : COLOR.muted,
-        meta: over.installs
+        meta: partial + (over.installs
           ? fmtInt(over.occurrences) + ' time' + (over.occurrences === 1 ? '' : 's') +
             ' over ' + fmtInt(days.length) + ' day' + (days.length === 1 ? '' : 's')
-          : 'nothing reported in this range',
+          : 'nothing reported in this range'),
         split: split(over.platforms),
         invertDelta: true,
         delta: rangeDelta(ix, days, faultOn)
@@ -4706,9 +4714,11 @@
 
     var headNote = document.getElementById('pgFaultHeadNote');
     if (headNote) {
-      headNote.textContent = over.installs
-        ? 'Install-days, not phones · what broke is in Failures'
-        : 'Nothing reported in this range';
+      headNote.textContent = gap.some
+        ? faultGapText(cov, gap)
+        : over.installs
+          ? 'Install-days, not phones · what broke is in Failures'
+          : 'Nothing reported in this range';
     }
 
     /* Stacked by store, because a failure on one platform and not the other is
@@ -4718,21 +4728,21 @@
        is why the note below states the range it covers. */
     function daily(hostId, pick, empty) {
       var per = days.map(function (d) {
-        return A.faultDay(pings.report, pingPlatform(), d)[pick];
+        return known(d) ? A.faultDay(pings.report, pingPlatform(), d)[pick] : null;
       });
       var totals = { I: 0, A: 0, U: 0 };
       per.forEach(function (m) {
+        if (!m) return;
         totals.I += m.I || 0; totals.A += m.A || 0; totals.U += m.U || 0;
       });
+      var val = function (k) { return function (m) { return m ? m[k] || 0 : null; }; };
       var series = [
-        { key: 'I', name: 'iOS', color: ENTITY.ios, type: 'area',
-          values: per.map(function (m) { return m.I || 0; }) },
-        { key: 'A', name: 'Android', color: ENTITY.android, type: 'area',
-          values: per.map(function (m) { return m.A || 0; }) }
+        { key: 'I', name: 'iOS', color: ENTITY.ios, type: 'area', values: per.map(val('I')) },
+        { key: 'A', name: 'Android', color: ENTITY.android, type: 'area', values: per.map(val('A')) }
       ];
       if (totals.U) {
         series.push({ key: 'U', name: 'No store recorded', color: COLOR.muted, type: 'area',
-          values: per.map(function (m) { return m.U || 0; }) });
+          values: per.map(val('U')) });
       }
       drawChart(hostId, {
         x: days.map(dayX), stacked: true, height: 240, format: fmtInt, xLabel: 'Day',
@@ -4741,6 +4751,7 @@
            is not a rate: ten on a day with ten actives is a broken release and
            ten on a day with a thousand is background. */
         tooltipNote: function (i) {
+          if (!per[i]) return 'fault data not loaded for this day';
           var act = A.activeOn(ix, days[i]);
           var n = (per[i].I || 0) + (per[i].A || 0) + (per[i].U || 0);
           return act ? fmtPct((n / act) * 100) + ' of the ' + fmtInt(act) + ' in the app'
@@ -4749,8 +4760,8 @@
       });
     }
 
-    daily('pgCrashDaily', 'crashPlatforms', 'No crashes in this range.');
-    daily('pgFaultDaily', 'platforms', 'No failures reported in this range.');
+    daily('pgCrashDaily', 'crashPlatforms', gap.all ? 'Fault data not loaded for this range.' : 'No crashes in this range.');
+    daily('pgFaultDaily', 'platforms', gap.all ? 'Fault data not loaded for this range.' : 'No failures reported in this range.');
 
     /* The one sentence each chart cannot draw: how much of it is one store.
        A split that is 90% Android on an even userbase is the finding, and it
@@ -10098,6 +10109,58 @@
 
   var FLT_MAX_ROWS = 300;
 
+  /* ---- fault coverage: unknown is not zero ----
+
+     The fault read can stop short of the range (the server's old 4,000-row
+     cap kept the OLDEST rows, so every day after about Nov 20 came back
+     empty), and an empty day is exactly what a perfect day looks like. Every
+     fault-fed number below asks `faultKnown` first and draws "–" / "not
+     loaded" for a day the read never returned. analytics.faultCoverage
+     prefers the server's own `faultCoverage` record and falls back to judging
+     the rows. */
+  function faultCov(r) { return A.faultCoverage(pings.report, r && r.to); }
+
+  function faultGap(cov, days) {
+    var unknown = (days || []).filter(function (d) { return !A.faultDayKnown(cov, d); });
+    return { unknown: unknown, all: !!days && days.length > 0 && unknown.length === days.length,
+      some: unknown.length > 0 };
+  }
+
+  /** The sentence that says WHICH days are missing and why. Empty when every
+   *  day in view was read. */
+  function faultGapText(cov, gap) {
+    if (!gap.some) return '';
+    var why = cov.reason === 'cap' ? 'the ' + fmtInt(A.FAULT_READ_CAP) + '-row read cap'
+      : cov.reason === 'truncated' ? 'the server\'s ' + fmtInt(cov.rows || 0) + '-row read limit'
+      : cov.reason === 'failed' ? 'the server\'s fault read failed'
+      : 'no fault rows arrived after that day';
+    if (cov.reason === 'failed') {
+      return 'Fault data not loaded for this range: ' + why + '. This is unknown, not zero.';
+    }
+    if (cov.firstKnown) {
+      return 'Fault data not loaded before ' + labelDay(cov.firstKnown) + ': ' + why + '. This is unknown, not zero.';
+    }
+    return 'Fault data not loaded after ' + labelDay(cov.lastKnown) + ': ' + why + '. This is unknown, not zero.';
+  }
+
+  function faultGapHTML(cov, gap) {
+    var t = faultGapText(cov, gap);
+    if (!t) return '';
+    return '<div class="card warn-note" style="margin-bottom:14px"><p><b>' + esc(t) + '</b></p>' +
+      '<p class="hint">' + fmtInt(gap.unknown.length) + ' of the days in this range ' +
+      (gap.unknown.length === 1 ? 'is' : 'are') + ' drawn as “–” rather than as a quiet day.</p></div>';
+  }
+
+  /** The part of a range that WAS read, for a tile's meta line. */
+  function faultPartialNote(cov, gap) {
+    if (!gap.some || gap.all) return '';
+    if (cov.firstKnown) return 'only from ' + labelDay(cov.firstKnown) + ' · ';
+    if (cov.lastKnown) return 'only through ' + labelDay(cov.lastKnown) + ' · ';
+    return '';
+  }
+
+  var NOT_LOADED = '<span class="na">–</span>';
+
   /** The signatures in view, after the sort control. Grouping and the platform
    *  filter are analytics' job; this only reorders. */
   function faultRows(r) {
@@ -10135,9 +10198,11 @@
     return groups;
   }
 
-  function faultTiles(groups, r, ix) {
+  function faultTiles(groups, r, ix, cov, gap) {
     var last = r && r.to;
     var s = A.faultSummary(groups, last);
+    var lastKnown = !last || A.faultDayKnown(cov, last);
+    var partial = faultPartialNote(cov, gap);
     /* Against the people who were in the app, because a count of failures is
        not a rate. The denominator is the same `open` counter every other rate
        on this dashboard uses, so this number is comparable with them — which is
@@ -10145,16 +10210,19 @@
        contribute hundreds of the latter, and the ratio would exceed 100%. */
     var actives = ix && last ? A.activeOn(ix, last) : 0;
     var todayFaults = A.faultsOn(pings.report, pingPlatform(), last);
+    /* A tile over a day or a range the read never returned is "–", never 0:
+       a quiet day and an unread one look identical as a number. */
+    var unread = 'not loaded — unknown, not zero';
 
     document.getElementById('fltTiles').innerHTML = [
-      tile({
+      gap.all ? tile({ label: 'Distinct failures', value: NOT_LOADED, meta: unread }) : tile({
         label: 'Distinct failures', value: fmtInt(s.signatures),
-        meta: s.signatures ? fmtInt(s.occurrences) + ' time'
+        meta: partial + (s.signatures ? fmtInt(s.occurrences) + ' time'
           + (s.occurrences === 1 ? '' : 's') + ', across ' + fmtInt(s.installDays)
           + ' install-day' + (s.installDays === 1 ? '' : 's')
-          : 'nothing reported in this range'
+          : 'nothing reported in this range')
       }),
-      tile({
+      !lastKnown ? tile({ label: 'New on ' + labelDay(last), value: NOT_LOADED, meta: unread }) : tile({
         label: 'New on ' + (last ? labelDay(last) : 'the last day'),
         value: fmtInt(s.fresh), color: s.fresh ? COLOR.red : COLOR.muted,
         /* The number worth alerting on. Forty known failures is a backlog;
@@ -10162,20 +10230,20 @@
            is a release going wrong, and a total cannot tell them apart. */
         meta: 'first seen that day'
       }),
-      tile({
+      !lastKnown ? tile({ label: 'Still happening', value: NOT_LOADED, meta: unread }) : tile({
         label: 'Still happening', value: fmtInt(s.live),
         meta: last ? 'reported on ' + labelDay(last) : ''
       }),
-      tile({
+      gap.all ? tile({ label: 'Crashes', value: NOT_LOADED, meta: unread }) : tile({
         label: 'Crashes', value: fmtInt(s.fatal),
         color: s.fatal ? COLOR.red : COLOR.muted,
         /* A fatal reached the global handler rather than a catch block, so it
            took the app down in front of somebody. It is a different severity
            from a swallowed error and is never pooled with one. */
-        meta: 'uncaught — the app went down'
+        meta: partial + 'uncaught — the app went down'
           + (s.bgFatal ? ' · ' + fmtInt(s.bgFatal) + ' in a background launch' : '')
       }),
-      tile({
+      !lastKnown ? tile({ label: 'Failing installs on ' + labelDay(last), value: NOT_LOADED, meta: unread }) : tile({
         label: 'Failing installs on ' + (last ? labelDay(last) : 'the last day'),
         value: fmtInt(todayFaults),
         meta: actives ? fmtPct((todayFaults / actives) * 100) + ' of the ' + fmtInt(actives)
@@ -10204,8 +10272,13 @@
     var r = ix.days && ix.days.length ? pingRange(ix) : null;
     var days = r ? A.range(r.from, r.to) : [];
     var groups = faultRows(r);
+    var cov = faultCov(r);
+    var gap = faultGap(cov, days);
+    document.getElementById('fltStatus').innerHTML = pingStatusHTML() + faultGapHTML(cov, gap);
+    retry = document.getElementById('pgRetry');
+    if (retry) retry.addEventListener('click', function () { pingLoad(true); });
 
-    faultTiles(groups, r, ix);
+    faultTiles(groups, r, ix, cov, gap);
 
     /* Failures beside opens. Two axes would be a lie of scale here — the whole
        point is that one line is normally a rounding error against the other,
@@ -10219,13 +10292,23 @@
         },
         {
           key: 'fault', name: 'Reported a failure', color: COLOR.red, type: 'line',
-          values: days.map(function (d) { return A.faultsOn(pings.report, pingPlatform(), d); })
+          values: days.map(function (d) {
+            return A.faultDayKnown(cov, d) ? A.faultsOn(pings.report, pingPlatform(), d) : null;
+          })
         }
       ],
-      emptyText: 'No failures reported in this range.'
+      emptyText: gap.all ? 'Fault data not loaded for this range.' : 'No failures reported in this range.'
     });
 
     var shown = groups.slice(0, FLT_MAX_ROWS);
+    if (!shown.length && gap.some) {
+      /* Nothing in the rows is not "nothing failed" when some of the range was
+         never read: say which, rather than the reassuring empty state. */
+      document.getElementById('fltTable').innerHTML = '<div class="empty">' +
+        (gap.all ? 'Fault data not loaded for this range, so this list is unknown, not empty.'
+          : 'Nothing in the days that were read. ' + esc(faultGapText(cov, gap))) + '</div>';
+      return;
+    }
     if (!shown.length) {
       document.getElementById('fltTable').innerHTML =
         '<div class="empty">' + (pingUI.fltSort === 'new'
@@ -10322,7 +10405,10 @@
     { key: 'not', label: 'Notification', color: COLOR.s4, note: 'turned one on that day' },
     { key: 'pot', label: 'POTS', color: COLOR.s3, note: 'a POTS capture finished' },
     { key: 'see', label: 'View', color: COLOR.s7, note: 'opened a gated view' },
-    { key: 'err', label: 'Failure', color: COLOR.red, note: 'once per install, ever' },
+    /* NOT the fault log: `/ping/err` fires once per install EVER, on the
+       first logged error of any kind, and carries no tag. Labelled so that
+       a count here can never be read as crashes. */
+    { key: 'err', label: 'First failure (once per install, ever)', color: COLOR.red, note: 'once per install, ever — not crashes; the fault log is the Failures tab' },
     { key: 'osh', label: 'Offer shown', color: ENTITY.sales, note: 'an offer was shown' },
     { key: 'odm', label: 'Offer dismissed', color: COLOR.muted, note: 'and turned down' },
     { key: 'oac', label: 'Offer accepted', color: COLOR.green, note: 'buy button tapped' },
@@ -10548,9 +10634,15 @@
     ].join('');
 
     var host = document.getElementById('pgRawTable');
+    /* The err route sits one tab away from the fault log and is easy to read
+       as crashes. Said wherever its rows (or its filter) are on screen. */
+    var errHint = pingUI.rawKind === 'err' || rows.some(function (x) { return x.kind === 'err'; })
+      ? '<p class="hint" style="margin-top:8px"><b>First failure</b> fires once per install, ever. ' +
+        'This route is not the fault log. Crashes and what broke are on the Failures tab.</p>'
+      : '';
     if (!rows.length) {
       host.innerHTML = '<div class="empty">No pings in this range' +
-        (state.platform === 'ios' || state.platform === 'android' ? ' for this platform' : '') + '.</div>';
+        (state.platform === 'ios' || state.platform === 'android' ? ' for this platform' : '') + '.</div>' + errHint;
       return;
     }
 
@@ -10605,7 +10697,7 @@
       (rows.length > CAP
         ? '<p class="hint" style="margin-top:8px">Showing the ' + fmtInt(CAP) + ' most recent of ' +
           fmtInt(rows.length) + ' rows. Narrow the range, or export the CSV for all of them.</p>'
-        : '');
+        : '') + errHint;
 
     host.querySelectorAll('[data-ping-sale]').forEach(function (b) {
       b.addEventListener('click', function () { recordSaleFromPing(shown[+b.dataset.pingSale]); });
