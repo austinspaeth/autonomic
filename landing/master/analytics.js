@@ -204,7 +204,13 @@ window.Analytics = (function () {
   var NOTIFY_NAME = { M: 'Morning reminder', C: 'Crash warning', P: 'Pacing alerts' };
   var POTS_NAME = { T: 'Stand test', E: 'Episode' };
   var VIEW_NAME = { I: 'Insights', P: 'Progress', B: 'Pacing budget (locked)' };
-  var OFFER_NAME = { A: 'Half-off annual', F: 'Founding member', H: 'Black Friday' };
+  /* `A` sells the founder-price year now (it once sold a half-price one), and
+     `H` is the dated holiday card. The stored slugs are unchanged; only what a
+     reader sees is. */
+  var OFFER_NAME = { A: 'Annual offer (founder price)', F: 'Founding member', H: 'Holiday offer' };
+  /* The OFL route's wider alphabet: the offer cards plus `P`, a purchase that
+     fell through from the ordinary paywall (no `oac` to divide it by). */
+  var OFFER_FAIL_NAME = { A: OFFER_NAME.A, F: OFFER_NAME.F, H: OFFER_NAME.H, P: 'Paywall' };
   var LOG_NAME = {
     S: 'Sleep', A: 'Activity', M: 'Med or supplement', Y: 'Symptom',
     W: 'Water', B: 'Bowel movement', P: 'Blood pressure', R: 'Resting heart rate'
@@ -2465,6 +2471,67 @@ window.Analytics = (function () {
   }
 
   /**
+   * Purchases that did not become a subscription, per DOOR, by OUTCOME.
+   *
+   * Read off `report.offerFailures` (one row per day, door, outcome and
+   * error signature; `attempts` is buy taps and the platform split sums to it).
+   * The five outcomes the client reports are kept apart, because they are
+   * different stories: `cancelled` is a person closing the store sheet, not a
+   * failure; `failed` is the store saying no, with a code; `pending` is a
+   * payment that may still clear; `unstarted` never reached the store; and
+   * `timeout` got no answer in two minutes. An outcome from a newer client is
+   * `unknown`, never folded into one of the five.
+   *
+   * The platform filter narrows `attempts` through the split. Install-days are
+   * not split by platform, so they are only summed unfiltered (null otherwise).
+   */
+  var OFFER_FAIL_OUTCOMES = ['cancelled', 'failed', 'pending', 'unstarted', 'timeout', 'unknown'];
+  var OFFER_FAIL_ORDER = ['P', 'A', 'F', 'H'];
+  function offerFailureCode(r) {
+    if (r.code) return r.code;
+    if (r.response !== null && r.response !== undefined) return 'Play response ' + r.response + (r.sub ? ' (' + r.sub + ')' : '');
+    if (r.sub) return r.sub;
+    return 'no code';
+  }
+  function offerFailureBreakdown(report, platform, from, to) {
+    var only = platformFilter(platform);
+    var by = {};
+    ((report && report.offerFailures) || []).forEach(function (r) {
+      if (!r || !r.day) return;
+      if (from && r.day < from) return;
+      if (to && r.day > to) return;
+      var n = only ? splitTotal(r.platforms, only) : (Number(r.attempts) || 0);
+      if (!n) return;
+      var L = r.offer || '?';
+      var g = by[L];
+      if (!g) {
+        g = by[L] = { slot: L, name: OFFER_FAIL_NAME[L] || 'Unknown door (' + L + ')',
+          attempts: 0, installs: only ? null : 0, outcomes: {}, codes: [] , _codes: {} };
+      }
+      g.attempts += n;
+      if (!only) g.installs += Number(r.installs) || 0;
+      var o = OFFER_FAIL_OUTCOMES.indexOf(r.outcome) >= 0 ? r.outcome : 'unknown';
+      g.outcomes[o] = (g.outcomes[o] || 0) + n;
+      if (o === 'failed') {
+        var c = offerFailureCode(r);
+        g._codes[c] = (g._codes[c] || 0) + n;
+      }
+    });
+    return Object.keys(by).map(function (k) {
+      var g = by[k];
+      g.codes = Object.keys(g._codes).map(function (c) { return { code: c, attempts: g._codes[c] }; })
+        .sort(function (a, b) { return b.attempts - a.attempts || (a.code < b.code ? -1 : 1); });
+      delete g._codes;
+      return g;
+    }).sort(function (a, b) {
+      var ia = OFFER_FAIL_ORDER.indexOf(a.slot), ib = OFFER_FAIL_ORDER.indexOf(b.slot);
+      if (ia < 0) ia = 99;
+      if (ib < 0) ib = 99;
+      return ia - ib || (a.slot < b.slot ? -1 : 1);
+    });
+  }
+
+  /**
    * HOW FAR the fault rows in this report reach, so a day the read never
    * returned is drawn as UNKNOWN and never as "nothing failed".
    *
@@ -2806,6 +2873,7 @@ window.Analytics = (function () {
     offerDay: offerDay, offerDays: offerDays, errorInstalls: errorInstalls,
 
     // faults — not a counter; see the block above `export`
+    offerFailureBreakdown: offerFailureBreakdown, OFFER_FAIL_OUTCOMES: OFFER_FAIL_OUTCOMES, OFFER_FAIL_NAME: OFFER_FAIL_NAME,
     faultGroups: faultGroups, faultsOn: faultsOn, faultCoverage: faultCoverage, faultDayKnown: faultDayKnown, FAULT_READ_CAP: FAULT_READ_CAP, faultSummary: faultSummary, faultLaunch: faultLaunch,
     faultDay: faultDay, faultDaysOver: faultDaysOver, crashesOn: crashesOn,
     faultTopVersion: faultTopVersion, faultIntensity: faultIntensity,

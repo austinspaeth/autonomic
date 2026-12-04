@@ -4219,9 +4219,53 @@
     ].join('');
   }
 
+  /**
+   * Purchases that did not complete, per door and per outcome (POST /ping/ofl).
+   *
+   * The five outcomes are never pooled into one "incomplete": a cancel is the
+   * person closing the store sheet, a failure is the store saying no (with its
+   * code), and pending / unstarted / timeout are three different silences. The
+   * paywall (`P`) is a door with no `oac` behind it, so it has no rate here,
+   * only counts; its denominator is the paywall counter above.
+   */
+  function renderOfferFailures(days) {
+    var host = document.getElementById('pgOfferFails');
+    if (!host) return;
+    var from = days.length ? days[0] : null, to = days.length ? days[days.length - 1] : null;
+    var groups = A.offerFailureBreakdown(pings.report, pingPlatform(), from, to);
+    var cov = (pings.report && pings.report.offerFailureCoverage) || null;
+    var covNote = !cov ? ''
+      : cov.failed ? '<p class="note warn-small">The server\'s read of these rows failed, so this list is unknown, not empty.</p>'
+      : cov.truncated && cov.oldestDay && from && from < cov.oldestDay
+        ? '<p class="note warn-small">Rows before ' + esc(labelDay(cov.oldestDay)) + ' were not loaded (the server\'s read limit). Unknown, not zero.</p>'
+        : '';
+    var head = '<div class="sub-head" style="margin-top:16px"><h3>Purchases that did not complete</h3></div>';
+    var hint = '<p class="hint" style="margin:8px 0 0">Every buy tap, on an offer card or the paywall, that did not become a ' +
+      'subscription, by what happened. <b>Cancelled</b> is the person closing the store sheet, not a failure; ' +
+      '<b>failed</b> is the store saying no, with its error code; <b>pending</b> may still clear; <b>unstarted</b> never ' +
+      'reached the store; <b>timeout</b> got no answer in two minutes. Counts are buy taps. The paywall has no offer ' +
+      'accept to divide by, and its failures were refused by the server until the fix that started storing them, so ' +
+      'it has no rows before that.</p>';
+    if (!groups.length) {
+      host.innerHTML = head + '<p class="note">No incomplete purchases reported in this range.</p>' + covNote + hint;
+      return;
+    }
+    host.innerHTML = head + '<div class="mini-rows">' + groups.map(function (g) {
+      var parts = A.OFFER_FAIL_OUTCOMES.filter(function (o) { return g.outcomes[o]; }).map(function (o) {
+        return fmtInt(g.outcomes[o]) + ' ' + o;
+      });
+      var codes = g.codes.slice(0, 3).map(function (c) { return esc(c.code) + ' ' + fmtInt(c.attempts); });
+      return '<div><span>' + esc(g.name) + '</span><b>' + fmtInt(g.attempts) + '</b>' +
+        '<span class="note">' + parts.join(' · ') +
+        (g.installs !== null ? ' · ' + fmtInt(g.installs) + ' install-day' + (g.installs === 1 ? '' : 's') : '') +
+        (codes.length ? '<br>top errors: ' + codes.join(', ') : '') + '</span></div>';
+    }).join('') + '</div>' + covNote + hint;
+  }
+
   function renderOffers(ix, days) {
-    var letters = ['A', 'F'].filter(function (k) { return A.slotOver(ix, 'osh', days, k) > 0; });
+    var letters = ['A', 'F', 'H'].filter(function (k) { return A.slotOver(ix, 'osh', days, k) > 0; });
     renderOfferTiles(ix, days);
+    renderOfferFailures(days);
 
     /* WHAT HAPPENED, per day, rather than how many cards were raised. The three
        bands sum to the day's shows, so the stack's height is still the old

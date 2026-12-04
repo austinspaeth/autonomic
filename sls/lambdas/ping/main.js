@@ -1470,7 +1470,7 @@ const readOfferFailures = (since) => readDayPartition('OFFERFAIL', since, (item)
   key: item.SK,
   day: item.day || String(item.SK || '').slice(0, 10),
   offer: item.offer || null,
-  offerName: OFFERS[item.offer] || null,
+  offerName: OFFER_FAILS[item.offer] || null,
   outcome: item.outcome || 'unknown',
   code: item.code || null,
   response: typeof item.response === 'number' ? item.response : null,
@@ -1490,8 +1490,11 @@ const handleOfferFailure = async (event) => {
   const decoded = decodeCohort(event?.pathParameters?.cohort);
   if (!decoded) return noContent;
   const { iso: cohort, platform, slot, tier, version } = decoded;
-  // A fall-through that names no offer belongs to nobody's funnel.
-  if (!OFFERS[slot]) return noContent;
+  // A fall-through that names no door belongs to nobody's funnel. The check is
+  // the FAILURE route's alphabet (the offers plus `P`, the ordinary paywall),
+  // not the offer cards': checking OFFERS refused every paywall failure the
+  // client has sent since Sep 14 with a 204, and stored none of them.
+  if (!OFFER_FAILS[slot]) return noContent;
 
   const now = Date.now();
   if (cohort < EPOCH) return noContent;

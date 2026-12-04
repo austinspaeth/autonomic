@@ -2302,8 +2302,14 @@ old web app so old `export.json` files import directly.
   carry must exist on the failure route, or an accepted offer could fail into a
   letter that route cannot spell. Unlike every other ping it is QUEUED (`pingOflQueue`) and retried on
   foreground, since `network-error` is a likely reason the purchase failed at
-  all. Read back as `ofl` + `offerFailures` on the report; the dashboard does not
-  draw it yet.
+  all. Read back as `ofl` + `offerFailures` on the report (with
+  `offerFailureCoverage`, as `faults` has `faultCoverage`: both reads run
+  newest-first and say when they were cut). Both dashboards and the phone
+  prompt export draw it per door (`P` Paywall included) by outcome, with the
+  top store codes behind `failed` (`offerFailureBreakdown`, mirrored in
+  landing/master/analytics.js and mobile-dashboard/src/lib/offerFailures.ts).
+  The lambda refused slot `P` with a 204 until Dec 2026, so no paywall row
+  predates that fix.
   **A reading taken on the WRIST fires `cap`, `hrv` and `act` from the RECEIVER
   instead** (`pingWristReading` in `store/ping.ts`, called by
   `lib/watch/receiver.ts` and `lib/garmin/receiver.ts` on a fresh HRV arrival

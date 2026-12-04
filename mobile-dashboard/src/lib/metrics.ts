@@ -9,6 +9,7 @@ import { addDays, dayRange } from './dates';
 import type { Fault, PingKind, PingPlatform, PingReport, PingRow, Sale } from './types';
 import type { Snapshot } from './data';
 import { isFailure } from './usage';
+import { DOOR_OFFER_LABEL } from './offerFailures';
 
 export type Series = { day: string; value: number }[];
 
@@ -231,7 +232,7 @@ export const PLAN: Record<string, string> = { Y: 'Yearly', M: 'Monthly', P: 'Pro
 /** The door a sale came through: a wall, or one of the two offer cards. */
 export const DOOR: Record<string, string> = {
   R: 'Progress range', I: 'Insights', P: 'POTS', B: 'Pacing', O: 'Outlook AI', M: 'Metric AI', N: 'AI report',
-  S: 'Settings upgrade', A: 'Annual offer card', F: 'Founder offer card',
+  S: 'Settings upgrade', ...DOOR_OFFER_LABEL,
 };
 export const WALL: Record<string, string> = {
   R: 'Progress range', I: 'Insights', P: 'POTS', B: 'Pacing', O: 'Outlook AI', M: 'Metric AI', N: 'AI report',

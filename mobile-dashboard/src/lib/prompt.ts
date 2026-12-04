@@ -11,6 +11,7 @@ import type { Snapshot } from './data';
 import { addDays, shortDate } from './dates';
 import { DIG_LINES, DO_LINES, LOG_LINES, type Line } from './lines';
 import { costsBetween, DOOR, faultGroups, PLAN, SENSOR, TIER, WALL } from './metrics';
+import { OFFER_LABEL, offerFailureLines } from './offerFailures';
 import { bookOn, ledger, renewals, summarize as summarizeLedger } from './sales';
 import { buildBase, dayRec, summarize, type StoreBase } from './store';
 import {
@@ -289,14 +290,11 @@ function features(ix: UsageIndex, w: PromptWindow): string {
       ['what', 'install_days'],
       ls.map((l) => [l.label, sumKnown(ix, l.kind, w.days, (d) => (l.L ? slotOn(ix, l.kind, d, l.L) : totalOn(ix, l.kind, d)))] as Cell[]).filter((r) => r[1] !== null),
     );
-  const offers = [
-    ['Half-price annual', 'A'],
-    ['Founding member', 'F'],
-  ].map(([label, L]) => {
+  const offers = (['A', 'F', 'H'] as const).map((L) => [OFFER_LABEL[L], L]).map(([label, L]) => {
     const f = offerFunnel(ix, w.days, L);
     return [label, f.shown, f.accepted, f.dismissed, f.ignored, f.acceptPct] as Cell[];
   });
-  const fails = slotsOver(ix, 'ofl', w.days);
+  const failLines = offerFailureLines(ix.report, w.days);
   const sold = doorsOver(ix, w.days);
   return [
     '## Feature use',
@@ -318,7 +316,7 @@ function features(ix: UsageIndex, w: PromptWindow): string {
     '',
     'Offers the app raised on its own ("accepted" is a tap on the buy button, not a completed purchase):',
     table(['offer', 'shown', 'accepted', 'dismissed', 'ignored', 'accept_pct'], offers),
-    Object.values(fails).some(Boolean) ? `Purchase attempts that did not complete: ${named(fails, { A: 'half-price annual', F: 'founding member', P: 'paywall' })}.` : null,
+    ...(failLines.length ? ['', ...failLines] : []),
   ]
     .filter((x) => x !== null)
     .join('\n');
