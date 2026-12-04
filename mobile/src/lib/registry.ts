@@ -412,7 +412,9 @@ const med = (label: string): TypeDef => ({
   icon: 'pill',
   fields: [
     { type: 'time', key: 'time', label: 'Time' },
-    { type: 'number', key: 'amount', label: 'Amount' },
+    // Optional: a dose is logged from the picker with no amount unless the type
+    // has a default, so an amount can never be what a later edit hinges on.
+    { type: 'number', key: 'amount', label: 'Amount', optional: true },
   ],
 });
 export const MED_TYPES: Record<string, TypeDef> = {
@@ -465,15 +467,15 @@ export const SYMPTOM_TYPES: Record<string, TypeDef> = {
   headache: symptom('Headache'),
   heatIntolerance: symptom('Heat intolerance'),
   highBp: symptom('High BP', [
-    { type: 'number', key: 'sys', label: 'Systolic' },
-    { type: 'number', key: 'dia', label: 'Diastolic' },
+    { type: 'number', key: 'sys', label: 'Systolic', optional: true },
+    { type: 'number', key: 'dia', label: 'Diastolic', optional: true },
     { type: 'time', key: 'time', label: 'Time' },
     { type: 'select', key: 'position', label: 'Position', options: ['Laying', 'Sitting'] },
   ]),
   labileHr: symptom('High HR', [
-    { type: 'number', key: 'hr', label: 'HR', unit: 'bpm' },
+    { type: 'number', key: 'hr', label: 'HR', unit: 'bpm', optional: true },
     { type: 'select', key: 'position', label: 'Position', options: ['Sitting', 'Standing'] },
-    { type: 'number', key: 'hr5', label: 'HR after 5 min rest', unit: 'bpm' },
+    { type: 'number', key: 'hr5', label: 'HR after 5 min rest', unit: 'bpm', optional: true },
     { type: 'time', key: 'time', label: 'Time' },
   ]),
   hives: symptom('Hives / itching'),
@@ -503,7 +505,7 @@ export const SYMPTOM_TYPES: Record<string, TypeDef> = {
   twitching: symptom('Twitching', [
     { type: 'select', key: 'area', label: 'Area of body', options: ['Face', 'Head', 'Neck', 'Chest', 'Shoulders', 'Arms', 'Legs'] },
     { type: 'select', key: 'severity', label: 'Severity', options: ['Minor', 'Severe'] },
-    { type: 'number', key: 'duration', label: 'Duration', unit: 'min' },
+    { type: 'number', key: 'duration', label: 'Duration', unit: 'min', optional: true },
   ]),
 };
 

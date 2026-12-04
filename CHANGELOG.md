@@ -9,6 +9,25 @@ crosses to a new `x.x` (a unit test fails if the shipping minor has no entry).
 
 ## Unreleased
 
+- **A medication logged without a dose could not be edited** (reported by a trial user
+  Nov 21 and again Dec 4). Changing only its Time or Notes and tapping Save did nothing
+  visible: `EntryForm.save` refused any form whose number fields were all empty, Amount
+  was a medication's only number field, and the refusal was a toast drawn under the
+  sheet. New logs never hit it because the picker writes the entry directly, so a dose
+  could be logged but never edited; Health imports with no recorded amount, and High BP,
+  High HR and Twitching (logged from the picker without their numbers), had the same
+  trap. `FieldDef.optional` now covers number fields too: Amount is optional on every
+  medication (the registry, `CUSTOM_FIELDS.meds`, and stamped by `typesFor` so custom
+  medications saved before this are covered with no migration), as are the numbers on
+  those three symptoms. The rule moved to `lib/entryFormSave.ts` (pure + tested): only
+  REQUIRED number fields count, a blood-pressure reading still needs a pressure, and an
+  empty Amount is stored as '' (read as absent everywhere, as a Health import already
+  stores it), never 0. A refused Save is now shown INSIDE the form, in the footer above
+  the button, never as a toast. The tests pin the invariant: every medication and symptom
+  the picker can write saves again from its edit form untouched, and the set of types
+  whose number fields are all optional is exactly the intended one. **JS only**, so it
+  can go out as an OTA update.
+
 - **Period logged before noon never reached Health Connect** (Android, new in 1.40.0;
   `hc.write.menstruationflow` / `hc.write.intermenstrualbleeding` "Record time must not
   be in the future" on the Failures tab). `writeCycleDay` stamps a day's flow at noon so

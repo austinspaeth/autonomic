@@ -86,9 +86,10 @@ import {
   doorCode, easternDay, featureCode, findingCode, logCode, methodCode, morningPromptCode, notifyCode, strapCardCode, reviewCardCode, heardFromCode, offerCode,
   offerFailureBody, pingUrl, planCode, platformCode, readingKindCode, reportCode, resolveCohort, shouldPingDaily,
   surfaceCode, tierCode, type PlanCode,
-  type LogKind, type OfferFailureBody, type PingKind, type PotsCode, type PurchaseOutcome,
+  type LogKind, type PingKind, type PotsCode, type PurchaseOutcome,
   type DoorCode, type HeardFromAnswer, type SlotCode, type SurfaceCode, type ViewCode,
 } from '../lib/ping';
+import { dropConfirmed, holdUntilFor, isHeld, nextReleaseAt, releaseDue, type HeldOfl } from '../lib/offerHold';
 import { cancelCode, type CancelAction, type CancelBody, type CancelReason } from '../lib/cancelSurvey';
 import {
   afterSend, duplicateOf, notePurchase, RESTORE_SETTLE_MS, subscriberStep, TAP_WINDOW_MS, type SubscriberMemory,
@@ -931,7 +932,9 @@ const OFL_MAX_PER_LAUNCH = 12;
 const OFL_QUEUE_MAX = 10;
 let oflCreated = 0;
 
-type QueuedOfl = { id: string; url: string; body: OfferFailureBody };
+/** A queued report. A `timeout` also carries `sku`, `slot` and `holdUntil`
+ *  while it is held (see lib/offerHold.ts). */
+type QueuedOfl = HeldOfl;
 
 function readOflQueue(): QueuedOfl[] {
   try {
@@ -973,13 +976,20 @@ async function post(url: string, body: unknown): Promise<boolean> {
  * the billing library's own enumerations and a redacted message, nothing about
  * the person and nothing from the journal.
  *
- * Wired to `onPurchaseOutcome` in ./iap, and only for attempts an offer card
- * started — the paywall's own buttons carry no origin and are dropped here.
+ * Wired to `onPurchaseOutcome` in ./iap, and only for attempts carrying an
+ * origin (the offer cards and the paywall); anything else is dropped here.
  *
  * Two shapes of count, the same split the fault route makes. EVERY attempt is
  * reported, because a person who is declined three times has told us three
  * things; `d` rides only the first report per offer per Eastern day, so the day
  * counter is a headcount directly comparable with `oac`.
+ *
+ * A `timeout` is HELD in the queue until the buy tap's window
+ * (`TAP_WINDOW_MS`) ends, and withdrawn unsent if the store confirms a purchase
+ * of the tapped SKU inside it (lib/offerHold.ts): a sheet that outlived the
+ * two-minute watchdog — slow Face ID, a bank's SCA page — and then sold was
+ * reported as a fall-through AND as a sale. Its day claim is made on release,
+ * not at creation. Every other outcome is reported as soon as it is known.
  *
  * QUEUED, not fire-and-forget like every other ping. `network-error` is one of
  * the likeliest reasons a purchase fails, and it is the one moment our own
@@ -987,7 +997,9 @@ async function post(url: string, body: unknown): Promise<boolean> {
  * retried on the next foreground. The URL (tier, version) and the day claim are
  * fixed when the attempt ends, not when the report finally lands.
  */
-export function reportOfferOutcome(o: { origin?: string; outcome: PurchaseOutcome; error?: unknown }): void {
+export function reportOfferOutcome(o: {
+  origin?: string; outcome: PurchaseOutcome; error?: unknown; sku?: string; tappedAt?: number;
+}): void {
   if (__DEV__) return;
   if (o.outcome === 'purchased') return;
   const slot = offerCode(o.origin);
@@ -1000,23 +1012,76 @@ export function reportOfferOutcome(o: { origin?: string; outcome: PurchaseOutcom
   oflCreated += 1;
   try {
     const now = Date.now();
+    const url = pingUrl(
+      'ofl', cohortDate(now), platformCode(Platform.OS), slot, tierCode(getTier()), appVersion(),
+    );
+    const id = `${now}-${oflCreated}`;
+    // A timeout is HELD until the buy tap's window ends: a sheet that outlived
+    // the watchdog can still end in a purchase, and a purchase of the same SKU
+    // inside the window withdraws the report (`withdrawHeldTimeouts`). Its day
+    // claim waits for the release, so a withdrawn timeout spends nothing.
+    const holdUntil = o.sku ? holdUntilFor(o.outcome, o.tappedAt) : undefined;
+    if (holdUntil !== undefined && holdUntil > now) {
+      writeOflQueue([
+        ...readOflQueue(),
+        { id, url, body: offerFailureBody(o.outcome, o.error, false), sku: o.sku, slot, holdUntil },
+      ]);
+      armOflRelease();
+      return;
+    }
     const dayKey = `${KEY_LAST_OFL}${slot}`;
     const ownsDay = shouldPingDaily(read(dayKey), now);
     // Claimed at creation rather than on delivery: the queue is what delivers
     // it, and claiming later would let a second attempt made while the first is
     // still queued offline claim the same day again.
     if (ownsDay) write(dayKey, easternDay(now));
-    const url = pingUrl(
-      'ofl', cohortDate(now), platformCode(Platform.OS), slot, tierCode(getTier()), appVersion(),
-    );
     writeOflQueue([
       ...readOflQueue(),
-      { id: `${now}-${oflCreated}`, url, body: offerFailureBody(o.outcome, o.error, ownsDay) },
+      { id, url, body: offerFailureBody(o.outcome, o.error, ownsDay) },
     ]);
   } catch {
     return;
   }
   void flushOfferFailures();
+}
+
+/** The store confirmed a purchase: a held timeout for the same SKU was not an
+ *  offer falling through after all, so it is withdrawn unsent. */
+function withdrawHeldTimeouts(e: NewPurchaseEvent): void {
+  try {
+    const q = readOflQueue();
+    const kept = dropConfirmed(q, e.sku, Date.now());
+    if (kept.length !== q.length) writeOflQueue(kept);
+  } catch { /* a reporter must never break a purchase */ }
+}
+
+/** Release held reports whose window has ended, claiming the day headcount
+ *  for their offer letter at that moment if nothing else has today. */
+function releaseHeldOfl(now: number): void {
+  const q = readOflQueue();
+  const free = new Set<string>();
+  for (const item of q) {
+    if (item.slot && item.holdUntil !== undefined && !isHeld(item, now)
+      && shouldPingDaily(read(`${KEY_LAST_OFL}${item.slot}`), now)) free.add(item.slot);
+  }
+  const { queue, claimed } = releaseDue(q, now, free);
+  if (queue.some((item, i) => item !== q[i])) writeOflQueue(queue);
+  for (const slot of claimed) write(`${KEY_LAST_OFL}${slot}`, easternDay(now));
+}
+
+/** Wake when the next held report comes due, so an app left open delivers it
+ *  without waiting for a foreground. A relaunch or foreground also releases. */
+let oflReleaseTimer: ReturnType<typeof setTimeout> | undefined;
+function armOflRelease(): void {
+  if (oflReleaseTimer) clearTimeout(oflReleaseTimer);
+  oflReleaseTimer = undefined;
+  const now = Date.now();
+  const at = nextReleaseAt(readOflQueue(), now);
+  if (at === undefined) return;
+  oflReleaseTimer = setTimeout(() => {
+    oflReleaseTimer = undefined;
+    void flushOfferFailures();
+  }, Math.max(0, at - now) + 1_000);
 }
 
 /** Deliver queued reports in order, stopping at the first that does not land so
@@ -1025,12 +1090,18 @@ async function flushOfferFailures(): Promise<void> {
   if (inFlight.ofl) return;
   inFlight.ofl = true;
   try {
+    releaseHeldOfl(Date.now());
     for (const item of readOflQueue()) {
+      // A held report waits for its window and never blocks the ones behind it.
+      if (isHeld(item, Date.now())) continue;
       if (!(await post(item.url, item.body))) break;
       writeOflQueue(readOflQueue().filter((q) => q.id !== item.id));
     }
+  } catch {
+    /* storage unreadable: try again on the next foreground */
   } finally {
     inFlight.ofl = false;
+    armOflRelease();
   }
 }
 
@@ -1120,6 +1191,7 @@ export function initPing(): void {
   void pingSubscriber();
   subscribeIap(() => { void pingSubscriber(); });
   onNewPurchase(onPurchased);
+  onNewPurchase(withdrawHeldTimeouts);
   onPurchaseOutcome(reportOfferOutcome);
   void flushOfferFailures();
   try {
