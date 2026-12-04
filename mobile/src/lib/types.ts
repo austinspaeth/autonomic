@@ -464,8 +464,12 @@ export interface FieldDef {
   placeholder?: string;
   signed?: boolean;
   divider?: boolean;
-  /** Time fields only: the field may be left empty (no "now" default, and the
-   *  picker offers Clear). Used by a symptom's optional end time. */
+  /** The field may be left empty. A TIME field gets no "now" default and its
+   *  picker offers Clear (a symptom's end time). A NUMBER field never counts
+   *  toward the form's "enter at least one value" rule (`saveBlocker` in
+   *  lib/entryFormSave), so it saves empty — never as 0. Used by a
+   *  medication's Amount and the numbers on High BP / High HR / Twitching,
+   *  which the picker logs without them. */
   optional?: boolean;
   /** Number fields only: when typing makes this true, focus jumps to the next
    *  number field in the form (e.g. BP systolic → diastolic → pulse). */

@@ -30,7 +30,7 @@ export const CUSTOM_FIELDS: Record<TypeKind, TypeDef['fields']> = {
   ],
   meds: [
     { type: 'time', key: 'time', label: 'Time' },
-    { type: 'number', key: 'amount', label: 'Amount' },
+    { type: 'number', key: 'amount', label: 'Amount', optional: true },
   ],
   symptoms: [],
   triggers: [],
@@ -60,9 +60,22 @@ export function typesFor(state: AppState, kind: TypeKind): Record<string, TypeDe
       // rather than on each registry def so user-created symptoms — including
       // ones saved before this shipped — get it with no migration.
       const t = merged[k];
-      out[k] = kind === 'symptoms' && !t.ends && !t.noTime ? { ...t, ends: true } : t;
+      if (kind === 'symptoms') out[k] = !t.ends && !t.noTime ? { ...t, ends: true } : t;
+      else if (kind === 'meds') out[k] = withOptionalAmount(t);
+      else out[k] = t;
     });
   return out;
+}
+
+/** A medication's Amount is optional, whatever its stored definition says.
+ *  Stamped at resolve time, for the same reason as a symptom's `ends`: a
+ *  user-created medication persisted its own copy of the fields when it was
+ *  made, so one saved before Amount became optional would otherwise refuse
+ *  every edit of a dose logged without one. Copies, never mutates. */
+function withOptionalAmount(t: TypeDef): TypeDef {
+  const fields = t.fields || [];
+  if (!fields.some((f) => f.key === 'amount' && !f.optional)) return t;
+  return { ...t, fields: fields.map((f) => (f.key === 'amount' && !f.optional ? { ...f, optional: true } : f)) };
 }
 
 /** True when any day references the type (blocks deletion). */
