@@ -6,11 +6,11 @@ summary: "A raw HRV or heart-rate number means almost nothing on its own. Here i
 description: "How Autonomic scores health readings against medical thresholds and a personal rolling baseline, using grade zones to make HRV, heart rate and stand tests legible at a glance."
 keywords: "how to interpret HRV, health reading scores, medical thresholds, rolling baseline, HRV zones, reading grading, personal baseline vs population average, autonomic recovery"
 date: 2026-06-02
-updated: 2026-06-02
+updated: 2026-12-08
 author: "Austin Spaeth"
 photoLocation: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=1760&auto=format&fit=crop"
 photoAttribution: "Luke Chesser / Unsplash"
-tldr: "A single HRV or heart-rate value is meaningless without context, and population 'normal' charts often mislead people who are ill. Autonomic scores each reading into grade zones (great, good, ok, bad, crash, plus a cautionary warning band) against recovery-relevant medical thresholds, then charts it against your own rolling baseline so today is judged against your recent normal. The direction of your baseline matters more than any single number."
+tldr: "A single HRV or heart-rate value is meaningless without context, and population 'normal' charts often mislead people who are ill. Autonomic scores each reading into grade zones (Excellent, Good, Moderate, Compromised, Bad and Severe, plus a Warning label) against recovery-relevant medical thresholds, then charts it against your own rolling baseline so today is judged against your recent normal. The direction of your baseline matters more than any single number."
 question: "How does Autonomic score my HRV and heart rate readings?"
 app:
   feature: hrv-readings
@@ -21,9 +21,9 @@ categories:
   - hrv
 faq:
   - q: "What does it mean to score a reading against medical thresholds?"
-    a: "It means each number is compared to the ranges clinicians and researchers actually use to interpret that metric, rather than left as a bare figure. Autonomic sorts a reading into a grade zone (great, good, ok, bad or crash, with a cautionary warning band) so you can see at a glance whether it sits in a healthy range or one worth noticing. The thresholds are educational reference points, not a diagnosis."
+    a: "It means each number is compared to the ranges clinicians and researchers actually use to interpret that metric, rather than left as a bare figure. Autonomic sorts a reading into a grade zone (Excellent, Good, Moderate, Compromised, Bad or Severe, with a Warning label) so you can see at a glance whether it sits in a healthy range or one worth noticing. The thresholds are educational reference points, not a diagnosis."
   - q: "What is a rolling baseline?"
-    a: "A rolling baseline is a moving average of your own recent readings, usually over the last week or two, that represents your current normal. Today's number is compared to that personal baseline instead of a textbook figure, so a reading that is fine for the general population but low for you still shows up. As you recover, the baseline itself shifts, and its direction is the real signal."
+    a: "A rolling baseline is your typical (median) first morning Baseline reading from the last 42 days, once you have at least 5, and it represents your current normal. Today's number is compared to that personal baseline instead of a textbook figure, so a reading that is fine for the general population but low for you still shows up. As you recover, the baseline itself shifts, and its direction is the real signal."
   - q: "Why not just compare my HRV to normal ranges?"
     a: "Population normal ranges are built from large, mostly healthy groups and vary enormously by age, sex, fitness and measurement method. If you have POTS, dysautonomia or long COVID, your HRV can sit well below the population average while still improving week over week. Comparing to your own baseline captures that progress; comparing to a generic chart often just tells you that you are ill, which you already know."
   - q: "Does Autonomic diagnose anything?"
@@ -44,49 +44,50 @@ The core idea running through this whole app: <strong>track trends, not days</st
 
 ## What Autonomic does instead: grade zones
 
-Rather than hand you a bare figure, Autonomic scores each reading into a **grade zone**. Every scorable metric is sorted into one of five bands, with an extra cautionary band layered in:
+Rather than hand you a bare figure, Autonomic scores each reading into a **grade zone**. Each scorable metric is sorted into one of these grades, and a Warning label marks values that need context:
 
 | Zone | What it signals |
 | --- | --- |
-| **Great** | Comfortably in a healthy range for this metric. |
+| **Excellent** | Comfortably in a healthy range for this metric. |
 | **Good** | Solid; a normal, unremarkable reading. |
-| **Ok** | Middle ground. Neither a win nor a worry. |
-| **Bad** | Outside the comfortable range; worth noticing. |
-| **Crash** | Well outside range (or "concerning" for clinical metrics). |
-| **Warning** | A cautionary blue band flagging a value that needs context, not necessarily a bad one. |
+| **Moderate** | Middle ground. Neither a win nor a worry. |
+| **Compromised** | Outside the comfortable range; worth noticing. |
+| **Bad** | Well outside range. |
+| **Severe** | Further outside range than Bad, on the metrics that use this grade. |
+| **Warning** | A cautionary violet label flagging a value that needs context, not necessarily a bad one. |
 
 The value in each row is tinted by its zone, so a good morning reads green and a rough one reads red before you have parsed a single digit. The point is not to grade your worth or your effort. It is to make a wall of numbers legible in a second.
 
 <figure class="prose-figure">
-  <svg class="fig-d" viewBox="0 0 720 210" role="img" aria-label="A horizontal scale of five grade zones from crash to great, with a reading dot placed in the good zone.">
-    <rect x="40" y="70" width="128" height="34" fill="#e03127" opacity="0.85"/>
-    <rect x="168" y="70" width="128" height="34" fill="#f5a524" opacity="0.85"/>
-    <rect x="296" y="70" width="128" height="34" fill="var(--dim-2)" opacity="0.55"/>
-    <rect x="424" y="70" width="128" height="34" fill="#54d98a" opacity="0.7"/>
-    <rect x="552" y="70" width="128" height="34" fill="#54d98a" opacity="0.95"/>
-    <text x="104" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">crash</text>
-    <text x="232" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">bad</text>
-    <text x="360" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">ok</text>
+  <svg class="fig-d" viewBox="0 0 720 210" role="img" aria-label="A horizontal scale of five grade zones from bad to excellent, with a reading dot placed in the excellent zone.">
+    <rect x="40" y="70" width="128" height="34" fill="#ef4444"/>
+    <rect x="168" y="70" width="128" height="34" fill="#f97316"/>
+    <rect x="296" y="70" width="128" height="34" fill="#eab308"/>
+    <rect x="424" y="70" width="128" height="34" fill="#16a34a"/>
+    <rect x="552" y="70" width="128" height="34" fill="#2ee06a"/>
+    <text x="104" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">bad</text>
+    <text x="232" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">compromised</text>
+    <text x="360" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">moderate</text>
     <text x="488" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">good</text>
-    <text x="616" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">great</text>
-    <circle cx="488" cy="87" r="13" fill="var(--accent)" stroke="#fff" stroke-width="3"/>
-    <text x="488" y="55" text-anchor="middle" fill="var(--accent)" font-family="Space Mono, monospace" font-size="15">HRV 34</text>
+    <text x="616" y="128" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="14">excellent</text>
+    <circle cx="616" cy="87" r="13" fill="var(--accent)" stroke="#fff" stroke-width="3"/>
+    <text x="616" y="55" text-anchor="middle" fill="var(--accent)" font-family="Space Mono, monospace" font-size="15">HRV 34</text>
     <text x="40" y="175" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="13">Lower for this metric</text>
     <text x="680" y="175" text-anchor="end" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="13">Higher for this metric</text>
   </svg>
-  <svg class="fig-m" viewBox="0 0 360 176" role="img" aria-label="A horizontal scale of five grade zones from crash to great, with a reading dot placed in the good zone.">
-    <rect x="20" y="70" width="62" height="34" fill="#e03127" opacity="0.85"/>
-    <rect x="82" y="70" width="62" height="34" fill="#f5a524" opacity="0.85"/>
-    <rect x="144" y="70" width="62" height="34" fill="var(--dim-2)" opacity="0.55"/>
-    <rect x="206" y="70" width="62" height="34" fill="#54d98a" opacity="0.7"/>
-    <rect x="268" y="70" width="62" height="34" fill="#54d98a" opacity="0.95"/>
-    <text x="51" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="12">crash</text>
-    <text x="113" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="12">bad</text>
-    <text x="175" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="12">ok</text>
-    <text x="237" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="12">good</text>
-    <text x="299" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="12">great</text>
-    <circle cx="237" cy="87" r="12" fill="var(--accent)" stroke="#fff" stroke-width="3"/>
-    <text x="237" y="52" text-anchor="middle" fill="var(--accent)" font-family="Space Mono, monospace" font-size="14">HRV 34</text>
+  <svg class="fig-m" viewBox="0 0 360 176" role="img" aria-label="A horizontal scale of five grade zones from bad to excellent, with a reading dot placed in the excellent zone.">
+    <rect x="20" y="70" width="62" height="34" fill="#ef4444"/>
+    <rect x="82" y="70" width="62" height="34" fill="#f97316"/>
+    <rect x="144" y="70" width="62" height="34" fill="#eab308"/>
+    <rect x="206" y="70" width="62" height="34" fill="#16a34a"/>
+    <rect x="268" y="70" width="62" height="34" fill="#2ee06a"/>
+    <text x="51" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="9">bad</text>
+    <text x="113" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="9">compromised</text>
+    <text x="175" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="9">moderate</text>
+    <text x="237" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="9">good</text>
+    <text x="299" y="122" text-anchor="middle" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="9">excellent</text>
+    <circle cx="299" cy="87" r="12" fill="var(--accent)" stroke="#fff" stroke-width="3"/>
+    <text x="299" y="52" text-anchor="middle" fill="var(--accent)" font-family="Space Mono, monospace" font-size="14">HRV 34</text>
     <text x="20" y="160" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="11.5">Lower for this metric</text>
     <text x="340" y="160" text-anchor="end" fill="var(--dim-2)" font-family="Space Grotesk, sans-serif" font-size="11.5">Higher for this metric</text>
   </svg>
@@ -95,7 +96,7 @@ The value in each row is tinted by its zone, so a good morning reads green and a
 
 ## Judged against your baseline, not a textbook
 
-Grade zones give you a fixed frame of reference, but the more powerful layer is the **rolling baseline**. Autonomic charts a moving average of your own recent readings so that today is measured against *your* normal from the last week or two, not a figure pulled from a population study.
+Grade zones give you a fixed frame of reference, but the more powerful layer is the **rolling baseline**. Autonomic compares today with your typical (median) first morning Baseline reading from the last 42 days, once you have at least 5, not with a figure pulled from a population study.
 
 This is what makes the app useful when you are ill. A reading that a generic chart would wave through as "fine" can still be low *for you*, and Autonomic will show it. And when your baseline itself starts to climb, that trend is the recovery signal, the thing no single day can tell you. If your [HRV drops overnight](/insights/hrv/hrv-dropped-overnight-how-to-read-it/), the baseline is what keeps one dip in perspective.
 
@@ -105,13 +106,13 @@ This is what makes the app useful when you are ill. A reading that a generic cha
 
 ## Sparklines that carry their own scale
 
-A trend line only helps if you can read it. Under each metric, Autonomic draws a **sparkline with grade-zone bands** painted behind it, the same colors from the scale above. So the line does not just wander up and down in the abstract; you can see when it crossed from "bad" into "ok," or when a run of readings settled into "good." The zones travel with the chart, so a glance tells you both the direction and where it sits.
+A trend line only helps if you can read it. Under each metric, Autonomic draws a **sparkline with grade-zone bands** painted behind it, the same colors from the scale above. So the line does not just wander up and down in the abstract; you can see when it crossed from "Compromised" into "Moderate," or when a run of readings settled into "Good." The zones travel with the chart, so a glance tells you both the direction and where it sits.
 
 That legibility is the whole reason to score readings at all. It is the difference between collecting data and being able to [measure, analyze, monitor and act](/insights/app/autonomic-app-measure-analyze-monitor-act/) on it. It is also what separates Autonomic from a general-purpose [fitness tracker](/insights/app/autonomic-vs-fitness-trackers/), which will happily show you a number but rarely tells you what it means for a body that is recovering.
 
 ## Where the thresholds come from
 
-The zone boundaries are not invented. They are ported from an established scoring framework, using thresholds that clinicians and researchers already use to interpret each metric, whether that is an [orthostatic stand test](/insights/pots/the-orthostatic-stand-test-at-home/) heart-rate rise, a QTc adjusted for your profile, or the HRV ranges covered in the [complete guide to HRV](/insights/hrv/hrv-complete-guide/). Where a metric depends on sex or body size, Autonomic uses your profile to adjust the bands rather than applying one generic cutoff to everyone.
+The zone boundaries are not invented. They use thresholds that clinicians and researchers already use to interpret each metric, whether that is an [orthostatic stand test](/insights/pots/the-orthostatic-stand-test-at-home/) heart-rate rise, a QTc adjusted for your profile, or the HRV ranges covered in the [complete guide to HRV](/insights/hrv/hrv-complete-guide/). Where a metric depends on sex or body size, Autonomic uses your profile to adjust the bands rather than applying one generic cutoff to everyone.
 
 Crucially, these thresholds are used as *educational* reference points. They help you notice a reading that sits outside a typical range and bring it to someone qualified. They are not a verdict.
 
