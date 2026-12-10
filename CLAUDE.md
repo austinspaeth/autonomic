@@ -946,8 +946,8 @@ old web app so old `export.json` files import directly.
   page. **Recency is the only thing shade says**: the latest is heavy ink, each
   older test a lighter grey (`shadeColor`), the two ends named at the right,
   at most `CHART_MAX` (12) curves. A hand-entered test is a table row and never
-  a curve (`pots/manual.ts`'s rule). Rise is sustained where recorded, as on
-  the Autonomic Report, and "Over +30" is time standing at the age's reference
+  a curve (`pots/manual.ts`'s rule). Rise is sustained where recorded (the Autonomic
+  Report's column says "Sustained rise", peak where none was), and "Over +30" is time standing at the age's reference
   or more. A tap with no stand tests toasts instead of making an empty page.
   **The Medication and Activity Report is the one that runs to several
   pages** (tile "Meds and Activities", card and list title "Meds & Activities",
@@ -956,15 +956,18 @@ old web app so old `export.json` files import directly.
   resting HR (7-day medians of the first baseline each morning, gaps bridged)
   over one date axis with a bar per medication (taken / day not logged / logged
   without it) and a mark per activity day; when the rows run out of room the
-  next page REPEATS the charts so its rows still line up, and the detail tables
-  begin under the last timeline page's key when it has room, splitting with a
-  "continued" label. A change has to be EARNED: started needs `OBSERVED_BEFORE`
+  next page REPEATS the charts so its rows still line up. The key is one
+  horizontal band directly above the footer on every timeline page; the
+  numbered "Changes in this period" table is said ONCE, straight after the
+  last timeline row (it used to sit beside the key on every page, and a long
+  list squeezed the rows to two a page: 21 pages). The detail tables follow,
+  splitting with a "continued" label. A change has to be EARNED: started needs `OBSERVED_BEFORE`
   (14) logged days in the month before the first dose, stopped needs a run of
   doses and other medications still logged after it, a dose change needs the
   dose steady on both sides. Something already taken when the log began is
   "By <first day>", never a start date. Before and after figures are medians of
   14 days either side (blank under 3 readings) and name the other changes in
-  that window; the "Linked in Insights" rows are the engine's own findings for
+  that window; the "Correlations in data" rows are the engine's own findings for
   these items (the screen's cached build, else a read-only build that never
   touches the finding memory), never the demo, and both say in words that they
   are correlations, not causes.

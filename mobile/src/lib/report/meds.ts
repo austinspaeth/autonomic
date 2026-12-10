@@ -126,10 +126,10 @@ export type TimelineItem =
   | ActivityLine;
 
 export interface MedTableRow {
-  name: string; dose: string; schedule: string; since: string; stopped: string;
+  name: string; dose: string; since: string; stopped: string;
   taken: string; pct: string; missed: string;
 }
-export interface ChangeTableRow { date: string; name: string; change: string; from: string; to: string }
+export interface ChangeTableRow { n: number; date: string; name: string; change: string; from: string; to: string }
 export interface AroundRow {
   date: string; name: string; verb: string;
   rmssd: Around | null; sdnn: Around | null; rhr: Around | null;
@@ -316,7 +316,7 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
     runs: string[][];
     starts: string[]; stops: { dk: string; dose: string }[];
     doseChanges: { dk: string; from: string; to: string; kind: ChangeKind }[];
-    dose: string; schedule: string;
+    dose: string;
     first: string; taken: number; onDays: number;
   }
   const sig = (entries: Entry[], unit?: string) => {
@@ -382,27 +382,12 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
       }
     });
 
-    // Dose and schedule as they stand at the end of the period (or at the stop).
+    // The dose as it stands at the end of the period (or at the stop).
     const winDays = all.filter(inWindow);
     const lastRun = runs.filter((r) => r.some(inWindow)).pop()!;
     const recent = lastRun.filter(inWindow).slice(-21);
     const recentSig = modeOf(recent.map((k) => sig(doses.get(k)!, unit)))!.value;
     const [amt] = recentSig.split('|');
-    const perDay = Math.round(median(recent.map((k) => doses.get(k)!.length)) || 1);
-    const spanFrom = lastRun[0] < startDk ? startDk : lastRun[0];
-    const stoppedLast = stops.some((s) => s.dk === addDays(lastRun[lastRun.length - 1], 1));
-    const spanTo = stoppedLast ? lastRun[lastRun.length - 1] : endDk;
-    const spanLogged = loggedIn(spanFrom, spanTo).length;
-    const recentLogged = loggedIn(recent[0], spanTo).length;
-    const share = spanLogged && recentLogged ? recent.length / recentLogged : 0;
-    const times = recent.map((k) => doses.get(k)![0].time).filter(Boolean) as string[];
-    const late = times.length && times.filter((t) => t >= '19:00').length >= times.length * 0.7;
-    let schedule: string;
-    // Adherence is never perfect: a regimen taken on three logged days in five
-    // is still daily, and an every-other-day one reads near half.
-    if (share >= 0.6) schedule = perDay >= 3 ? `${perDay} times daily` : perDay === 2 ? 'Twice daily' : late ? 'Nightly' : 'Daily';
-    else if (share >= 0.3 && alternates(recent)) schedule = 'Every other day';
-    else schedule = 'As needed';
 
     // Days taken out of days logged while on it, in the window.
     let onDays = 0;
@@ -416,7 +401,7 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
 
     return {
       type, label: def?.label ?? type, unit, doses, runs, starts, stops, doseChanges,
-      dose: amt, schedule: schedule[0].toUpperCase() + schedule.slice(1),
+      dose: amt,
       first: all[0], taken: winDays.length, onDays: Math.max(onDays, winDays.length),
     };
   });
@@ -523,8 +508,9 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
       const notes: MedLine['notes'] = [];
       m.starts.forEach((dk) => notes.push({ text: `Started ${md(dk)}`, at: idx(dk), side: 'before' }));
       m.stops.forEach((s) => notes.push({ text: `Stopped ${md(s.dk)}`, at: idx(s.dk), side: 'after' }));
-      const sub = [m.dose, m.schedule.toLowerCase()].filter(Boolean).join(', ');
-      return { kind: 'med', label: m.label, sub, spans, runs, doseAt: m.doseChanges.map((c) => idx(c.dk)), notes };
+      // The schedule is inferred, never entered, so the row names the dose alone.
+      const busy: [number, number][] = [...runs.map((u) => [u.x, u.x + u.w] as [number, number]), ...m.doseChanges.map((c) => [idx(c.dk), idx(c.dk)] as [number, number])];
+      return { kind: 'med', label: m.label, sub: m.dose, spans, runs, doseAt: m.doseChanges.map((c) => idx(c.dk)), notes: placeNotes(notes, busy, N) };
     });
 
   const mins = (e: Entry) => num(e.duration) ?? num(e.minutes);
@@ -536,15 +522,15 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
   const actLines: ActivityLine[] = acts
     .slice()
     .sort((a, b) => order(a.label) - order(b.label) || b.dks.length - a.dks.length || a.label.localeCompare(b.label))
-    .map((a) => ({
-      kind: 'activity', label: a.label,
+    .map((a) => {
       // A session with no duration still happened: a short mark, never none.
-      marks: a.dks.map((k) => ({ x: idx(k), h: Math.max(0.18, Math.min(1, (dayMins(a, k) ?? busiest * 0.35) / busiest)) })),
-      notes: [
+      const marks = a.dks.map((k) => ({ x: idx(k), h: Math.max(0.18, Math.min(1, (dayMins(a, k) ?? busiest * 0.35) / busiest)) }));
+      const notes = [
         ...a.starts.map((dk) => ({ text: `From ${md(dk)}`, at: idx(dk), side: 'before' as const })),
         ...a.stops.map((dk) => ({ text: `Stopped ${md(dk)}`, at: idx(dk), side: 'after' as const })),
-      ],
-    }));
+      ];
+      return { kind: 'activity' as const, label: a.label, marks, notes: placeNotes(notes, marks.map((k) => [k.x, k.x + 1] as [number, number]), N) };
+    });
 
   /* ---------- detail tables ---------- */
   const medRows: MedTableRow[] = meds
@@ -557,7 +543,6 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
       return {
         name: m.label,
         dose: m.dose || '',
-        schedule: m.schedule,
         since: sinceCell(m.runs.filter((r) => r.some(inWindow))[0][0]),
         stopped: stoppedNow ? md(lastStop.dk) : '',
         taken: `${m.taken} of ${den}`,
@@ -567,7 +552,7 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
     });
 
   const changeRows: ChangeTableRow[] = changes.map((c) => ({
-    date: md(c.dk), name: c.item,
+    n: c.n, date: md(c.dk), name: c.item,
     change: c.kind[0].toUpperCase() + c.kind.slice(1), from: c.from, to: c.to,
   }));
 
@@ -590,8 +575,7 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
   const aroundRows: AroundRow[] = changes.map((c) => ({
     date: md(c.dk), name: c.item, verb: c.kind,
     rmssd: around(rm, c.dk), sdnn: around(sd, c.dk), rhr: around(hr, c.dk),
-    others: changes.filter((o) => o !== c && Math.abs(daysBetween(c.dk, o.dk)) <= AROUND_DAYS).map((o) => md(o.dk))
-      .filter((v, i, xs) => xs.indexOf(v) === i).join(', ') || 'none',
+    others: othersText(changes.filter((o) => o !== c && Math.abs(daysBetween(c.dk, o.dk)) <= AROUND_DAYS).map((o) => md(o.dk))),
   }));
 
   // The Insights engine's own findings for these items. Never recomputed here.
@@ -670,7 +654,7 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
   src.add('medications, doses and activities as logged by the patient');
   const methods = [
     charts.length ? `RMSSD and SDNN: the first resting HRV reading each morning. Charts: median of the last ${ROLL_DAYS} days, gaps bridged.` : '',
-    changes.length ? 'Before and after figures and Insights links are correlations only, not causes.' : '',
+    changes.length ? 'Before and after figures and correlations in the data are associations only, not causes.' : '',
   ].filter(Boolean);
 
   const hrvN = logged.filter((k) => dayRmssd(days[k]) != null).length;
@@ -691,8 +675,10 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
     ...(actLines.length ? [{ kind: 'head' as const, text: 'Activities' }, ...actLines] : []),
   ];
   const detail: DetailBlock[] = [
-    medRows.length ? { kind: 'meds', rows: medRows } : null,
+    // The numbered changes come straight after the timeline: they are the
+    // legend for its numbered lines, said once, never repeated per page.
     changeRows.length ? { kind: 'changes', rows: changeRows } : null,
+    medRows.length ? { kind: 'meds', rows: medRows } : null,
     aroundRows.length ? { kind: 'around', rows: aroundRows } : null,
     linkRows.length ? { kind: 'links', rows: linkRows } : null,
     morningRows.length ? { kind: 'morning', rows: morningRows } : null,
@@ -702,12 +688,88 @@ export function buildMedsReportModel(input: MedsReportInput): MedsReportModel | 
   return { ...base, pages: paginate(base, timeline, detail) };
 }
 
-/** Taken on roughly alternate days: most gaps between doses are two days. */
-function alternates(dks: string[]): boolean {
-  if (dks.length < 4) return false;
-  const gaps = dks.slice(1).map((k, i) => daysBetween(dks[i], k));
-  return gaps.filter((g) => g === 2).length >= gaps.length * 0.6;
+/** At most this many dates in an "Other changes" cell; the rest are counted.
+ *  The cell is one line in a table that must stay inside the page. */
+export const OTHERS_MAX = 3;
+export function othersText(dates: string[]): string {
+  const uniq = dates.filter((v, i, xs) => xs.indexOf(v) === i);
+  if (!uniq.length) return 'none';
+  const shown = uniq.slice(0, OTHERS_MAX).join(', ');
+  return uniq.length > OTHERS_MAX ? `${shown} +${uniq.length - OTHERS_MAX} more` : shown;
 }
+
+/* ───────────────────────────── row labels and badges ───────────────────────────── */
+
+/** Width of the date track in points: the live width less the label column. */
+export const TRACK_PT = LIVE_PT - 1.45 * 72;
+/** A note's character width at 8pt bold, erring wide, plus its white padding. */
+const NOTE_CHAR_PT = 4.8;
+const NOTE_PAD_PT = 4;
+const NOTE_OFFSET_PT = 3;
+/** Clear space kept between a note and anything else on its row. */
+const NOTE_CLEAR_PT = 3;
+
+/** A note's extent on the track, in points. */
+export function noteExtent(t: { text: string; at: number; side: 'before' | 'after' }, n: number): [number, number] {
+  const x = (t.at / n) * TRACK_PT;
+  const w = t.text.length * NOTE_CHAR_PT + NOTE_PAD_PT;
+  return t.side === 'before' ? [x - NOTE_OFFSET_PT - w, x - NOTE_OFFSET_PT] : [x + NOTE_OFFSET_PT, x + NOTE_OFFSET_PT + w];
+}
+
+/**
+ * Keeps only the notes that fit: inside the track, clear of the row's own
+ * marks (a note's white ground would hide them) and of every note already
+ * placed. A note that cannot be placed is dropped, never squeezed in: the
+ * numbered line and the change table still say when it happened.
+ */
+export function placeNotes<T extends { text: string; at: number; side: 'before' | 'after' }>(
+  notes: T[], busy: [number, number][], n: number,
+): T[] {
+  const day = TRACK_PT / n;
+  const taken: [number, number][] = busy.map(([a, b]) => [a * day, Math.max(b * day, a * day + 1)]);
+  const hits = ([a, b]: [number, number]) => taken.some(([c, d]) => a < d + NOTE_CLEAR_PT && c < b + NOTE_CLEAR_PT);
+  const out: T[] = [];
+  notes.slice().sort((a, b) => a.at - b.at).forEach((t) => {
+    const ext = noteExtent(t, n);
+    if (ext[0] < 0 || ext[1] > TRACK_PT || hits(ext)) return;
+    taken.push(ext);
+    out.push(t);
+  });
+  return out;
+}
+
+/** A change badge is this wide, and two never sit closer than BADGE_STEP. */
+export const BADGE_PT = 10;
+const BADGE_STEP = 11;
+export const BADGE_ROW_PT = 11;
+
+/**
+ * Where each change's numbered badge sits, as a percentage of the track and
+ * a row. Badges are pushed apart where changes crowd, then pulled back from
+ * the right edge, so every number stays on the page; a period too crowded for
+ * one row alternates two. Each line still stands on its own day.
+ */
+export function badgeLayout(changes: Pick<MedsChange, 'at'>[], n: number): { left: number; row: number }[] {
+  const half = BADGE_PT / 2;
+  const fit = (xs: number[]): number[] | null => {
+    const c = xs.slice();
+    for (let i = 0; i < c.length; i++) c[i] = Math.max(c[i], half, i ? c[i - 1] + BADGE_STEP : -Infinity);
+    for (let i = c.length - 1; i >= 0; i--) c[i] = Math.min(c[i], TRACK_PT - half, i < c.length - 1 ? c[i + 1] - BADGE_STEP : Infinity);
+    return c.length && c[0] < half - 0.01 ? null : c;
+  };
+  const even = (k: number) => Array.from({ length: k }, (_, i) => (k > 1 ? half + (i * (TRACK_PT - BADGE_PT)) / (k - 1) : TRACK_PT / 2));
+  const want = changes.map((c) => ((c.at + 0.5) / n) * TRACK_PT);
+  const pct = (x: number) => (x / TRACK_PT) * 100;
+  const one = fit(want);
+  if (one) return one.map((x) => ({ left: pct(x), row: 0 }));
+  const rows = [0, 1].map((r) => want.filter((_, i) => i % 2 === r));
+  const placed = rows.map((xs) => fit(xs) ?? even(xs.length));
+  return want.map((_, i) => ({ left: pct(placed[i % 2][Math.floor(i / 2)]), row: i % 2 }));
+}
+
+/** Rows of badges the marker strip needs. */
+export const badgeRows = (m: Pick<MedsReportModel, 'changes' | 'axis'>) =>
+  Math.max(1, ...badgeLayout(m.changes, m.axis.n).map((b) => b.row + 1));
 
 /* ───────────────────────────── pagination ───────────────────────────── */
 
@@ -732,16 +794,36 @@ const THEAD = 13;
 const TROW = 12.6;
 
 /** The charts block: its label, the marker strip and each chart. */
-export const chartsHeight = (m: Pick<MedsReportModel, 'charts'>) =>
-  LABEL + MARK_PAD + m.charts.length * CHART_H + Math.max(0, m.charts.length - 1) * CHART_GAP;
+export const chartsHeight = (m: Pick<MedsReportModel, 'charts' | 'changes' | 'axis'>) =>
+  LABEL + MARK_PAD + (badgeRows(m) - 1) * BADGE_ROW_PT + m.charts.length * CHART_H + Math.max(0, m.charts.length - 1) * CHART_GAP;
 
-/** The change list and key under the timeline, side by side at half width. */
-export function bottomHeight(m: Pick<MedsReportModel, 'changes'>): number {
-  const half = (LIVE_PT - 0.3 * 72) / 2;
-  const cpl = charsPerLine(half - 16, 8.5);
-  const list = m.changes.reduce((h, c) => h + linesOf(`${md(c.dk)}  ${c.text}`, cpl) * 11.5 + 2, 0) || 12;
-  const key = 4 * 14;
-  return LABEL + Math.max(list, key) + 4;
+/** The key's entries, in order. Shared with the renderer so the height
+ *  estimate packs exactly the entries that are drawn. */
+export function keyEntries(m: Pick<MedsReportModel, 'charts'>, hasActs: boolean): { swatch: boolean; text: string }[] {
+  return [
+    { swatch: true, text: 'Taken' },
+    { swatch: true, text: 'Day not logged' },
+    { swatch: true, text: 'Gap: not taken' },
+    { swatch: true, text: 'Started or stopped' },
+    { swatch: true, text: 'Dose changed' },
+    ...(m.charts.length ? [{ swatch: true, text: `Charts: ${ROLL_DAYS}-day median` }] : []),
+    ...(hasActs ? [{ swatch: false, text: 'Activities: one mark per day, height is minutes' }] : []),
+  ];
+}
+export const KEY_SWATCH = 14;
+export const KEY_ITEM_GAP = 14;
+const KEY_LINE = 13;
+/** The key: one horizontal band sitting directly above the footer, its
+ *  entries wrapping onto a second line only when they must. */
+export function keyHeight(m: Pick<MedsReportModel, 'charts'>, hasActs: boolean): number {
+  const charW = 8 * 0.56;
+  let lines = 1;
+  let x = 0;
+  keyEntries(m, hasActs).forEach((e) => {
+    const w = (e.swatch ? KEY_SWATCH + 4 : 0) + e.text.length * charW;
+    if (x > 0 && x + KEY_ITEM_GAP + w > LIVE_PT) { lines++; x = w; } else x += (x > 0 ? KEY_ITEM_GAP : 0) + w;
+  });
+  return 5 /* rule + padding */ + lines * KEY_LINE;
 }
 
 const ITEM_H = (it: TimelineItem) => (it.kind === 'head' ? HEAD_H : ROW_H);
@@ -760,9 +842,10 @@ function paginate(m: Omit<MedsReportModel, 'pages'>, timeline: TimelineItem[], d
   const body = PAGE_BASE - footerHeight(m);
   const pages: MedsPage[] = [];
 
-  // Timeline pages: fixed charts and key on each, rows in between.
-  // The axis sits inside the charts block; one body gap before the key.
-  const fixed = chartsHeight(m) + AXIS_H + GAP + bottomHeight(m);
+  // Timeline pages: the charts and the key on each, rows in between. The
+  // axis sits inside the charts block; one body gap before the key.
+  const hasActs = timeline.some((t) => t.kind === 'activity');
+  const fixed = chartsHeight(m) + AXIS_H + GAP + keyHeight(m, hasActs);
   const room = Math.max(ROW_H * 3, body - fixed);
   let i = 0;
   let lastUsed = 0;
@@ -830,7 +913,8 @@ export function detailPageHeight(blocks: DetailBlock[]): number {
 export function estimatePageHeight(m: MedsReportModel, page: MedsPage): number {
   if (page.kind === 'detail') return detailPageHeight(page.blocks);
   const rows = page.items.reduce((h, t) => h + ITEM_H(t), 0);
-  const base = chartsHeight(m) + AXIS_H + GAP + bottomHeight(m) + rows;
+  const hasActs = m.pages.some((p) => p.kind === 'timeline' && p.items.some((t) => t.kind === 'activity'));
+  const base = chartsHeight(m) + AXIS_H + GAP + keyHeight(m, hasActs) + rows;
   return page.blocks.length ? base + GAP + detailPageHeight(page.blocks) : base;
 }
 export const pageBodyHeight = (m: Pick<MedsReportModel, 'sources' | 'methods'>) => PAGE_BASE - footerHeight(m);

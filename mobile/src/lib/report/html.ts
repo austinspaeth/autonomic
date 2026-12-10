@@ -140,10 +140,10 @@ function standBlock(m: ReportModel): string {
   const { rows, hasBp, more, threshold } = m.stand;
   const linePct = Math.round((threshold / (threshold + 20)) * 1000) / 10;
   if (!rows.length) return '';
-  const note = `Most recent first. Rise is sustained where recorded. HR in bpm${hasBp ? ', BP in mmHg' : ''}`;
+  const note = `Most recent first. Peak rise where no sustained rise was recorded. HR in bpm${hasBp ? ', BP in mmHg' : ''}`;
   const barW = hasBp ? '26%' : '40%';
   return `<div><div class="vs-lab">Orthostatic (stand test) results<span>${esc(note)}</span></div>
-<table class="vs-t"><thead><tr><th>Test date</th><th>Lying HR</th><th>Peak standing HR</th><th>Rise</th><th style="width:${barW}; padding-left:10pt;"><div style="position:relative; height:10pt;"><span style="position:absolute; left:${linePct}%; transform:translateX(-50%);">${threshold} bpm reference</span></div></th>${hasBp ? '<th>BP lying</th><th>BP 5 min</th><th>BP 10 min</th>' : ''}</tr></thead><tbody>${rows
+<table class="vs-t"><thead><tr><th>Test date</th><th>Lying HR</th><th>Peak standing HR</th><th>Sustained rise</th><th style="width:${barW}; padding-left:10pt;"><div style="position:relative; height:10pt;"><span style="position:absolute; left:${linePct}%; transform:translateX(-50%);">${threshold} bpm reference</span></div></th>${hasBp ? '<th>BP lying</th><th>BP 5 min</th><th>BP 10 min</th>' : ''}</tr></thead><tbody>${rows
     .map((r) => `<tr><td class="l">${esc(r.date)}</td><td class="n">${esc(r.lying)}</td><td class="n">${esc(r.peak)}</td><td class="vs-b">${esc(r.rise)}</td><td style="padding-left:10pt;">${riseBar(r.riseNum, threshold)}</td>${hasBp ? `<td class="n">${esc(r.bpLying)}</td><td class="n">${esc(r.bp5)}</td><td class="n">${esc(r.bp10)}</td>` : ''}</tr>`)
     .join('')}</tbody></table>${more ? `<div class="vs-more">+ ${more} earlier</div>` : ''}</div>`;
 }

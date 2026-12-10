@@ -7,7 +7,8 @@
  * it) and a mark per activity day, with each change drawn as a numbered line
  * through all of them (dashed for a start or stop, dotted for a dose change).
  * The charts are repeated on every timeline page so a row on page two still
- * lines up with them. Detail pages carry the tables. No script, no library.
+ * lines up with them; the key is one band above the footer. The numbered
+ * change list is a detail table, said once after the last row. No script.
  *
  * Pure: a model in, a string out.
  */
@@ -15,8 +16,9 @@ import { CSS, esc, footerHtml, headerHtml } from './html';
 import type {
   ActivityLine, AroundRow, ChartSpec, DetailBlock, DetailPart, MedLine, MedsChange, MedsPage, MedsReportModel, TimelineItem,
 } from './meds';
-import { AROUND_DAYS, CHART_GAP, CHART_H, MIN_SIDE, ROLL_DAYS } from './meds';
-import { md } from './model';
+import {
+  AROUND_DAYS, BADGE_ROW_PT, CHART_GAP, CHART_H, KEY_ITEM_GAP, KEY_SWATCH, MARK_PAD, MIN_SIDE, badgeLayout, badgeRows, keyEntries,
+} from './meds';
 
 const INK = '#231F28';
 const DIM = '#6B6371';
@@ -73,8 +75,8 @@ function chartRow(m: MedsReportModel, c: ChartSpec): string {
 }
 
 function noteSpans(notes: MedLine['notes'], n: number, top: string): string {
+  // Which notes fit was decided in the model (`placeNotes`).
   return notes
-    .filter((t) => (t.side === 'before' ? t.at / n > 0.17 : t.at / n < 0.8))
     .map((t) => {
       const pos = t.side === 'before'
         ? `right:calc(100% - ${pct(t.at, n)} + 3pt);`
@@ -134,42 +136,40 @@ function axisRow(m: MedsReportModel): string {
 </div>`;
 }
 
-/** Each change as a numbered line through every chart and row. Badges that
- *  would overlap are nudged apart; the line stays on its day. */
+/** Each change as a numbered line through every chart and row. The badges
+ *  are laid out by `badgeLayout` so every number stays on the page; the line
+ *  stays on its day. */
 function markers(m: MedsReportModel): string {
   const N = m.axis.n;
-  let lastBadge = -Infinity;
-  return m.changes.map((c) => {
+  const slots = badgeLayout(m.changes, N);
+  return m.changes.map((c, i) => {
     const at = (c.at / N) * 100;
-    const badge = Math.max(at, lastBadge + 2.6);
-    lastBadge = badge;
+    const { left, row } = slots[i];
     return `<span style="position:absolute; top:0; bottom:0; left:${at.toFixed(3)}%; border-left:0.75pt ${dashOf(c)} ${INK};"></span>`
-      + `<span class="mr-badge" style="position:absolute; top:-1pt; left:${badge.toFixed(3)}%; transform:translateX(-50%);">${c.n}</span>`;
+      + `<span class="mr-badge" style="position:absolute; top:${row * BADGE_ROW_PT - 1}pt; left:${left.toFixed(3)}%; transform:translateX(-50%);">${c.n}</span>`;
   }).join('');
 }
 
-function bottomBlock(m: MedsReportModel, page: TimelineItem[]): string {
-  const list = m.changes.length
-    ? m.changes.map((c) => `<div style="display:flex; gap:6pt; align-items:baseline;"><span class="mr-badge">${c.n}</span><span><b>${esc(md(c.dk))}</b> &nbsp;${esc(c.text)}</span></div>`).join('')
-    : `<div class="vs-s">Nothing was started, stopped or changed in dose in this period.</div>`;
-  const hasActs = page.some((t) => t.kind === 'activity');
-  const sw = (style: string, text: string) => `<span style="display:inline-flex; align-items:center; gap:4pt;"><span style="${style}"></span>${text}</span>`;
-  const key = [
-    sw(`width:14pt; height:5pt; background:${INK};`, 'Taken'),
-    sw(`width:14pt; height:5pt; background:${SOFT};`, 'Day not logged'),
-    sw(`width:14pt; height:5pt; border-top:0.5pt solid ${SOFT}; border-bottom:0.5pt solid ${SOFT};`, 'Gap: not taken'),
-    sw(`width:0; height:10pt; border-left:0.75pt dashed ${INK};`, 'Started or stopped'),
-    sw(`width:0; height:10pt; border-left:0.75pt dotted ${INK};`, 'Dose changed'),
-    m.charts.length ? sw(`width:14pt; border-top:1.8pt solid ${INK};`, `Charts: ${ROLL_DAYS}-day median`) : '',
-    hasActs ? '<span>Activities: one mark per day, height is minutes</span>' : '',
-  ].join('');
-  return `<div style="display:flex; gap:0.3in; align-items:flex-start;">
-  <div style="flex:1; min-width:0;"><div class="vs-lab">Changes in this period</div><div style="display:flex; flex-direction:column; gap:2pt; font-size:8.5pt; line-height:11pt;">${list}</div></div>
-  <div style="flex:1; min-width:0;"><div class="vs-lab">Key</div><div style="display:flex; flex-wrap:wrap; gap:4pt 14pt; font-size:8pt; line-height:10pt; color:${DIM};">${key}</div></div>
-</div>`;
+/** The key as one horizontal band, pushed to the bottom of the body so it
+ *  sits directly above the footer whatever the page holds above it. */
+function keyBand(m: MedsReportModel, hasActs: boolean): string {
+  const swatches: Record<string, string> = {
+    'Taken': `width:${KEY_SWATCH}pt; height:5pt; background:${INK};`,
+    'Day not logged': `width:${KEY_SWATCH}pt; height:5pt; background:${SOFT};`,
+    'Gap: not taken': `width:${KEY_SWATCH}pt; height:5pt; border-top:0.5pt solid ${SOFT}; border-bottom:0.5pt solid ${SOFT};`,
+    'Started or stopped': `width:0; height:10pt; border-left:0.75pt dashed ${INK};`,
+    'Dose changed': `width:0; height:10pt; border-left:0.75pt dotted ${INK};`,
+  };
+  const items = keyEntries(m, hasActs).map((e) => {
+    const style = swatches[e.text] ?? `width:${KEY_SWATCH}pt; border-top:1.8pt solid ${INK};`;
+    return e.swatch
+      ? `<span style="display:inline-flex; align-items:center; gap:4pt;"><span style="${style}"></span>${esc(e.text)}</span>`
+      : `<span>${esc(e.text)}</span>`;
+  }).join('');
+  return `<div style="margin-top:auto; padding-top:4pt; border-top:0.5pt solid ${SOFT}; display:flex; flex-wrap:wrap; align-items:center; gap:0 ${KEY_ITEM_GAP}pt; font-size:8pt; line-height:13pt; color:${DIM};">${items}</div>`;
 }
 
-function timelinePage(m: MedsReportModel, items: TimelineItem[], blocks: DetailPart[]): string {
+function timelinePage(m: MedsReportModel, items: TimelineItem[], blocks: DetailPart[], hasActs: boolean): string {
   const rows = items.map((it) => (it.kind === 'head'
     ? `<div class="mr-head">${esc(it.text)}</div>`
     : it.kind === 'med' ? medRow(m, it) : activityRow(m, it))).join('');
@@ -178,23 +178,23 @@ function timelinePage(m: MedsReportModel, items: TimelineItem[], blocks: DetailP
   return `<div class="vs-body">
 <div>
   <div class="vs-lab">${title}<span>One shared date axis.${m.changes.length ? ' Numbered lines mark changes' : ''}</span></div>
-  <div style="position:relative; padding-top:12pt;">
+  <div style="position:relative; padding-top:${MARK_PAD + (badgeRows(m) - 1) * BADGE_ROW_PT}pt;">
     ${charts}${rows}${axisRow(m)}
     <div aria-hidden="true" style="position:absolute; top:0; bottom:13pt; left:${LABEL_W}; right:0; pointer-events:none;">${markers(m)}</div>
   </div>
 </div>
-${bottomBlock(m, items)}
 ${blocks.map(detailBlock).join('')}
+${keyBand(m, hasActs)}
 </div>`;
 }
 
 /* ───────────────────────────── detail ───────────────────────────── */
 
 const LABELS: Record<DetailBlock['kind'], [string, string]> = {
-  meds: ['Medications and supplements', 'Days taken of days logged while on it'],
-  changes: ['Changes', 'Everything started, stopped or changed in the period'],
+  meds: ['Medications and supplements', ''],
+  changes: ['Changes in this period', 'Numbered as on the timeline: started, stopped or changed in dose'],
   around: ['Around each change', `Median of the ${AROUND_DAYS} days before, then the ${AROUND_DAYS} days after`],
-  links: ['Linked in Insights', 'Correlations found in the whole journal'],
+  links: ['Correlations in data', 'Patterns found in the whole journal'],
   morning: ['The morning after', 'Medians since each activity began. Other days: logged days without it'],
   activities: ['Activities', 'Heart rate in bpm, as logged with each session'],
 };
@@ -210,9 +210,9 @@ function tableFor(b: DetailBlock): string {
   const th = (cells: [string, string?][]) => `<tr>${cells.map(([t, c]) => `<th${c ? ` class="${c}"` : ''}>${t}</th>`).join('')}</tr>`;
   switch (b.kind) {
     case 'meds':
-      return `<table class="vs-t">${th([['Name'], ['Dose', 'l'], ['Schedule', 'l'], ['Since'], ['Stopped'], ['Days taken'], ['Taken'], ['Missed']])}${b.rows.map((r) => `<tr><td class="vs-b ell">${esc(r.name)}</td><td class="l n">${esc(r.dose)}</td><td class="l n">${esc(r.schedule)}</td><td class="n">${esc(r.since)}</td><td class="n">${esc(r.stopped)}</td><td class="vs-b">${esc(r.taken)}</td><td class="n">${esc(r.pct)}</td><td class="n">${esc(r.missed)}</td></tr>`).join('')}</table>`;
+      return `<table class="vs-t">${th([['Name'], ['Dose', 'l'], ['Since'], ['Stopped'], ['Days taken'], ['Taken'], ['Missed']])}${b.rows.map((r) => `<tr><td class="vs-b ell">${esc(r.name)}</td><td class="l n">${esc(r.dose)}</td><td class="n">${esc(r.since)}</td><td class="n">${esc(r.stopped)}</td><td class="vs-b">${esc(r.taken)}</td><td class="n">${esc(r.pct)}</td><td class="n">${esc(r.missed)}</td></tr>`).join('')}</table>`;
     case 'changes':
-      return `<table class="vs-t">${th([['Date'], ['Name', 'l'], ['Change', 'l'], ['From', 'l'], ['To', 'l']])}${b.rows.map((r) => `<tr><td class="n">${esc(r.date)}</td><td class="l vs-b">${esc(r.name)}</td><td class="l n">${esc(r.change)}</td><td class="l n">${esc(r.from)}</td><td class="l n">${esc(r.to)}</td></tr>`).join('')}</table>`;
+      return `<table class="vs-t">${th([['', ''], ['Date', 'l'], ['Name', 'l'], ['Change', 'l'], ['From', 'l'], ['To', 'l']])}${b.rows.map((r) => `<tr><td style="width:12pt;">${badge(r.n)}</td><td class="l n">${esc(r.date)}</td><td class="l vs-b">${esc(r.name)}</td><td class="l n">${esc(r.change)}</td><td class="l n">${esc(r.from)}</td><td class="l n">${esc(r.to)}</td></tr>`).join('')}</table>`;
     case 'around':
       return `<table class="vs-t">${th([['Date'], ['Change', 'l'], ['RMSSD, ms'], ['SDNN, ms'], ['Rest HR, bpm'], [`Other changes within ${AROUND_DAYS} days`, 'l']])}${b.rows.map((r) => `<tr><td class="n">${esc(r.date)}</td><td class="l"><b>${esc(r.name)}</b> <span class="vs-s">${esc(r.verb)}</span></td><td class="n">${aroundCell(r.rmssd)}</td><td class="n">${aroundCell(r.sdnn)}</td><td class="n">${aroundCell(r.rhr)}</td><td class="l n">${esc(r.others)}</td></tr>`).join('')}</table>`;
     case 'links':
@@ -244,9 +244,7 @@ function noteFor(b: DetailPart): { before: string; after: string } {
 function detailBlock(b: DetailPart): string {
   {
     const [title, base] = LABELS[b.kind];
-    // "By Aug 10" needs its one line of explanation, and only where it appears.
-    const by = (b.kind === 'meds' || b.kind === 'activities') && (b.rows as { since: string }[]).some((r) => r.since.startsWith('By '));
-    const sub = b.continued ? '' : by ? `${b.kind === 'meds' ? 'Taken of days logged on it' : base}. By: under way when the log began` : base;
+    const sub = b.continued ? '' : base;
     const note = noteFor(b);
     return `<div><div class="vs-lab">${esc(title)}${b.continued ? ', continued' : ''}<span>${esc(sub)}</span></div>${note.before}${tableFor(b)}${note.after}</div>`;
   }
@@ -258,6 +256,8 @@ const detailPage = (blocks: DetailPart[]) => `<div class="vs-body">${blocks.map(
 
 export function renderMedsReportHtml(m: MedsReportModel): string {
   const total = m.pages.length;
+  // One key for the whole report, so every timeline page draws the same band.
+  const hasActs = m.pages.some((p) => p.kind === 'timeline' && p.items.some((t) => t.kind === 'activity'));
   const page = (p: MedsPage, i: number) => {
     const detail = p.kind === 'detail';
     const header = headerHtml({
@@ -268,7 +268,7 @@ export function renderMedsReportHtml(m: MedsReportModel): string {
       rightLabel: detail ? 'Detail' : 'Coverage',
       rightText: detail ? 'Medications, changes and activities' : m.coverageText,
     });
-    const body = detail ? detailPage(p.blocks) : timelinePage(m, p.items, p.blocks);
+    const body = detail ? detailPage(p.blocks) : timelinePage(m, p.items, p.blocks, hasActs);
     return `<div class="vs-page">${header}${body}${footerHtml(m.sources, m.methods, total > 1 ? `Page ${i + 1} of ${total}` : undefined)}</div>`;
   };
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Medication and Activity Report</title><style>${CSS}${EXTRA_CSS}</style></head><body>${m.pages.map(page).join('')}</body></html>`;

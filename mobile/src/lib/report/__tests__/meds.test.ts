@@ -3,7 +3,7 @@ import { defaultState } from '../../migrate';
 import type { InsightReport } from '../../insights';
 import type { AppState, Entry } from '../../types';
 import {
-  CHART_H, buildMedsReportModel, estimatePageHeight, niceTicks, pageBodyHeight,
+  CHART_H, BADGE_PT, othersText, TRACK_PT, badgeLayout, noteExtent, placeNotes, buildMedsReportModel, estimatePageHeight, niceTicks, pageBodyHeight,
   type MedsReportModel,
 } from '../meds';
 import { renderMedsReportHtml } from '../medsHtml';
@@ -131,7 +131,22 @@ describe('meds and activities report model', () => {
     // Two medications: one timeline page with most of it free.
     const m = build(fixture({ meds: [{ type: 'a', label: 'Alpha', amount: '1 mg' }, { type: 'b', label: 'Beta', amount: '2 mg' }] }));
     const first = m.pages[0];
-    expect(first.kind === 'timeline' && first.blocks.map((b) => b.kind)[0]).toBe('meds');
+    expect(first.kind === 'timeline' && first.blocks.map((b) => b.kind)[0]).toBe('changes');
+    m.pages.forEach((p) => expect(estimatePageHeight(m, p)).toBeLessThanOrEqual(pageBodyHeight(m)));
+  });
+
+  it('fills the timeline pages with rows, then lists the changes once after them', () => {
+    // Many medications, each started on its own day: a long change list must
+    // not take room from the rows or be repeated on every timeline page.
+    const many = fixture({ meds: Array.from({ length: 30 }, (_, i) => ({ type: `m${i}`, label: `Medication ${i}`, amount: '10 mg', take: 0.9 })) });
+    const m = build(many);
+    const tl = m.pages.filter((p) => p.kind === 'timeline');
+    const firstRows = tl[0].kind === 'timeline' ? tl[0].items.filter((t) => t.kind !== 'head').length : 0;
+    expect(firstRows).toBeGreaterThanOrEqual(10);
+    // Changes appear only after the last timeline row, starting exactly once.
+    const starts = m.pages.flatMap((p, i) => p.blocks.filter((b) => b.kind === 'changes' && !b.continued).map(() => i));
+    expect(starts).toHaveLength(m.changes.length ? 1 : 0);
+    if (starts.length) expect(starts[0]).toBeGreaterThanOrEqual(tl.length - 1);
     m.pages.forEach((p) => expect(estimatePageHeight(m, p)).toBeLessThanOrEqual(pageBodyHeight(m)));
   });
 
@@ -200,7 +215,8 @@ describe('meds and activities report html', () => {
     const ins = { demo: false, correlations: [], early: [] } as unknown as InsightReport;
     const html = renderMedsReportHtml(build(fixture(), ins));
     expect(html).toMatch(/Correlation only\./);
-    expect(html).toMatch(/Insights links are correlations only, not causes/);
+    expect(html).toMatch(/correlations in the data are associations only, not causes/);
+    expect(html).not.toMatch(/Linked in Insights|Schedule|By: under way/);
     expect(html).not.toMatch(/<script/i);
   });
 
@@ -243,5 +259,53 @@ describe('meds and activities report html', () => {
     } as unknown as InsightReport;
     fs.writeFileSync(`${dump}/meds.html`, renderMedsReportHtml(build(fixture(), ins)));
     fs.writeFileSync(`${dump}/meds-nohrv.html`, renderMedsReportHtml(build(fixture({ noHrv: true, days: 60 }))));
+  });
+});
+
+describe('meds report timeline layout', () => {
+  const N = 90;
+  const ptOf = (b: { left: number }) => (b.left / 100) * TRACK_PT;
+  const inside = (xs: { left: number }[]) => xs.every((b) => ptOf(b) >= BADGE_PT / 2 - 0.01 && ptOf(b) <= TRACK_PT - BADGE_PT / 2 + 0.01);
+
+  it('keeps every badge on the page when changes crowd the right end', () => {
+    const changes = Array.from({ length: 35 }, (_, i) => ({ at: 40 + Math.floor(i * 1.4) }));
+    const slots = badgeLayout(changes, N);
+    expect(inside(slots)).toBe(true);
+    // Badges sharing a row never overlap.
+    [0, 1].forEach((r) => {
+      const xs = slots.filter((b) => b.row === r).map(ptOf);
+      xs.slice(1).forEach((x, i) => expect(x - xs[i]).toBeGreaterThanOrEqual(BADGE_PT));
+    });
+  });
+
+  it('uses one row when the badges fit, two when they do not', () => {
+    expect(badgeLayout([{ at: 5 }, { at: 50 }], N).every((b) => b.row === 0)).toBe(true);
+    const crowd = badgeLayout(Array.from({ length: 50 }, (_, i) => ({ at: i })), N);
+    expect(new Set(crowd.map((b) => b.row)).size).toBe(2);
+    expect(inside(crowd)).toBe(true);
+  });
+
+  it('drops a row label that would collide with another or with the bars', () => {
+    const notes = [
+      { text: 'Stopped Nov 2', at: 52, side: 'after' as const },
+      { text: 'Started Nov 21', at: 71, side: 'before' as const },
+    ];
+    const kept = placeNotes(notes, [], N);
+    expect(kept.map((t) => t.text)).toEqual(['Stopped Nov 2']);
+    // No two kept labels overlap, and none sits on a bar.
+    const bars: [number, number][] = [[20, 30]];
+    const onBar = placeNotes([{ text: 'Started Oct 1', at: 30, side: 'before' as const }], bars, N);
+    expect(onBar).toHaveLength(0);
+    const clear = placeNotes([{ text: 'Started Oct 1', at: 60, side: 'before' as const }], bars, N);
+    expect(clear).toHaveLength(1);
+    expect(noteExtent(clear[0], N)[0]).toBeGreaterThan((30 / N) * TRACK_PT);
+  });
+});
+
+describe('around each change, other changes cell', () => {
+  it('lists at most three dates and counts the rest', () => {
+    expect(othersText([])).toBe('none');
+    expect(othersText(['Oct 1', 'Oct 1', 'Oct 3'])).toBe('Oct 1, Oct 3');
+    expect(othersText(['Oct 1', 'Oct 2', 'Oct 3', 'Oct 4', 'Oct 5'])).toBe('Oct 1, Oct 2, Oct 3 +2 more');
   });
 });
