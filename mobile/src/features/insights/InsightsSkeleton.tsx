@@ -318,7 +318,7 @@ export function InsightsSkeleton({ shape }: { shape: InsightsShape }) {
       ) : null}
 
       {shape.watch > 0 ? (
-        <CardGhost title="Trend watch" help="watch" height={h.watch} desc={WATCH_DESC}>
+        <CardGhost title="Metric watch" help="watch" height={h.watch} desc={WATCH_DESC}>
           <Bubbles count={shape.watch} heights={r.watch} fallback={{ style: S.ROW_TITLE, sample: S.SAMPLE.watchTitle }} />
         </CardGhost>
       ) : null}

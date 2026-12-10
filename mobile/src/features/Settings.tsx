@@ -18,12 +18,13 @@ import { useToast } from '../components/Toast';
 import { radius, usePalette } from '../theme';
 import { clearAllData, getState, replaceState, save, useAppState, useStore } from '../store/store';
 import { deleteAllBackups } from '../lib/backup';
+import { deleteAllReports } from '../store/report';
 import { ageFromBirthday } from '../lib/dates';
 import { CPAP_INTERRUPTED_AWAKE_MIN } from '../lib/scoring/day';
 import { cmToInches, getUnits, heightCmText, weightText, weightToLb, weightUnit, type UnitSystem } from '../lib/units';
 import { DATE_KEY_RE, assertImportVersion, isPlainObject } from '../lib/migrate';
 import { CancelSurveySheet } from './CancelSurvey';
-import { useIap, paywallBypassed, restore, priceOf, storeName, MONTHLY_SKU, YEARLY_SKU } from '../store/iap';
+import { useIap, paywallBypassed, restore, priceOf, storeName, isMonthlySku, yearlySku } from '../store/iap';
 import { getTrialDaysLeft, useAccessGrant, useTier } from '../store/tier';
 import { AccessCodeSheet } from './AccessCode';
 import { grantStatusText, showsAsPro } from '../lib/accessCode';
@@ -166,7 +167,7 @@ export function MenuSheet({ controls }: { controls: SheetControls }) {
         <BrandMark size={26} />
         <Text style={{ fontSize: 22, fontWeight: '800', color: p.text, letterSpacing: -0.3 }}>Autonomic</Text>
       </Pressable>
-      {item('user', 'Profile', 'Units, sex, birthday, height, weight, pacemaker, CPAP', () => openSheet((c) => <ProfileSheet controls={c} />))}
+      {item('user', 'Profile', 'Name, units, sex, birthday, height, weight, pacemaker, CPAP', () => openSheet((c) => <ProfileSheet controls={c} />))}
       <NotificationsRow />
       {item('bluetooth', 'Devices', 'Heart-rate straps', () => openSheet(() => <DevicesScreen />), !!state.settings.lastBleDeviceId)}
       {item('heart', healthAppName(), 'Read & write health data', () => openSheet(() => <HealthScreen />), !!state.settings.healthEnabled)}
@@ -286,6 +287,7 @@ function ProfileSheet({ controls }: { controls: SheetControls }) {
   const p = usePalette();
   const { openSheet } = useSheets();
   const prof = getState().profile;
+  const [name, setName] = useState(prof.name || '');
   const [sex, setSex] = useState(prof.sex || '');
   const [birthday, setBirthday] = useState(prof.birthday || '');
   // Height and weight stay in their STORED units (inches, pounds) for the life
@@ -313,6 +315,10 @@ function ProfileSheet({ controls }: { controls: SheetControls }) {
   return (
     <View>
       <Text style={{ fontSize: 21, fontWeight: '700', color: p.text, marginBottom: 16 }}>Profile</Text>
+      <TextField label="Name (optional)" value={name} onChange={setName} />
+      <Text style={{ fontSize: 13, lineHeight: 18, color: p.textDim, marginTop: -4, marginBottom: 14 }}>
+        Only used to put your name on reports you make for your doctor.
+      </Text>
       <View style={PROFILE_ROW}>
         <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>Sex</Text>
         {/* Tapping the chosen one again clears it: "not set" is a real answer,
@@ -422,6 +428,7 @@ function ProfileSheet({ controls }: { controls: SheetControls }) {
         const s = getState();
         const cpapTurnedOn = cpap && !s.profile.cpap;
         s.profile = {
+          ...(name.trim() ? { name: name.trim().slice(0, 80) } : {}),
           sex, birthday, weight: weight.trim(), height: height.trim(),
           ...(pacemaker ? { pacemaker: true } : {}), ...(cpap ? { cpap: true } : {}),
           ...(exertionOn && exertionBpm != null ? { exertionBpm } : {}),
@@ -448,8 +455,8 @@ function SubscriptionSheet({ controls }: { controls: SheetControls }) {
   const openPaywall = usePaywall('settings');
   const [busy, setBusy] = useState(false);
   const active = products.find((s) => s.productId === activeSku);
-  const price = active ? priceOf(active, activeSku ?? YEARLY_SKU) : undefined;
-  const period = activeSku === MONTHLY_SKU ? 'month' : 'year';
+  const price = active ? priceOf(active, activeSku ?? yearlySku()) : undefined;
+  const period = isMonthlySku(activeSku) ? 'month' : 'year';
   const daysLeft = getTrialDaysLeft();
   // Access held open by a code is not a trial that is about to be sold to.
   const gifted = useAccessGrant();
@@ -559,6 +566,8 @@ function ClearDataSheet({ controls }: { controls: SheetControls }) {
     // The daily snapshots are plaintext journals in Documents; the wipe isn't
     // real until they're gone too.
     await deleteAllBackups();
+    // So are the Autonomic Report PDFs: each one is a page of that journal.
+    await deleteAllReports();
     controls.closeAll();
     toast('All data cleared');
   };
@@ -567,7 +576,7 @@ function ClearDataSheet({ controls }: { controls: SheetControls }) {
     <View>
       <Text style={{ fontSize: 21, fontWeight: '700', color: p.text, marginBottom: 10, paddingRight: 56 }}>Clear all data?</Text>
       <Text style={{ color: p.textDim, fontSize: 14.5, lineHeight: 22, marginBottom: 18 }}>
-        {`This erases everything on this device: ${days} logged day${days === 1 ? '' : 's'}, your profile, settings and backup snapshots. It cannot be undone. Export a copy first if you might want it back.`}
+        {`This erases everything on this device: ${days} logged day${days === 1 ? '' : 's'}, your profile, settings, backup snapshots and saved reports. It cannot be undone. Export a copy first if you might want it back.`}
       </Text>
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
         {/* Both neutral: the accent IS red in this theme, so a primary Export

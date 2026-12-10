@@ -353,8 +353,7 @@ export interface ImportedSymptom {
   time: string;              // HH:MM local
   startMs: number;           // epoch ms, for dedup windows and the item key
   /** 'Mild' | 'Moderate' | 'Severe', or '' when it was logged without a grade.
-   *  The journal's built-in symptoms have no severity field, so this rides the
-   *  entry's note rather than inventing one (./updates). */
+   *  Filed as the entry's severity field (./updates). */
   severity: string;
   ownApp: boolean;           // authored by this app (our own cycle-symptom writes)
 }

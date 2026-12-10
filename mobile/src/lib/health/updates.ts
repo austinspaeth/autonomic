@@ -228,12 +228,12 @@ export function importUpdates(set: HealthUpdateSet, selected: Set<string> | null
 
   for (const y of set.symptoms) {
     if (!take(y.key)) continue;
-    // Severity rides the NOTE rather than a field: the journal's built-in
-    // symptoms carry none, and inventing one from an import would put a field
-    // on an entry the log form cannot edit.
+    // Health's grade lands in the symptom's own severity field, which the
+    // log form edits like any other. (Imports from before the field existed
+    // carried it at the start of the note; `severityOf` still reads those.)
     const entry: Entry = {
-      id: uid(), type: y.type, time: y.time,
-      note: y.severity ? `${y.severity} · ${note}` : note,
+      id: uid(), type: y.type, time: y.time, note,
+      ...(y.severity ? { severity: y.severity } : {}),
       imported: true, healthKey: y.key,
     };
     upsertEntry(set.dk, 'symptoms', entry);

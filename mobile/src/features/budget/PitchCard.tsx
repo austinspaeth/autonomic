@@ -27,7 +27,7 @@ import type { SheetControls } from '../../components/Sheet';
 import { hexA } from '../../lib/color';
 import { SCORE_COLORS } from '../../lib/scoring';
 import { fonts, usePalette } from '../../theme';
-import { MONTHLY_SKU, YEARLY_SKU, priceOf, useIap } from '../../store/iap';
+import { monthlySku, yearlySku, priceOf, useIap } from '../../store/iap';
 import { usePacingUnlocked } from '../../store/pacingAccess';
 import { usePaywall } from '../Paywall';
 
@@ -51,8 +51,10 @@ export function BudgetPitchCard({ controls }: { controls: SheetControls }) {
   closeRef.current = controls.close;
   useEffect(() => { if (unlocked) closeRef.current(); }, [unlocked]);
 
-  const mPrice = priceOf(products.find((s) => s.productId === MONTHLY_SKU), MONTHLY_SKU);
-  const yPrice = priceOf(products.find((s) => s.productId === YEARLY_SKU), YEARLY_SKU);
+  const mSku = monthlySku();
+  const ySku = yearlySku();
+  const mPrice = priceOf(products.find((s) => s.productId === mSku), mSku);
+  const yPrice = priceOf(products.find((s) => s.productId === ySku), ySku);
 
   return (
     <View>

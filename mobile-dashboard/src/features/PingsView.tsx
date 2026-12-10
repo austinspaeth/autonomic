@@ -32,7 +32,7 @@ const ROUTES: { key: 'all' | PingKind; label: string }[] = [
   { key: 'log', label: 'Logged' },
   { key: 'use', label: 'Features' },
   { key: 'fnd', label: 'Findings' },
-  { key: 'rpt', label: 'AI reports' },
+  { key: 'rpt', label: 'Reports (AI + PDF)' },
   { key: 'rdg', label: 'Reading kinds' },
   { key: 'mbp', label: 'Morning card' },
   { key: 'stp', label: 'Strap card' },

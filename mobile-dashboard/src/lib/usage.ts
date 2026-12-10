@@ -423,13 +423,15 @@ export function reviewAsks(ix: UsageIndex, days: string[]): ReviewAsks {
 
 /* ------------------------------------------------------- heard from */
 
-/** The seven answers on the `hdy` route, in the order the card shows them. `A`
+/** The nine answers on the `hdy` route, in the order the card shows them. `A`
  *  is whichever store the phone has; the platform split says which. */
 export const HEARD_ANSWERS = [
   { L: 'F', label: 'Facebook' },
   { L: 'A', label: 'App Store / Google Play' },
   { L: 'G', label: 'Google Search' },
   { L: 'T', label: 'TikTok' },
+  { L: 'I', label: 'Instagram' },
+  { L: 'E', label: 'Reddit' },
   { L: 'D', label: 'Doctor or clinic' },
   { L: 'R', label: 'From a friend' },
   { L: 'O', label: 'Other' },
@@ -465,7 +467,7 @@ export function heardFrom(ix: UsageIndex, days: string[]): HeardFrom {
   const letter: Letter | null = ix.platform === 'ios' ? 'I' : ix.platform === 'android' ? 'A' : null;
   const inRange = new Set(days);
   const rows = (ix.report?.hdy || []).filter((r) => inRange.has(r.day));
-  const answers: Record<string, number> = { F: 0, A: 0, G: 0, T: 0, D: 0, R: 0, O: 0 };
+  const answers: Record<string, number> = Object.fromEntries(HEARD_ANSWERS.map((a) => [a.L, 0]));
   const byPlatform: Record<string, Record<Letter, number>> = {};
   const weeks: Record<string, Record<string, number>> = {};
   let shown = 0;

@@ -62,12 +62,12 @@ import { useTier } from '../../src/store/tier';
 import { usePaywall } from '../../src/features/Paywall';
 import { pingViewOpened } from '../../src/store/ping';
 import { LockedOverlay } from '../../src/features/LockedOverlay';
-import { AskAiPill } from '../../src/features/insights/AskAi';
 import { InsightsEmpty, InsightsSkeleton } from '../../src/features/insights/InsightsSkeleton';
 import { InsightsFailed } from '../../src/features/insights/BuildFailed';
 import {
-  BiggestChangeCard, ConfidenceRing, CycleCard, ConfidenceSheet, Correlations, EarlySignals, InsightsFooter, NoImpact, PressureCard, TrendWatch, WeeksCard, WorthALook,
+  BiggestChangeCard, ConfidenceCard, CycleCard, Correlations, EarlySignals, InsightsFooter, NoImpact, PressureCard, TrendWatch, WeeksCard, WorthALook,
 } from '../../src/features/insights/Sections';
+import { HeaderBrand, HeaderCog } from '../../src/features/HeaderChrome';
 import { SinceExplain } from '../../src/features/insights/SinceExplain';
 import { todayKey } from '../../src/lib/dates';
 import { resolveProtocol } from '../../src/lib/scoring/day';
@@ -100,7 +100,6 @@ const SHAPE_SETTLE_MS = 600;
 
 export default function InsightsScreen() {
   const { openSheet } = useSheets();
-  const p = usePalette();
   const state = useAppState();
   const focused = useIsFocused();
   const locked = useTier() === 'free';
@@ -360,12 +359,6 @@ export default function InsightsScreen() {
     openSheet(() => <SinceExplain since={r.since!} onAnchorChange={() => setAnchorSeq((n) => n + 1)} />);
   }, [openSheet]);
 
-  const openConfidence = useCallback(() => {
-    const r = shown.current;
-    if (!r) return;
-    openSheet(() => <ConfidenceSheet confidence={r.confidence} />, { fitContent: true });
-  }, [openSheet]);
-
   const view = settled ? shown.current : null;
 
   /**
@@ -469,8 +462,6 @@ export default function InsightsScreen() {
 
   return (
     <Screen
-      // Clears the tab bar plus the AI button above it.
-      bottomPad={200}
       // The skeleton is a promise about a layout that doesn't exist yet, so
       // scrolling it would land the user at an offset the real content may not
       // reach, and throw them when it arrives.
@@ -480,52 +471,19 @@ export default function InsightsScreen() {
       onHeaderHeight={setHeaderH}
       scrollRef={scrollRef}
       header={
-        <View style={{ paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <HeaderClaim head={head} onExplain={openSince} />
-          {/* The ring is a status light, not a labelled control: the word
-              "Confidence" beside it explained the glyph at the cost of competing
-              with the claim on the left, and tapping it opens a card that explains
-              it properly. The days count next to it is the one label that earns its
-              place, since it names what the whole report was computed from. */}
-          <Pressable
-            onPress={openConfidence}
-            disabled={!head}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={
-              head
-                ? `${head.daysLogged} ${head.daysLogged === 1 ? 'day' : 'days'} logged. Data confidence ${head.confidence.pct} percent`
-                : 'Data confidence'
-            }
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-          >
-            {/* The count sits with the ring rather than with the claim: both are
-                measures of how much the report rests on, and the ring alone never
-                said how many days it was drawn from. No "logged" under it — the
-                word is the sheet's job, and a second line there competed with the
-                claim for a label nobody needed to read twice. */}
-            {head ? (
-              <Text style={{ color: p.textDim, fontSize: 15, lineHeight: 17, fontWeight: '700', letterSpacing: -0.2 }}>
-                {head.daysLogged} days
-              </Text>
-            ) : null}
-            <ConfidenceRing pct={head ? head.confidence.pct : 0} size={26} />
-          </Pressable>
+        <View style={{ paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <HeaderBrand />
+          {/* The claim, centred. Data confidence used to sit on the right as a
+              ring and a day count; it is now a card at the foot of the report
+              (ConfidenceCard). */}
+          <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+            <HeaderClaim head={head} onExplain={openSince} />
+          </View>
+          <HeaderCog />
         </View>
       }
       footer={
         <>
-          {/* Under the mask (which claims its own zIndex — see LockedOverlay), and held back
-              until the content is up so it can't float over a skeleton. That is
-              now the ONLY condition. It used to be hidden from free users and
-              from an empty journal, which meant the tab's one permanent piece of
-              furniture appeared out of nowhere on the day someone subscribed or
-              logged their first entry, and until then nothing said the reports
-              existed. The pill states what the tab can do; the tap is where the
-              answer lives — the paywall for a free user (`AskAiPill`), and the
-              period list for an empty journal, which already shows each range's
-              day count and refuses to open an empty one. */}
-          {view ? <AskAiPill /> : null}
           {/* Held back until the card above it has reported a height: at 0 the mask
               would cover that card for a frame and then jump off it, which reads as
               a flicker on the one thing the reader is meant to look at. */}
@@ -602,6 +560,7 @@ export default function InsightsScreen() {
                 onLayout={measure('watch')}
                 onRowLayout={measureRow('watch')}
               />
+              <ConfidenceCard confidence={view.confidence} daysLogged={view.daysLogged} />
               <InsightsFooter />
             </>
           ) : view.failed ? <InsightsFailed onRetry={retry} />
@@ -666,7 +625,7 @@ function HeaderClaim({ head, onExplain }: { head: InsightReport | null; onExplai
 
 /** The screen's one headline sentence, and the only text in the header now that the
  *  ring has lost its label. Sized up accordingly. */
-const CLAIM = { fontSize: 17.5 } as const;
+const CLAIM = { fontSize: 16 } as const;
 /** Same green the findings use for "this is working". */
 const TREND_UP = '#3ec46d';
 

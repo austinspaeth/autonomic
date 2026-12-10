@@ -19,6 +19,7 @@ import { GarminSyncPill } from '../src/features/hrv/GarminSyncPill';
 import { WatchSyncPill } from '../src/features/hrv/WatchSyncPill';
 import { HrvSessionHost } from '../src/features/hrv/SessionHost';
 import { HealthUpdatePill } from '../src/features/HealthUpdates';
+import { ReportPill } from '../src/features/Report';
 import { WhatsNewPill } from '../src/features/WhatsNew';
 import { RestoreGate } from '../src/features/RestoreGate';
 import { ReviewPrompt } from '../src/features/ReviewPrompt';
@@ -236,6 +237,9 @@ export default function RootLayout() {
               {/* Hourly "anything new in the health store?" pill (both
                   platforms — it no-ops until Health is connected). */}
               <HealthUpdatePill />
+              {/* "Generating report…" while an Autonomic Report PDF is made,
+                  then the card that shows it (src/features/Report). */}
+              <ReportPill />
               {/* Store review ask — renders nothing; waits for a day that's
                   trending up and a calm moment (src/lib/review). */}
               <ReviewPrompt />

@@ -280,7 +280,8 @@ functions:
       #   fnd  an Insights finding opened (E early / U unconfirmed /
       #        C biggest change / R correlation)
       #   rpt  an AI report built (D data for prompt / H full health report /
-      #        C doctor summary)
+      #        C doctor summary ...) or a doctor PDF made (A autonomic /
+      #        S stand test / E meds & activities / Y symptom)
       - httpApi:
           method: GET
           path: /ping/log/{cohort}

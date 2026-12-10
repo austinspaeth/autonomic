@@ -17,7 +17,7 @@ import { MenuSheet } from '../../src/features/Settings';
 import { GRADE_COLORS, usePalette } from '../../src/theme';
 import { useInsightsUnseen } from '../../src/store/insightsBadge';
 import { useAccessGrant, useTier } from '../../src/store/tier';
-import { RailBar, SideNav, SolidCog, usePlanStatus } from '../../src/features/FoldNav';
+import { RailBar, SideNav, usePlanStatus } from '../../src/features/FoldNav';
 import { currentSceneWidth, useHeaderTop, useNavLayout } from '../../src/store/fold';
 import { noteCrumb } from '../../src/lib/diagnostics/breadcrumbs';
 import { markSlotWidth, navMarkFits } from '../../src/lib/navMarkFit';
@@ -34,10 +34,14 @@ export const unstable_settings = { initialRouteName: 'index' };
 
 const TABS: { name: string; label: string; icon: IconName }[] = [
   { name: 'index', label: 'Journal', icon: 'clipboard' },
-  { name: 'analysis', label: 'Progress', icon: 'chart' },
-  { name: 'insights', label: 'Insight', icon: 'ai' },
+  { name: 'analysis', label: 'Trends', icon: 'chart' },
+  { name: 'insights', label: 'Insights', icon: 'ai' },
+  { name: 'reports', label: 'Reports', icon: 'report' },
 ];
 
+// Side padding on each tab. Was 16 with three tabs; a fourth (Reports) took
+// it to 11, and the cog leaving the bar for the headers bought some back.
+const TAB_PAD_H = 15;
 const PAD = 5; // bar inner padding; the highlight pill is inset by this top/bottom
 // Minimum breathing room between the floating bar and the screen edges.
 const BAR_GUTTER = 12;
@@ -226,7 +230,10 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
   const halloween = useHalloween();
   const thanksgiving = useThanksgiving();
   const christmas = useChristmas();
-  const greeting = christmas ? 'Merry Christmas & Happy New Year :)' : thanksgiving ? 'Gobble gobble! Happy Thanksgiving! 🦃' : 'Happy Halloween 🎃';
+  // The brand mark is a holiday decoration only: on an ordinary day the bar is
+  // the tabs and the cog, and the slot appears when there is a season to wear.
+  const seasonal = halloween || thanksgiving || christmas;
+  const greeting = christmas ? 'Merry Christmas & Happy New Year 🎄' : thanksgiving ? 'Gobble gobble! Happy Thanksgiving! 🦃' : 'Happy Halloween 🎃';
   const toast = useToast();
   const [rowH, setRowH] = useState(0);
   const lift = showPlan ? Math.max(0, PLAN_TAB_H + PLAN_EDGE_GAP - 12 - insets.bottom) : 0;
@@ -250,7 +257,6 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
     // greeting included, stacked at the top of the rail.
     const brand = (
       <Pressable
-        disabled={!halloween && !thanksgiving && !christmas}
         onPress={() => toast(greeting, 3000)}
         hitSlop={8}
       >
@@ -260,7 +266,7 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
       </Pressable>
     );
     return layout.kind === 'rail'
-      ? <RailBar {...nav} edge={layout.edge} strip={layout.width} brand={brand} />
+      ? <RailBar {...nav} edge={layout.edge} strip={layout.width} brand={seasonal ? brand : undefined} />
       : <SideNav {...nav} width={layout.width} />;
   }
 
@@ -280,22 +286,6 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
         }}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 2, padding: PAD, backgroundColor: Platform.OS === 'ios' ? 'rgba(6,6,9,0.82)' : '#0a0a0e' }}
       >
-        {markFits ? (
-          <Pressable
-            disabled={!halloween && !thanksgiving && !christmas}
-            onPress={() => toast(greeting, 3000)}
-            hitSlop={8}
-            style={{ paddingLeft: 8, paddingRight: 6, marginRight: 8, justifyContent: 'center' }}
-          >
-            {/* Thanksgiving week wears the turkey: the same mark, with a
-                feather fan behind it. Asked for at the BRAND MARK'S OWN WIDTH,
-                so the bar's layout — and MARK_SLOT_W, which navMarkFits adds
-                for the mark — is identical in and out of the week. */}
-            {christmas ? <ChristmasMark size={20} /> : thanksgiving
-              ? <TurkeyMark width={brandMarkWidth(20)} />
-              : <BrandMark size={20} color={halloween ? PUMPKIN : undefined} />}
-          </Pressable>
-        ) : null}
         {/* The tabs and the cog, as ONE measured block (navMarkFits): its
             width is the same with or without the mark beside it. Its children
             don't shrink, so it reports its full width even while the shell
@@ -329,7 +319,7 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
                   return next;
                 });
               }}
-              style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, alignItems: 'center' }}
+              style={{ paddingHorizontal: TAB_PAD_H, paddingVertical: 8, borderRadius: 999, alignItems: 'center' }}
             >
               <View>
                 <Icon name={tab.icon} size={22} color={focused ? p.text : p.textDim} />
@@ -346,14 +336,6 @@ function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
             </Pressable>
           );
         })}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-          onPress={() => openSheet((c) => <MenuSheet controls={c} />)}
-          style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' }}
-        >
-          <SolidCog size={22} color={p.textDim} />
-        </Pressable>
         </View>
       </View>
       </BarShell>
@@ -477,6 +459,7 @@ export default function TabLayout() {
         <Tabs.Screen name="index" />
         <Tabs.Screen name="analysis" />
         <Tabs.Screen name="insights" />
+        <Tabs.Screen name="reports" />
       </Tabs>
       {/* Fixed header rule: sits at the header's bottom edge, on top of the
           sliding scenes, so the divider stays put during tab transitions. */}

@@ -15,11 +15,23 @@ places repeat that boundary (paywall, Settings, Free-vs-Pro sheet,
 | Thing | Value |
 | --- | --- |
 | Bundle ID / package | `com.autonomic.journal` |
-| Yearly SKU | `com.autonomic.journal.yearly` — $49.99 |
-| Monthly SKU | `com.autonomic.journal.monthly` — $7.99 |
-| Promo yearly SKU | `com.autonomic.journal.yearly.promo` — $24.99, retired from sale, kept for existing subscribers (see Part 6) |
-| Founder yearly SKU | `com.autonomic.journal.yearly.founder` — $35.99, Play base plan `yearly-founder` (see Part 7) |
-| Subscription group (Apple) | one group, all four plans |
+| Yearly SKU (from Jan 1 2027) | `com.autonomic.journal.yearly2027` — $59.99 |
+| Monthly SKU (from Jan 1 2027) | `com.autonomic.journal.monthly2027` — $9.99 |
+| Annual sale SKU (from Jan 1 2027) | `com.autonomic.journal.yearlypromo2027` — $39.99, sold only by the offer cards |
+| Promo yearly SKU | `com.autonomic.journal.yearly.promo` — $24.99, unchanged; sold only by `promo` access codes and the cancel survey (see Part 6) |
+| 2026 yearly SKU | `com.autonomic.journal.yearly` — $49.99, grandfathered, not sold after Dec 31 2026 |
+| 2026 monthly SKU | `com.autonomic.journal.monthly` — $7.99, grandfathered, not sold after Dec 31 2026 |
+| 2026 sale SKU (was "founder") | `com.autonomic.journal.yearly.founder` — $35.99, Play base plan `yearly-founder`, grandfathered (see Part 7) |
+| Subscription group (Apple) | one group, all seven plans |
+
+> **The Jan 1 2027 switch is in the app, not the stores.** `PRICING_2027_START_MS`
+> in `src/store/iap.ts` (midnight US Eastern) decides which generation
+> `yearlySku()` / `monthlySku()` / `saleSku()` hand out, so a build shipped in
+> December flips on its own. Every product of both generations stays in
+> `PRO_SKUS`, which is what grandfathers existing subscribers. The 2027
+> products must be live on BOTH stores before midnight, or the paywall shows
+> fallback prices with a dead buy button from Jan 1. Customer copy calls the
+> discounted year the **annual sale**, never "founder" or "founding member".
 | App version | 1.9.0 (freemium) |
 | Terms | https://autonomic.care/terms-of-service/ |
 | Privacy | https://autonomic.care/privacy-policy/ |

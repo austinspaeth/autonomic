@@ -376,8 +376,8 @@ check('and the platform row says which store they were raised on',
    volume. */
 check('the accepted tile counts the buy-button taps', taken && taken.value === '3', taken && taken.value);
 check('and splits them by which offer was taken, and only that',
-  taken.splits.length === 1 && /Annual offer \(founder price\) 2/.test(taken.splits[0]) &&
-  /Founding member 1/.test(taken.splits[0]), JSON.stringify(taken.splits));
+  taken.splits.length === 1 && /Annual offer \(sale price\) 2/.test(taken.splits[0]) &&
+  /Trial sale card 1/.test(taken.splits[0]), JSON.stringify(taken.splits));
 
 /* The distinction that must survive any rewording, on the tile as much as in
    the note below it. */
@@ -427,7 +427,7 @@ check('with the top error codes for the failures',
 check('the holiday card is named, not a bare letter',
   /Holiday offer/.test(fails) && !/\bH 1\b/.test(fails), fails);
 check('the annual card carries its new name',
-  /Annual offer \(founder price\)/.test(fails) && /1 pending/.test(fails), fails);
+  /Annual offer \(sale price\)/.test(fails) && /1 pending/.test(fails), fails);
 check('and nobody calls a cancel a failure',
   /cancelled/.test(fails) && /not a failure/i.test(fails), fails);
 
@@ -463,13 +463,13 @@ check('the newest day leads the table',
   JSON.stringify(offerRows[0]));
 
 check('the offer type is named on its own row rather than pooled',
-  offerRows.filter((r) => /Annual offer \(founder price\)/.test(r[1])).length === 3 &&
-  offerRows.filter((r) => /Founding member/.test(r[1])).length === 2,
+  offerRows.filter((r) => /Annual offer \(sale price\)/.test(r[1])).length === 3 &&
+  offerRows.filter((r) => /Trial sale card/.test(r[1])).length === 2,
   offerRows.map((r) => r[1]).join(' | '));
 
 /* Shown, and then what became of it. T-2's annual card: 4 raised, 2 dismissed,
    nothing accepted, so 2 were ignored — and the three add back up to the 4. */
-const t2Annual = offerRows.find((r) => /Annual offer \(founder price\)/.test(r[1]) && r[2] === '4' && r[4] === '2');
+const t2Annual = offerRows.find((r) => /Annual offer \(sale price\)/.test(r[1]) && r[2] === '4' && r[4] === '2');
 check('the outcomes add back up to the offers raised',
   !!t2Annual && t2Annual[3] === '0' && t2Annual[5] === '2', JSON.stringify(t2Annual));
 
@@ -477,7 +477,7 @@ check('the outcomes add back up to the offers raised',
    after midnight and lands on the next day's row, against a `shown` it was
    never part of. `ignored` is then a clamp and not a count of anything — it has
    to read as unknown, never as a zero saying everybody responded. */
-const crossed = offerRows.find((r) => /Founding member/.test(r[1]) && r[2] === '0');
+const crossed = offerRows.find((r) => /Trial sale card/.test(r[1]) && r[2] === '0');
 check('a day answering more offers than it raised leaves ignored blank, not zero',
   !!crossed && crossed[3] === '1' && crossed[5] === '–', JSON.stringify(crossed));
 

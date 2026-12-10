@@ -9,7 +9,7 @@ const controlsFor = (avail: number, delta: number) => avail - 2 + delta - 10 - S
 
 describe('navMarkFits', () => {
   it('slot width counts padding, margin and the row gap', () => {
-    expect(SLOT).toBeCloseTo(MARK_W + 24, 6);
+    expect(SLOT).toBeCloseTo(MARK_W + 16, 6);
   });
 
   it('shows the mark on a 430pt and a 390pt iPhone at default text size', () => {

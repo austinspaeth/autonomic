@@ -3,9 +3,9 @@
  *
  * Raised in the Journal under the Autonomic Outlook when a free user reaches
  * day 50, day 90 or one year since install, and it STANDS there until they
- * answer it. It sells the founding-member year (`FOUNDER_YEARLY_SKU`), the same
- * product and price the founder card sells inside the trial; it used to sell a
- * deeper half-price year of its own (`PROMO_YEARLY_SKU`). The ✕ is the only thing that takes it down; the next milestone is what
+ * answer it. It sells the annual sale year (`saleSku()`), the same product and
+ * price the in-trial sale card sells; it used to sell a deeper half-price year
+ * of its own (`PROMO_YEARLY_SKU`). The ✕ is the only thing that takes it down; the next milestone is what
  * brings it back.
  *
  * It is a NOTE, not a pitch. Everything a feature grid would say is already in
@@ -35,7 +35,7 @@ import { usePalette } from '../theme';
 import { hexA, mixHex } from '../lib/color';
 import { useAppState } from '../store/store';
 import { getInstalledAtMs, useTier } from '../store/tier';
-import { FOUNDER_YEARLY_SKU, MONTHLY_SKU, YEARLY_SKU, priceOf, subscribe, useIap } from '../store/iap';
+import { saleSku, monthlySku, yearlySku, priceOf, subscribe, useIap } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
 import { resolveProtocol } from '../lib/scoring/day';
@@ -51,14 +51,14 @@ import { pingOfferAccepted, pingOfferDismissed, pingOfferShown } from '../store/
 import { profileCtx } from '../lib/scoring';
 
 /**
- * The discount as the store's two prices actually work out. FOUNDER_YEARLY_SKU
- * sits a little under 30% below YEARLY_SKU, but the rounding and the regional
+ * The discount as the store's two prices actually work out. The sale year
+ * sits about a third below the regular year ($39.99 vs $59.99), but the rounding and the regional
  * matrix are the store's, so the sentence says the true percentage ("half off"
  * only if a territory really does come to about half), or nothing at all when
  * the prices do not parse.
  */
 function discountPhrase(pct: number | null): string {
-  if (pct == null) return 'the app at the founding price';
+  if (pct == null) return 'the app at the sale price';
   if (pct >= 48 && pct <= 52) return 'the app half off';
   return `the app ${pct}% off`;
 }
@@ -145,9 +145,9 @@ export function AnnualOfferCard() {
   // when the window opened, and the card returns on the Tuesday.
   if (!offer || tier === 'pro' || holidayOwnsSlot()) return null;
 
-  const promo = priceOf(products.find((s) => s.productId === FOUNDER_YEARLY_SKU), FOUNDER_YEARLY_SKU);
-  const full = priceOf(products.find((s) => s.productId === YEARLY_SKU), YEARLY_SKU);
-  const month = priceOf(products.find((s) => s.productId === MONTHLY_SKU), MONTHLY_SKU);
+  const promo = priceOf(products.find((s) => s.productId === saleSku()), saleSku());
+  const full = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
+  const month = priceOf(products.find((s) => s.productId === monthlySku()), monthlySku());
   const pct = discountPct(promo, full);
   const each = perMonth(promo, true);
   const about = perMonth(promo, false);
@@ -200,7 +200,7 @@ export function AnnualOfferCard() {
       borderWidth: 1, borderColor: hexA(p.text, 0.08), borderRadius: 22,
       backgroundColor: p.sunk, marginBottom: 12, paddingHorizontal: 17, paddingTop: 18, paddingBottom: 17,
     }}>
-      {/* Full-size ✕ in its own 44pt target, as on the founding-member card —
+      {/* Full-size ✕ in its own 44pt target, as on the in-trial sale card —
           the two cards share a slot and must not wear two different dismissals. */}
       <Pressable
         onPress={dismiss}
@@ -226,7 +226,7 @@ export function AnnualOfferCard() {
       </Text>
 
       {planRow('yearly', 'Yearly', promo, '/yr',
-        pct ? `${pct}% off for as long as you stay` : 'The founding price, for as long as you stay',
+        pct ? `${pct}% off for as long as you stay` : 'The sale price, for as long as you stay',
         each ? `${each}/mo` : null, 'BEST VALUE')}
       {planRow('monthly', 'Monthly', month, '/mo', 'Full price, leave whenever', null)}
 
@@ -239,7 +239,7 @@ export function AnnualOfferCard() {
         <Pressable
           onPress={() => {
             pingOfferAccepted('annual');
-            subscribe(plan === 'yearly' ? FOUNDER_YEARLY_SKU : MONTHLY_SKU, 'annual');
+            subscribe(plan === 'yearly' ? saleSku() : monthlySku(), 'annual');
           }}
           disabled={purchasing}
           style={({ pressed }) => [

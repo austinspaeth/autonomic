@@ -85,7 +85,7 @@ old web app so old `export.json` files import directly.
       "activities": [ { "id", "type", "time", "note", ...fields } ],
       "meds":       [ { "id", "type", "time", "amount", "note" } ],
       "symptoms":   [ { "id", "type", "time", "note", ...fields } ],
-      "food":       { "water": 0, "meals": [], "triggers": { "<triggerType>": count } },
+      "food":       { "water": 0, "salt?": 0, "meals": [], "triggers": { "<triggerType>": count } },  // water in litres; salt in mg of SALT (not sodium) in every unit system, absent = not logged
       "digestion":  { "movements": [ { "id", "time", ...fields } ] },
       "cycle":      { "flow": "spotting" | "light" | "medium" | "heavy", "imported?", "note?" }  // logged bleeding only
     }
@@ -259,9 +259,9 @@ old web app so old `export.json` files import directly.
   to one journal type, and **value 1 is never imported** — it is `notPresent` in
   both `HKCategoryValueSeverity` and `HKCategoryValuePresence`, so one rule
   reads either enum and the one case that must never become an entry is the one
-  the two enums agree on. Severity rides the entry's NOTE ("Moderate · From
-  Apple Health"), since the built-in symptoms carry no severity field and
-  inventing one would put a field on an entry the log form cannot edit.
+  the two enums agree on. Severity lands in the entry's own `severity`
+  field (below); imports from before it existed wrote it at the start of the
+  NOTE ("Moderate · From Apple Health"), which `severityOf` still reads.
   **A MEDICATION is a PER-OBJECT authorization, so it is not a permission
   toggle at all — it is a "manage which medications" ACTION, closer to the
   strap picker than to a switch.** Doses need iOS 26 and ride
@@ -892,6 +892,94 @@ old web app so old `export.json` files import directly.
   is deleted from the cache after the share, and a failure is reported INSIDE
   the sheet (`StoreError`), never with `toast()`. Free on every tier: no gate,
   no paywall, no ping. JS only.
+- **The Autonomic Report is a one-page PDF made on the phone** (Reports tab →
+  "Autonomic Report", "One pager for doctor visit"). `lib/report/model.ts`
+  (pure + tested) decides what the page says over the last `REPORT_DAYS` (90),
+  `lib/report/html.ts` draws it from the Claude Design comp ("Visit Summary
+  PDF": Letter, Inconsolata at width 115 + Manrope, both embedded base64 in
+  `lib/report/fonts.ts`), and `store/report.ts` prints it with **expo-print**
+  and keeps it in the app's documents folder under `Autonomic Reports/`, one
+  per day (the page's HTML beside it, which is what the preview card draws in a
+  **react-native-webview**, since Android's WebView cannot draw a PDF). Rules
+  from the comp's spec, each pinned: every module but header and footer is
+  optional and an absent one is GONE; it is ONE page, and `fitToPage` applies
+  the drop order from row counts before rendering (Also tracked items cycle →
+  bowel → sleep, then the longest list down to its floor, ending in
+  "+ n more"); it reports measurements and never grades (the brand red is
+  identity only); unknown is an empty cell, never 0; the page runs no script.
+  Figures go through the app's own logic (`isTrustedReading`,
+  `sleepGradeParts`, `summarizeGut`). There is NO pacing line: an
+  app-fitted budget means nothing to a clinician. The footer states how HRV
+  (a 5 minute morning reading, not a Holter value) and the stand test were
+  measured, one sentence per method on the page, and the reference line is
+  `potsThresholdFor(age)` (40 bpm at 12-19). The serious symptoms
+  (`SERIOUS` in `lib/report/serious.ts`: fainting, fall, chest pain, shortness
+  of breath, near fainting, in that order, shared with the Symptom Report) are
+  starred, listed first and get their own finding. A custom symptom named like
+  one of them counts AS it (`reportSymptomType`), and `typesFor` hides a
+  built-in whose label a custom type already uses, so neither the picker nor
+  a report lists one thing twice. Fluids are a vitals row, a day with no water logged unknown. The
+  header leads with `profile.name` when set (optional, Settings → Profile,
+  used for nothing else). A hidden built-in type an entry still uses keeps
+  its built-in name (`defOf`), since a fresh install hides the med catalog.
+  The tap raises the `report` pill (`PILL_RANK`, after `health`), which opens
+  the card when done. **Download is the system save dialog** (`saveFileAs` in
+  `modules/app-env`: the Files export picker on iOS, ACTION_CREATE_DOCUMENT on
+  Android, a binary without it falls back to the share sheet) and Share is the
+  share sheet. A tap on the preview opens
+  it in the system viewer (`openFile`: Quick Look on iOS, the default PDF app
+  via ACTION_VIEW on a FileProvider URI on Android). A report of more than one page
+  previews EVERY page, stacked with a gap (`withZoom`'s `gapPx`), at the full
+  height of the stack: the sheet scrolls, never a window inside it. A tap on
+  any page opens the viewer; the subtext says how many pages (`countPages`). Outcomes are reported
+  inside the card. "Clear all data" deletes
+  the folder (`deleteAllReports`). Native build (expo-print, webview, the
+  module). Past reports lists the stored files.
+  **The Stand Test Report is its twin** (tile "Stand Test Report",
+  `lib/report/stand.ts` + `standHtml.ts`, both pure + tested, sharing
+  `headerHtml` / `footerHtml` / `CSS` and `patientLine`; `startReport('stand')`,
+  files `Stand Test Report <dk>.pdf` beside the other kind). Every stand test,
+  not a window: a summary strip, then every test with a trace overlaid as its
+  RISE above its own lying HR (10 s means of the sidecar's `sampledHr`, two
+  minutes lying and ten standing, a gap where no sample fell, never a zero),
+  then a table, newest first, that gives up its oldest rows to stay on one
+  page. **Recency is the only thing shade says**: the latest is heavy ink, each
+  older test a lighter grey (`shadeColor`), the two ends named at the right,
+  at most `CHART_MAX` (12) curves. A hand-entered test is a table row and never
+  a curve (`pots/manual.ts`'s rule). Rise is sustained where recorded, as on
+  the Autonomic Report, and "Over +30" is time standing at the age's reference
+  or more. A tap with no stand tests toasts instead of making an empty page.
+  **The Medication and Activity Report is the one that runs to several
+  pages** (tile "Meds and Activities", card and list title "Meds & Activities",
+  file `Meds & Activities Report <dk>.pdf`, `lib/report/meds.ts` + `medsHtml.ts`,
+  pure + tested, `startReport('meds')`). Timeline pages put RMSSD, SDNN and
+  resting HR (7-day medians of the first baseline each morning, gaps bridged)
+  over one date axis with a bar per medication (taken / day not logged / logged
+  without it) and a mark per activity day; when the rows run out of room the
+  next page REPEATS the charts so its rows still line up, and the detail tables
+  begin under the last timeline page's key when it has room, splitting with a
+  "continued" label. A change has to be EARNED: started needs `OBSERVED_BEFORE`
+  (14) logged days in the month before the first dose, stopped needs a run of
+  doses and other medications still logged after it, a dose change needs the
+  dose steady on both sides. Something already taken when the log began is
+  "By <first day>", never a start date. Before and after figures are medians of
+  14 days either side (blank under 3 readings) and name the other changes in
+  that window; the "Linked in Insights" rows are the engine's own findings for
+  these items (the screen's cached build, else a read-only build that never
+  touches the finding memory), never the demo, and both say in words that they
+  are correlations, not causes.
+  **The Symptom Report** (tile "Symptom Tracker Report", `lib/report/symptoms.ts`
+  + `symptomsHtml.ts`, pure + tested, `startReport('symptoms')`, file
+  `Symptom Report <dk>.pdf`): a box of the five SERIOUS symptoms in a fixed
+  order (`SERIOUS`: fainting, fall, chest pain, shortness of breath, near
+  fainting; shown even at 0, as "None logged"), one strip per symptom with a
+  mark on each day it was logged, then a table. Serious first, the rest by
+  days. Counts are DAYS out of days LOGGED; a day's severity is its WORST
+  grade and an ungraded day is "Not rated", never Mild; "Last 30 vs prior 30"
+  is blank unless both windows hold `WINDOW_MIN_LOGGED` logged days. A long
+  list carries on to more pages, "continued".
+  **Making any doctor PDF is Pro** (`usePaywall('reports-pdf')`, `pay` letter `D`);
+  reports already made stay listed and open on every tier.
 - **A finished reading is SAVED, not offered.** The HRV and POTS results cards
   (`features/hrv/Results.tsx`, `features/pots/common.tsx`) write the entry the
   moment they open — journal + waveform sidecar, plus the health store on the
@@ -1223,8 +1311,8 @@ old web app so old `export.json` files import directly.
   as often as the user likes** (strap, camera or watch), and **both POTS
   captures, on the watch and on a strap**. Pro: Progress
   week/month/year (free clips at the 14-day Day view), full historical metric
-  analysis, the whole Insights tab, **reading a POTS RESULT** and the AI report
-  cards. The watch used to lock its POTS Test and POTS Episode rows on
+  analysis, the whole Insights tab, **reading a POTS RESULT**, the AI report
+  cards and **making a doctor PDF** (both reports on the Reports tab). The watch used to lock its POTS Test and POTS Episode rows on
   `relay.pro` and the picker locked the in-app stand test; neither gates
   anything now (the flag is still mirrored). A stand test and an episode happen
   at a moment that cannot be rescheduled around a subscription, and a device
@@ -1290,7 +1378,7 @@ old web app so old `export.json` files import directly.
   HOLIDAY_OFFER_ENABLED` is the switch and next November is those three
   constants). Free AND trial — the other two split the tiers between them, and a
   seasonal sale is not an argument about where somebody is in their trial. It
-  sells `FOUNDER_YEARLY_SKU`, the same permanently discounted year the other two
+  sells `saleSku()`, the same permanently discounted year the other two
   sell, so the promotion is the OCCASION and not a fourth price. The card is the
   design's: the wordmark stacked against the price, a WEEKEND pill, a live
   DAYS/HRS/MIN/SEC countdown (`holidayCountdown`, pure + tested; the hero price
@@ -2170,12 +2258,24 @@ old web app so old `export.json` files import directly.
   numbers `sleepGradeParts` demotes on, so the picture and the grade cannot
   tell different stories. **Nights imported before this shipped have no
   series** and fall back to the min/max tiles.
+- **Two price lists, switched by the CLOCK on Jan 1 2027** (`src/store/iap.ts`,
+  pinned by `lib/__tests__/pricing2027.test.ts`). From `PRICING_2027_START_MS`
+  (midnight US Eastern) the app sells `yearly2027` $59.99, `monthly2027` $9.99
+  and the ANNUAL SALE year `yearlypromo2027` $39.99 (it replaces the 2026
+  "founder" year, $35.99); the $24.99 `yearly.promo` is unchanged. Call sites
+  never name a product: they ask `yearlySku()` / `monthlySku()` / `saleSku()`
+  at the moment of asking, and anything reading an active plan asks
+  `isMonthlySku`. Every product of BOTH generations stays in `PRO_SKUS`, which
+  is the whole grandfathering mechanism: never remove one. Customer copy calls
+  the discounted year the "annual sale", never "founder"; code identifiers,
+  flags keys and the ping letter `F` keep the old name so nothing resets.
+  `planCode` maps each 2027 product onto the letter of the plan it replaces.
 - **The half-off annual offer is the one offer that isn't a rotating surface,
   and it is a NOTE rather than a pitch.** `src/lib/upsell/annual.ts` (pure +
   tested) + `annualMemory.ts` (flags MMKV): at 50 / 90 / 365 **calendar
   days since install** — not engaged days, the deliberate difference from the
   surfaces above — a free user is asked once to pay for the app, at the
-  founding-member price (`FOUNDER_YEARLY_SKU`, the SAME product the founder card
+  annual sale price (`saleSku()`, the SAME product the in-trial card
   sells, which RENEWS at its own price; see `STORE_SETUP.md` Part 7). It used to
   sell a deeper half-price year, `PROMO_YEARLY_SKU`, which no card offers any
   more and which stays in `PRO_SKUS` only so its existing subscribers are still
@@ -2204,7 +2304,8 @@ old web app so old `export.json` files import directly.
   says "about".
 - **The founding-member offer is the other one, and it lives for a single day.
   It is ON** (`FOUNDER_ENABLED = true` in `src/lib/upsell/founder.ts`, back on
-  since 1.29.0, selling its own `FOUNDER_YEARLY_SKU` at $36). `founderVerdict`
+  since 1.29.0, selling the annual sale year, `saleSku()`; customer copy calls
+  it the annual sale, never founder). `founderVerdict`
   checks that constant first, so switching it off silences even a phone that
   already claimed its day; the rules stay under test through `founderRules`
   (nothing in the app may call that directly). Being off SPENDS nothing: no
@@ -2229,8 +2330,7 @@ old web app so old `export.json` files import directly.
   price sentence ("...your first year is 30% off. Offer is only available
   today.") rather than as its own red line under the button, which turned the
   card into a countdown ad. On both stores it sells its OWN product,
-  `FOUNDER_YEARLY_SKU` (`com.autonomic.journal.yearly.founder`, Play base plan
-  `yearly-founder`), which renews at its own price. The annual card above now sells
+  `saleSku()` (`yearlypromo2027`, or `yearly.founder` before 2027), which renews at its own price. The annual card above now sells
   this same product, so the two cards are one price at two moments and a user
   who declines here cannot meet a lower one later. **Every number in the copy is derived from the prices the store
   returned** (`priceOf` + `discountPct`, which parses comma-decimal and grouped
@@ -2388,7 +2488,7 @@ old web app so old `export.json` files import directly.
   the other two are: uncapped it would count TAPS, and one user tapping a locked
   range four times would read as four people meeting a wall. Its letter names
   the surface (`R` Progress range / `I` Insights / `P` POTS / `O`,`M`,`N` the
-  three AI reports / `S` the Settings Upgrade button), it fires for EVERY tier
+  three AI reports / `D` a doctor PDF / `S` the Settings Upgrade button), it fires for EVERY tier
   (a pro user meeting a wall is a bug, and the counter that would hide it is the
   one filtered by tier), and `S` is kept out of every "top wall" ranking because
   it is not a wall — somebody who opened Settings and tapped Upgrade went
@@ -2700,9 +2800,9 @@ old web app so old `export.json` files import directly.
   records).
 - **"How did you hear about us?" is asked ONCE per install, ever**
   (`features/HeardFrom.tsx` over `lib/heardFrom.ts`, pure + tested, and
-  `lib/heardFromMemory.ts`, flags MMKV). A small `fitContent` card with six
+  `lib/heardFromMemory.ts`, flags MMKV). A small `fitContent` card with eight
   plain buttons, two to a row (Facebook, App Store or Google Play by
-  platform, Google Search, TikTok, Doctor or Clinic, From a Friend), and a
+  platform, Google Search, TikTok, Instagram, Reddit, Doctor or Clinic, From a Friend), and a
   full-width Other that opens a text field with a Submit button disabled
   until something is typed, raised from the
   Journal screen (`useHeardFromPrompt`) once the install holds a completed HRV
@@ -2712,7 +2812,7 @@ old web app so old `export.json` files import directly.
   one right after its first results card closes. It is spent when RAISED
   (stamped before it renders), so the ✕, a tap outside and Android back are as
   final as an answer. Counted on the `hdy` route, per letter: `S` shown, `F` /
-  `A` (the store; the platform letter says which) / `G` / `T` / `D` / `R` /
+  `A` (the store; the platform letter says which) / `G` / `T` / `I` / `E` / `D` / `R` /
   `O` the answer, `X` closed without one (reported from the card's
   unmount, the one thing every way of closing it shares). The cohort key is
   what says which install day and platform each answer came from; the phone
@@ -3165,6 +3265,16 @@ old web app so old `export.json` files import directly.
   setting is the same glass under the other. New copy that names an amount goes
   through `fmtWater` / `fmtDist` / `fmtWeight` / `fmtHeight` / `fmtPressureGap`,
   never a literal unit.
+- **A symptom's severity is OPTIONAL and has no default.** Every symptom
+  type is stamped `rated` in `typesFor` (like `ends`, so custom symptoms get
+  it with no migration; Twitching keeps its own select), which makes
+  `entryFields` add a `severity` field (Mild / Moderate / Severe) before the
+  note. `lib/symptomSeverity.ts` (pure + tested) is the ONE reader,
+  `severityOf`: the field, Twitching's Minor/Severe, or an older import's
+  note. Unanswered is UNKNOWN: never stored blank, never read as Mild. The
+  card after a multi-select log puts a `SeverityPill` on each row (a chevron
+  pill that stacks a small card with the three grades and Clear). The CSV
+  export gives a graded symptom a "worst severity" column beside its count.
 - **Types come in two layers.** Built-ins live in the `*_TYPES` maps in
   `src/lib/registry.ts` (add an icon in `src/components/Icon.tsx` when adding one).
   Users can also create their own activities, meds/supplements, symptoms and

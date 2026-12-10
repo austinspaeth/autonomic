@@ -157,7 +157,13 @@ export function methodCode(source: string | undefined): MethodCode | undefined {
  * Which locked surface raised the paywall: `R` a locked Progress range
  * (Week/Month/Year/custom), `I` the Insights tab, `P` a POTS capture, `O` the
  * Outlook's AI report, `M` a metric's AI report, `N` the Insights AI report,
- * `S` the Upgrade button in Settings.
+ * `T` the same AI reports reached from the Report tab, `D` a doctor PDF (the
+ * Autonomic Report or the Stand Test Report), `S` the Upgrade button
+ * in Settings.
+
+ * `N` and `T` are one product behind two doors, split so the dashboard can say
+ * which tab people meet it on. `T` is not one of the offer-card door letters
+ * (`A`, `F`, `H`), which matters because `sub`'s `-W` token speaks both.
  *
  * It rides in the SAME slot the sensor letter uses, because it is the same kind
  * of fact: one letter saying which flavour of this route's event happened. A
@@ -171,7 +177,7 @@ export function methodCode(source: string | undefined): MethodCode | undefined {
  * it, and a conversion rate that mixes the two is telling you about the wrong
  * population.
  */
-export type SurfaceCode = 'R' | 'I' | 'P' | 'B' | 'O' | 'M' | 'N' | 'S';
+export type SurfaceCode = 'R' | 'I' | 'P' | 'B' | 'O' | 'M' | 'N' | 'T' | 'D' | 'S';
 
 /** Map a `usePaywall()` call site's name onto its marker. */
 export function surfaceCode(surface: string | undefined): SurfaceCode | undefined {
@@ -184,6 +190,8 @@ export function surfaceCode(surface: string | undefined): SurfaceCode | undefine
   if (surface === 'outlook-ai') return 'O';
   if (surface === 'metric-ai') return 'M';
   if (surface === 'insights-ai') return 'N';
+  if (surface === 'reports-ai') return 'T';
+  if (surface === 'reports-pdf') return 'D';
   if (surface === 'settings') return 'S';
   // The plan status tab under the nav bar is also somebody going looking rather
   // than walking into a lock, so it shares S until it earns a letter of its own
@@ -229,8 +237,12 @@ export type PotsCode = 'T' | 'E';
  * funnel for the same surface, read straight down the column. The unlocked half
  * of the same tap is `use` B, which is the only way to tell "went looking" from
  * "actually uses it".
+ *
+ * `R` is the Report tab. It is only half gated (the doctor reports are free,
+ * the AI reports are Pro), but it is a tab opened beside Insights, and `see` R
+ * against `see` I is how the two tabs are compared.
  */
-export type ViewCode = 'I' | 'P' | 'B';
+export type ViewCode = 'I' | 'P' | 'B' | 'R';
 
 /** Which offer: `A` the half-off annual window, `F` the founding-member card,
  *  `H` the dated Black Friday card, `P` the ordinary paywall.
@@ -287,7 +299,7 @@ export function offerCode(offer: string | undefined): OfferCode | undefined {
 
 /**
  * What was logged by hand: `S` a night of sleep, `A` an activity, `M` a
- * medication or supplement, `Y` a symptom, `W` water, `B` a bowel movement,
+ * medication or supplement, `Y` a symptom, `W` water, `N` salt, `B` a bowel movement,
  * `P` a blood pressure reading, `R` a resting heart rate reading.
  *
  * Each is a separate decision about what is worth writing down, so the route
@@ -300,10 +312,10 @@ export function offerCode(offer: string | undefined): OfferCode | undefined {
  * letterless (`logCode` returns undefined and nothing is sent): HRV already has
  * the capture routes, and a POTS capture has `pot`.
  */
-export type LogCode = 'S' | 'A' | 'M' | 'Y' | 'W' | 'B' | 'P' | 'R';
+export type LogCode = 'S' | 'A' | 'M' | 'Y' | 'W' | 'N' | 'B' | 'P' | 'R';
 
 /** The journal's own names for what can be logged. */
-export type LogKind = 'sleep' | 'activities' | 'meds' | 'symptoms' | 'water' | 'bowel' | 'readings';
+export type LogKind = 'sleep' | 'activities' | 'meds' | 'symptoms' | 'water' | 'salt' | 'bowel' | 'readings';
 
 /** Map a logged entry onto its marker. `type` matters only for readings. */
 export function logCode(kind: LogKind | string | undefined, type?: string): LogCode | undefined {
@@ -312,6 +324,7 @@ export function logCode(kind: LogKind | string | undefined, type?: string): LogC
   if (kind === 'meds') return 'M';
   if (kind === 'symptoms') return 'Y';
   if (kind === 'water') return 'W';
+  if (kind === 'salt') return 'N';
   if (kind === 'bowel') return 'B';
   if (kind === 'readings') {
     if (type === 'bp') return 'P';
@@ -385,17 +398,51 @@ export function findingCode(finding: string | undefined): FindingCode | undefine
 }
 
 /**
- * Which AI report was built: `D` data for prompt, `H` the full health report,
- * `C` the medical summary for a doctor. Fired when the prompt sheet opens —
- * the report is built at that moment, and whether it was then copied is not
- * something the app can see.
+ * Which AI report was built, and from which tab.
+ *
+ *   report                 Insights  Report tab
+ *   data for prompt           D          X
+ *   full health report        H          F
+ *   medical summary           C          M
+ *   prepare for appointment   P          Q
+ *   crash analysis            K          L
+ *   impact statement          I          J
+ * Fired when the prompt
+ * sheet opens — the report is built at that moment, and whether it was then
+ * copied is not something the app can see.
+ *
+ * The tab is a LETTER rather than a route because it is a flavour of the same
+ * event (the same report, built by the same code), and per-letter capping makes
+ * each of the six a headcount of its own, so "who uses the Report tab's AI
+ * reports" and "who still reaches them through Insights" are both answerable.
+ *
+ * The doctor PDFs ride the same route with letters of their own (`pdfCode`):
+ * `A` the Autonomic Report, `S` the Stand Test Report, `E` Meds & Activities,
+ * `Y` the Symptom Report. Fired when the file is actually MADE, never on the
+ * tap (a failed print is not a report), and a flavour of the same event:
+ * somebody built a report. The paywall half is `pay` D.
  */
-export type ReportCode = 'D' | 'H' | 'C';
+export type ReportCode = 'D' | 'H' | 'C' | 'X' | 'F' | 'M' | 'P' | 'Q' | 'K' | 'L' | 'I' | 'J' | 'A' | 'S' | 'E' | 'Y';
 
-export function reportCode(report: string | undefined): ReportCode | undefined {
-  if (report === 'data') return 'D';
-  if (report === 'overall') return 'H';
-  if (report === 'doctor') return 'C';
+/** Map a doctor PDF's kind (`ReportKind` in store/report.ts) onto its marker. */
+export function pdfCode(kind: string | undefined): ReportCode | undefined {
+  if (kind === 'visit') return 'A';
+  if (kind === 'stand') return 'S';
+  if (kind === 'meds') return 'E';
+  if (kind === 'symptoms') return 'Y';
+  return undefined;
+}
+
+export type ReportOrigin = 'insights' | 'reports';
+
+export function reportCode(report: string | undefined, from: ReportOrigin = 'insights'): ReportCode | undefined {
+  const tab = from === 'reports';
+  if (report === 'data') return tab ? 'X' : 'D';
+  if (report === 'overall') return tab ? 'F' : 'H';
+  if (report === 'doctor') return tab ? 'M' : 'C';
+  if (report === 'appointment') return tab ? 'Q' : 'P';
+  if (report === 'crash') return tab ? 'L' : 'K';
+  if (report === 'impact') return tab ? 'J' : 'I';
   return undefined;
 }
 
@@ -499,15 +546,15 @@ export function reviewCardCode(action: string | undefined): ReviewCardCode | und
  * "How did you hear about Autonomic?" — the `hdy` route. `S` the card was
  * raised, then ONE of `F` Facebook, `A` the app store (App Store on iOS, Google
  * Play on Android: the platform letter says which), `G` Google Search, `T`
- * TikTok, `D` doctor or clinic, `R` from a friend, `O` other (its typed words
+ * TikTok, `I` Instagram, `E` Reddit (R was taken by a friend), `D` doctor or clinic, `R` from a friend, `O` other (its typed words
  * go separately, `POST /ping/hdt`), or `X` closed without an answer. Raised at most once per install ever, so
  * each letter is a headcount and the answers over `S` are the response rate.
  * The cohort key every ping carries says which install day and platform each
  * answer came from; nothing else about the person is sent.
  */
-export type HeardFromCode = 'S' | 'F' | 'A' | 'G' | 'T' | 'D' | 'R' | 'O' | 'X';
+export type HeardFromCode = 'S' | 'F' | 'A' | 'G' | 'T' | 'I' | 'E' | 'D' | 'R' | 'O' | 'X';
 
-export type HeardFromAnswer = 'facebook' | 'store' | 'google' | 'tiktok' | 'doctor' | 'friend' | 'other';
+export type HeardFromAnswer = 'facebook' | 'store' | 'google' | 'tiktok' | 'instagram' | 'reddit' | 'doctor' | 'friend' | 'other';
 
 export function heardFromCode(action: HeardFromAnswer | 'shown' | 'dismissed' | string | undefined): HeardFromCode | undefined {
   if (action === 'shown') return 'S';
@@ -515,6 +562,8 @@ export function heardFromCode(action: HeardFromAnswer | 'shown' | 'dismissed' | 
   if (action === 'store') return 'A';
   if (action === 'google') return 'G';
   if (action === 'tiktok') return 'T';
+  if (action === 'instagram') return 'I';
+  if (action === 'reddit') return 'E';
   if (action === 'doctor') return 'D';
   if (action === 'friend') return 'R';
   if (action === 'other') return 'O';
@@ -523,8 +572,12 @@ export function heardFromCode(action: HeardFromAnswer | 'shown' | 'dismissed' | 
 }
 
 /**
- * Which subscription product: `Y` yearly, `M` monthly, `P` the promo year the
- * annual card sells, `F` the founder year. Carried by all three subscriber
+ * Which subscription product: `Y` yearly, `M` monthly, `P` the $24.99 promo
+ * year (promo codes, the cancel survey), `F` the annual sale year (the three
+ * offer cards; it was the "founder" year in 2026, and the letter stayed so the
+ * dashboard's history reads as one series). The 2027 products take the SAME
+ * letters as the plans they replace: the letter names a role, the build
+ * version and the day say which price list it was. Carried by all three subscriber
  * routes (`sub`, `rst`, `lap`), so new, restored and lapsed read against each
  * other per plan and a `sub` can be matched to an order in the store's own
  * ledger by day and product. It names a price list, never an order.
@@ -539,6 +592,9 @@ export type PlanCode = 'Y' | 'M' | 'P' | 'F';
  *  yearly id, since both the promo and founder ids begin with it. */
 export function planCode(sku: string | undefined): PlanCode | undefined {
   if (!sku) return undefined;
+  if (sku.endsWith('.yearlypromo2027')) return 'F';
+  if (sku.endsWith('.yearly2027')) return 'Y';
+  if (sku.endsWith('.monthly2027')) return 'M';
   if (sku.endsWith('.yearly.promo')) return 'P';
   if (sku.endsWith('.yearly.founder')) return 'F';
   if (sku.endsWith('.yearly')) return 'Y';

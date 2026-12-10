@@ -10,14 +10,14 @@ import { FieldButton, FieldLabel, TextField, TimeField, onlyNumeric } from '../c
 import { Button, DaySaveButton, HelpDot, ProgressBar, Segmented } from '../components/ui';
 import type { HelpContent } from '../lib/help';
 import { Icon } from '../components/Icon';
-import { GRADE_COLORS, WATER_BLUE, WATER_BLUE_SOFT, fonts, radius, usePalette } from '../theme';
-import { resolveProtocol, waterGoalL } from '../lib/scoring/day';
+import { GRADE_COLORS, SALT_WHITE, SALT_WHITE_SOFT, WATER_BLUE, WATER_BLUE_SOFT, fonts, radius, usePalette } from '../theme';
+import { resolveProtocol, saltGoalMg, waterGoalL } from '../lib/scoring/day';
 import { BM_KINDS, BM_VOLUMES, bmLabel } from '../lib/registry';
 import { LogPickerSheet } from './LogPicker';
 import { LogGroupCard, logGroupSheetOptions } from './LogGroupCard';
 import { useDeleteButton } from './EntryForm';
 import { ensureDay, getState, save, useStore, useUnits } from '../store/store';
-import { CUP_L, cupText, fmtWater, waterNum, waterToL, waterUnit, waterUnitWord } from '../lib/units';
+import { CUP_L, SALT_UNIT, SHAKE_MG, cupText, fmtSalt, fmtWater, saltNum, waterNum, waterToL, waterUnit, waterUnitWord } from '../lib/units';
 import { pingLogged } from '../store/ping';
 import { defaultTimeFor, uid } from '../lib/dates';
 import type { Movement } from '../lib/types';
@@ -26,6 +26,7 @@ export function useDrawers(dk: string) {
   const { openSheet } = useSheets();
   return {
     water: () => openSheet((c) => <WaterDrawer dk={dk} controls={c} />),
+    salt: () => openSheet((c) => <SaltDrawer dk={dk} controls={c} />),
     triggers: () => openSheet((c) => <LogPickerSheet kind="triggers" dk={dk} controls={c} />),
     triggerGroup: (logId: string, count: number) => openSheet(
       (c) => <LogGroupCard dk={dk} group={{ kind: 'triggers', logIds: [logId] }} controls={c} />,
@@ -184,6 +185,146 @@ function WaterGoalCard({ controls }: { controls: SheetControls }) {
       <Text style={{ color: p.textDim, fontSize: 13, marginTop: 10 }}>{`Steps adjust by one cup (about ${cupText(units)}).`}</Text>
       <SheetFooter>
         <Button title="Save goal" variant="primary" onPress={onSave} disabled={liters <= 0} />
+      </SheetFooter>
+    </View>
+  );
+}
+
+/** The salt field's state, the water drawer's `useAmount` in milligrams. Salt
+ *  is read in mg in BOTH unit systems, so the text and the number are the same
+ *  quantity and there is nothing to convert. */
+function useSaltAmount(initialMg: number) {
+  const [mg, setMgRaw] = useState(Math.round(initialMg));
+  const [text, setTextRaw] = useState(() => String(Math.round(initialMg)));
+  const setMg = (n: number) => { const v = Math.round(Math.max(0, n)); setMgRaw(v); setTextRaw(String(v)); };
+  const setText = (t: string) => { const v = t.replace(/[^0-9]/g, ''); setTextRaw(v); setMgRaw(Math.max(0, parseInt(v, 10) || 0)); };
+  return { mg, text, setMg, setText };
+}
+
+/**
+ * The water drawer's twin for salt. Each shaker is `SHAKE_MG` (500 mg of salt,
+ * not sodium) and the figure is milligrams whatever the units setting says. The
+ * goal lives on the clean-day protocol (`saltGoalMg`), exactly as water's does.
+ */
+function SaltDrawer({ dk, controls }: { dk: string; controls: SheetControls }) {
+  const p = usePalette();
+  const { openSheet } = useSheets();
+  const goal = useStore((s) => saltGoalMg(s.state.settings.protocol));
+  const { mg, text, setMg, setText } = useSaltAmount(+((getState().days[dk]?.food.salt) || 0));
+  const shakes = Math.floor(mg / SHAKE_MG);
+  const pct = Math.min(1, mg / goal);
+  const step = (dir: 1 | -1) => setMg(mg + dir * SHAKE_MG);
+  return (
+    <View>
+      <Text style={{ fontSize: 21, fontWeight: '700', color: p.text, marginBottom: 6 }}>Salt</Text>
+      <Text style={{ color: p.textDim, fontSize: 14, lineHeight: 20, marginBottom: 16, paddingRight: 58 }}>
+        Tap one shaker for every 500 mg of salt you had, or enter the total in milligrams below.
+      </Text>
+      <View style={{ backgroundColor: p.surface2, borderColor: p.border, borderWidth: 1, borderRadius: radius.card, padding: 16, marginBottom: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <Text style={{ fontFamily: fonts.numHeavy, fontSize: 38, color: SALT_WHITE, fontVariant: ['tabular-nums'] }}>{saltNum(mg)}</Text>
+            <Text style={{ color: p.text, fontSize: 16, fontWeight: '700' }}>{SALT_UNIT}</Text>
+          </View>
+          <Text style={{ color: p.textDim, fontSize: 15, fontWeight: '600', marginBottom: 7 }}>{`${shakes} shaker${shakes === 1 ? '' : 's'}`}</Text>
+        </View>
+        <ProgressBar pct={pct} color={SALT_WHITE} track={p.gaugeTrack} style={{ marginTop: 10 }} />
+        <Text style={{ color: p.textDim, fontSize: 13, marginTop: 10 }}>{`Goal · ${fmtSalt(goal)} / day`}</Text>
+      </View>
+      {/* Rows of shakers, each = 500 mg. Tapping the last full one takes it
+          back off; a fresh empty row appears once every visible row is full. */}
+      <View style={{ gap: 8, marginBottom: 22 }}>
+        {Array.from({ length: Math.max(3, Math.floor(shakes / 5) + 1) }, (_, row) => (
+          <View key={row} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+            {[0, 1, 2, 3, 4].map((col) => {
+              const i = row * 5 + col;
+              const v = (i + 1) * SHAKE_MG;
+              const full = mg >= v;
+              return (
+                <Pressable key={i} onPress={() => setMg(mg === v ? i * SHAKE_MG : v)} style={{ flex: 1, aspectRatio: 1, borderWidth: 1, borderColor: full ? SALT_WHITE : p.border, backgroundColor: full ? SALT_WHITE_SOFT : p.surface2, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="salt" size={26} color={full ? SALT_WHITE : p.textDim} />
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        <TextField
+          unit={SALT_UNIT} value={text} onChange={setText} keyboardType="numeric" placeholder="0"
+          style={{ marginBottom: 0 }}
+          trailing={<>
+            <FieldButton glyph="−" label="One shaker less" onPress={() => step(-1)} last={false} />
+            <FieldButton glyph="+" label="One shaker more" onPress={() => step(1)} />
+          </>}
+        />
+      </View>
+      <Text style={{ color: p.textDim, fontSize: 13, marginTop: 10 }}>1 shaker = 500 mg of salt. Steps adjust by one shaker.</Text>
+      <SheetFooter>
+        <View style={{ flex: 1, gap: 10 }}>
+          <View style={{ flexDirection: 'row' }}>
+            <Button
+              title="Change salt goal"
+              onPress={() => openSheet((c) => <SaltGoalCard controls={c} />, { fitContent: true })}
+            />
+          </View>
+          <View style={{ flexDirection: 'row' }}>
+            <DaySaveButton
+              dk={dk}
+              title="Save"
+              onPress={() => {
+                const food = ensureDay(dk).food;
+                // Zero clears the day's salt rather than logging any, and the
+                // key goes with it, as the migrator keeps a salt-free day.
+                if (mg > 0) food.salt = mg; else delete food.salt;
+                save();
+                if (mg > 0) pingLogged('salt');
+                controls.closeAll();
+              }}
+            />
+          </View>
+        </View>
+      </SheetFooter>
+    </View>
+  );
+}
+
+/** Daily salt goal, edited from the salt drawer. Writes the clean-day
+ *  protocol's salt amount, the one place the goal lives (`saltGoalMg`), and
+ *  leaves whether salt is a REQUIRED part of the protocol as the user set it. */
+function SaltGoalCard({ controls }: { controls: SheetControls }) {
+  const p = usePalette();
+  const inProtocol = useStore((s) => resolveProtocol(s.state.settings.protocol).salt.enabled);
+  const { mg, text, setMg, setText } = useSaltAmount(saltGoalMg(getState().settings.protocol));
+  const step = (dir: 1 | -1) => setMg(mg + dir * SHAKE_MG);
+  const onSave = () => {
+    const s = getState();
+    const proto = resolveProtocol(s.settings.protocol);
+    s.settings.protocol = { ...proto, salt: { ...proto.salt, mg } };
+    save();
+    controls.close();
+  };
+  return (
+    <View>
+      <Text style={{ fontSize: 21, fontWeight: '700', color: p.text, marginBottom: 6, paddingRight: 56 }}>Salt goal</Text>
+      <Text style={{ color: p.textDim, fontSize: 14, lineHeight: 20, marginBottom: 18 }}>
+        {inProtocol
+          ? 'How much salt you aim for each day. Salt is part of your clean-day protocol, so this is the amount a clean day needs too.'
+          : 'How much salt you aim for each day. It also sets the amount your clean-day protocol would use if you turn its salt requirement on.'}
+      </Text>
+      <View style={{ flexDirection: 'row' }}>
+        <TextField
+          label="Milligrams per day" unit={SALT_UNIT} value={text} onChange={setText} keyboardType="numeric"
+          style={{ marginBottom: 0 }}
+          trailing={<>
+            <FieldButton glyph="−" label="One shaker less" onPress={() => step(-1)} last={false} />
+            <FieldButton glyph="+" label="One shaker more" onPress={() => step(1)} />
+          </>}
+        />
+      </View>
+      <Text style={{ color: p.textDim, fontSize: 13, marginTop: 10 }}>Steps adjust by one shaker (500 mg). This is salt, not sodium; your doctor may give a target in either.</Text>
+      <SheetFooter>
+        <Button title="Save goal" variant="primary" onPress={onSave} disabled={mg <= 0} />
       </SheetFooter>
     </View>
   );

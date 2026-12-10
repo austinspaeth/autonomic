@@ -15,7 +15,7 @@ import { typesFor } from '../lib/typeCatalog';
 import { todayKey } from '../lib/dates';
 import { mutate, useAppState } from '../store/store';
 import { pingFeature } from '../store/ping';
-import { fmtWater } from '../lib/units';
+import { SHAKE_MG, fmtSalt, fmtWater } from '../lib/units';
 
 import type { Protocol } from '../lib/types';
 
@@ -106,6 +106,18 @@ export function ProtocolEditor({ controls }: { controls: SheetControls }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
           <Text style={{ fontSize: 15, color: p.text }}>Daily goal</Text>
           <Stepper value={proto.water.liters} step={0.25} format={(v) => fmtWater(v)} onChange={(v) => setProto((x) => ({ ...x, water: { ...x.water, liters: v } }))} />
+        </View>
+      </ReqSection>
+
+      <ReqSection
+        title="Salt"
+        desc="Hit a minimum daily salt intake."
+        enabled={proto.salt.enabled}
+        onToggle={(v) => setProto((x) => ({ ...x, salt: { ...x.salt, enabled: v } }))}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+          <Text style={{ fontSize: 15, color: p.text }}>Daily goal</Text>
+          <Stepper value={proto.salt.mg} step={SHAKE_MG} format={(v) => fmtSalt(v)} onChange={(v) => setProto((x) => ({ ...x, salt: { ...x.salt, mg: Math.max(SHAKE_MG, v) } }))} />
         </View>
       </ReqSection>
 

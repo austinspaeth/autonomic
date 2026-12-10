@@ -4,10 +4,9 @@
  *
  * Raised in the Journal under the Autonomic Outlook for four fixed days —
  * Friday 27 November through 11:59pm Cyber Monday, US Eastern — to every
- * install that is not already subscribed. It sells `FOUNDER_YEARLY_SKU`
- * (`com.autonomic.journal.yearly.founder`, Play base plan `yearly-founder`),
- * the same permanently discounted year the founding-member and annual cards
- * sell, so the promotion is the OCCASION and not a fourth price.
+ * install that is not already subscribed. It sells the annual sale year
+ * (`saleSku()` in src/store/iap.ts), the same permanently discounted year the
+ * in-trial sale card and the annual card sell, so the promotion is the OCCASION and not a fourth price.
  *
  * It TAKES PRECEDENCE over both other offer cards and is never on screen beside
  * one: ../lib/upsell/holidayMemory's `holidayOwnsSlot` is read by AnnualOffer,
@@ -42,7 +41,7 @@ import { fonts, usePalette } from '../theme';
 import { hexA } from '../lib/color';
 import { useAppState } from '../store/store';
 import { hasAccessGrant, useAccessGrant, useTier } from '../store/tier';
-import { FOUNDER_SKU, YEARLY_SKU, priceOf, subscribe, useIap } from '../store/iap';
+import { saleSku, yearlySku, priceOf, subscribe, useIap } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
 import { resolveProtocol } from '../lib/scoring/day';
@@ -174,9 +173,9 @@ export function HolidayOfferCard() {
     setLive(false);
   };
 
-  const full = priceOf(products.find((s) => s.productId === YEARLY_SKU), YEARLY_SKU);
-  const founder = products.find((s) => s.productId === FOUNDER_SKU);
-  const offerPrice = useMemo(() => priceOf(founder, FOUNDER_SKU), [founder]);
+  const full = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
+  const sale = products.find((s) => s.productId === saleSku());
+  const offerPrice = useMemo(() => priceOf(sale, saleSku()), [sale]);
 
   // Every gate again, because `live` can have been seeded from a raise on an
   // earlier launch without ever consulting the verdict — and because the window
@@ -304,7 +303,7 @@ export function HolidayOfferCard() {
           convert. */}
       {blocked ? <StoreBlockedNotice text={blocked} /> : (
         <Pressable
-          onPress={() => { pingOfferAccepted('holiday'); subscribe(FOUNDER_SKU, 'holiday'); }}
+          onPress={() => { pingOfferAccepted('holiday'); subscribe(saleSku(), 'holiday'); }}
           disabled={purchasing}
           style={({ pressed }) => [
             { height: 52, borderRadius: 16, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },

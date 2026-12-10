@@ -3,9 +3,10 @@ import { AppState, Platform, Pressable, RefreshControl, type ScrollViewInstance,
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Screen, headerHeight } from '../../src/components/Header';
-import { BrandMark, brandMarkWidth } from '../../src/components/Icon';
+import { BrandMark, brandMarkWidth, Icon } from '../../src/components/Icon';
 import { HangingSpider } from '../../src/components/Halloween';
 import { useHalloween } from '../../src/store/seasonal';
+import { HeaderBrand, HeaderCog } from '../../src/features/HeaderChrome';
 import { useSheets } from '../../src/components/Sheet';
 import { useHeardFromPrompt } from '../../src/features/HeardFrom';
 import { DaySummary } from '../../src/features/DaySummary';
@@ -237,22 +238,47 @@ export default function JournalScreen() {
         ? <RefreshControl refreshing={refreshing} onRefresh={androidRefresh} colors={[p.accent]} progressBackgroundColor={p.surface} progressViewOffset={headerH} />
         : undefined}
       header={
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 16 }}>
-          <Pressable onPress={() => shiftCurrent(-1)} hitSlop={8} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: p.text, fontSize: 25 }}>‹</Text>
-          </Pressable>
-          <Pressable onPress={() => openSheet((c) => <Calendar current={getCurrentKey()} onPick={setCurrentKey} controls={c} />, { fitContent: true })} style={{ flex: 1, maxWidth: 280, backgroundColor: p.surface, borderColor: p.border, borderWidth: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, overflow: 'hidden' }}>
-            <Animated.View style={labelStyle}>
-              <Text style={{ color: shownDk === todayKey() ? p.accent : p.text, fontSize: 17, fontWeight: '600', textAlign: 'center' }}>{fmtDateLong(shownDk)}</Text>
-            </Animated.View>
-          </Pressable>
-          <View>
-            {/* Halloween week: hangs just inside the date button's right corner. */}
-            {halloween ? <HangingSpider top={-14} left={-18} /> : null}
-            <Pressable disabled={isToday} onPress={() => shiftCurrent(1)} hitSlop={8} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: isToday ? 0.3 : 1 }}>
-              <Text style={{ color: p.text, fontSize: 25 }}>›</Text>
-            </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 16 }}>
+          <HeaderBrand />
+          <View style={{ flex: 1, maxWidth: 300 }}>
+            {/* One capsule: the two chevrons are round buttons inset a few
+                points inside its ends, each on its own fill. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', height: 44, padding: 3, backgroundColor: p.surface, borderColor: p.border, borderWidth: 1, borderRadius: 999, overflow: 'hidden' }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous day"
+                onPress={() => shiftCurrent(-1)}
+                style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? p.border : p.surface2 })}
+              >
+                {/* Nudged toward the point: a chevron is seen as the triangle it
+                    outlines, whose centre sits toward the open side, so a
+                    geometrically centred one looks pushed off its circle. */}
+                <View style={{ transform: [{ translateX: -1 }] }}><Icon name="chevronLeft" size={18} color={p.text} strokeWidth={2.4} /></View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Pick a day"
+                onPress={() => openSheet((c) => <Calendar current={getCurrentKey()} onPick={setCurrentKey} controls={c} />, { fitContent: true })}
+                style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: 10, overflow: 'hidden' }}
+              >
+                <Animated.View style={labelStyle}>
+                  <Text numberOfLines={1} style={{ color: shownDk === todayKey() ? p.accent : p.text, fontSize: 17, fontWeight: '600', textAlign: 'center' }}>{fmtDateLong(shownDk)}</Text>
+                </Animated.View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next day"
+                disabled={isToday}
+                onPress={() => shiftCurrent(1)}
+                style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? p.border : p.surface2 })}
+              >
+                <View style={{ opacity: isToday ? 0.3 : 1, transform: [{ translateX: 1 }] }}><Icon name="chevronRight" size={18} color={p.text} strokeWidth={2.4} /></View>
+              </Pressable>
+            </View>
+            {/* Halloween week: hangs just inside the pill's right corner. */}
+            {halloween ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 22 }}><HangingSpider top={-14} left={0} /></View> : null}
           </View>
+          <HeaderCog />
         </View>
       }
     >

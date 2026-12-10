@@ -657,7 +657,7 @@ check('a day with no evidence reads as none', A.saleEvidenceOn(planIx, R1).V ===
 
 check('the plan letters have names on all three routes',
   A.planName('P') === 'Promo year' && A.slotName('rst', 'M') === 'Monthly' &&
-    A.slotName('lap', 'F') === 'Founder year' && A.planName(null) === 'Plan unknown');
+    A.slotName('lap', 'F') === 'Sale year' && A.planName(null) === 'Plan unknown');
 check('the report routes include rst and lap', A.KINDS.includes('rst') && A.KINDS.includes('lap'));
 check('the report routes include the reading-kind and morning-card routes',
   A.KINDS.includes('rdg') && A.KINDS.includes('mbp'));

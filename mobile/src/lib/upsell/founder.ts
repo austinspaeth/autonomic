@@ -48,7 +48,7 @@ import { priceAmount } from './price';
  * BEFORE it was turned off still has `shownDk` set, so they read as
  * 'day-passed' and are not asked again. Their offer was already spent, and the
  * off period is not what spent it — so the first cohort to meet the new
- * `FOUNDER_YEARLY_SKU` price is users who had not yet earned the card, never
+ * annual sale price is users who had not yet earned the card, never
  * those who saw it at the old one.
  */
 export const FOUNDER_ENABLED = true;

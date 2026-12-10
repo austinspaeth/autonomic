@@ -257,6 +257,13 @@ function SheetView({ entry, isTop, behind, closing, requestClose, onExited, clos
   // the keyboard, and this is what caps the lift so its top can't leave the screen.
   const cardH = useSharedValue(0);
   const [kbOpen, setKbOpen] = useState(false);
+  // A fitContent card rides up bodily on the keyboard, capped so its top never
+  // leaves the screen. A tall one (six symptoms and a note) hits that cap with
+  // the focused field still under the keyboard, so while the keyboard is up it
+  // takes the scroll sheet's tail spacer instead and scrolls the field clear.
+  const [fitOverflow, setFitOverflow] = useState(false);
+  const fitRef = useRef(false);
+  const topInsetRef = useRef(insets.top); topInsetRef.current = insets.top;
   const isTopRef = useRef(isTop); isTopRef.current = isTop;
   const [footer, setFooter] = useState<React.ReactNode>(null);
   // Measured footer height so scroll content clears it exactly — footers can be
@@ -288,6 +295,7 @@ function SheetView({ entry, isTop, behind, closing, requestClose, onExited, clos
   liveOpts.set(entry.id, opts);
   const full = opts.fullscreen;
   const fit = opts.fitContent && !full;
+  fitRef.current = !!fit;
   const hideClose = opts.hideClose;
   // No swipe-to-dismiss and no grabber on any sheet — closing is always the ✕ (or a
   // backdrop tap). Reclaim the space the grabber used to occupy so content clears the ✕.
@@ -325,31 +333,38 @@ function SheetView({ entry, isTop, behind, closing, requestClose, onExited, clos
       kb.value = withTiming(kbH, { duration: e.duration || 250, easing: Easing.out(Easing.cubic) });
       kbSpace.value = kbH; // instant — see declaration
       setKbOpen(true);
+      const overflow = fitRef.current && cardH.value + kbH > SCREEN_H - topInsetRef.current - 8;
+      if (overflow) setFitOverflow(true);
       // Auto-scroll the focused field clear of the keyboard AND the raised footer
       // (fields near the sheet bottom are otherwise typed into blind). iOS refires
       // will-show on every focus change, so hopping between fields re-runs this.
       const input = TextInput.State.currentlyFocusedInput();
       const kbTop = ios ? (e.endCoordinates.screenY ?? SCREEN_H - kbH) : SCREEN_H - kbH;
       if (input && scrollRef.current) {
+        const clear = () => input.measureInWindow((_x, y, _w, h) => {
+          const clearBottom = kbTop - (hasFooterRef.current ? footerHRef.current : 0) - 12;
+          const overlap = y + h - clearBottom;
+          // scrollY + overlap is the same target however far a scroll already
+          // in flight has got, so a second pass can only correct, never overshoot.
+          if (overlap > 0) scrollRef.current?.scrollTo({ y: scrollY.current + overlap, animated: true });
+        });
         // Small delay so the spacer's new height has landed in the content size.
-        setTimeout(() => {
-          input.measureInWindow((_x, y, _w, h) => {
-            const clearBottom = kbTop - (hasFooterRef.current ? footerHRef.current : 0) - 12;
-            const overlap = y + h - clearBottom;
-            if (overlap > 0) scrollRef.current?.scrollTo({ y: scrollY.current + overlap, animated: true });
-          });
-        }, 60);
+        setTimeout(clear, 60);
+        // An overflowing fit card grows to full height first, which re-renders
+        // and moves its own lift, so measure again once that has settled.
+        if (overflow) setTimeout(clear, 320);
       }
     };
     const onHide = (e?: { duration?: number }) => {
       kb.value = withTiming(0, { duration: (e && e.duration) || 250, easing: Easing.out(Easing.cubic) });
       kbSpace.value = withTiming(0, { duration: (e && e.duration) || 250, easing: Easing.out(Easing.cubic) });
       setKbOpen(false);
+      setFitOverflow(false);
     };
     const s = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', onShow);
     const h = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', onHide);
     return () => { s.remove(); h.remove(); };
-  }, [kb, kbSpace, SCREEN_H]);
+  }, [kb, kbSpace, cardH, SCREEN_H]);
 
   // Play the exit the moment we're flagged closing. The card beneath is already
   // returning (its `behind` flipped false), so the two animate simultaneously.
@@ -391,8 +406,8 @@ function SheetView({ entry, isTop, behind, closing, requestClose, onExited, clos
     // — the iOS "stacked cards" look.
     const peek = 22 * recede.value;
     const lift = recede.value * 0.04 * sheetH + peek;
-    // A fitContent card has no scroll view to scroll a focused field clear of the
-    // keyboard, so the whole card rides up on it instead. Capped at the slack
+    // A fitContent card does not scroll while it fits, so to clear the keyboard
+    // the whole card rides up on it instead (and scrolls only past the cap). Capped at the slack
     // above the card so its top (and title) can never leave the screen.
     const kbShift = fit ? cardLift(kb.value) : 0;
     return {
@@ -467,30 +482,27 @@ function SheetView({ entry, isTop, behind, closing, requestClose, onExited, clos
         ]}
       >
         <SheetContentContext.Provider value={ctxValue}>
-          {fit ? (
-            <View style={{ padding: 18, paddingTop: topPad, paddingBottom: footer ? Math.max(120, footerH + 20) : 24 + insets.bottom }}>
-              {content}
-            </View>
-          ) : (
-            <ScrollView
-              ref={scrollRef}
-              style={{ flex: 1 }}
-              scrollEnabled={scrollable}
-              onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; fitCheck(); }}
-              onContentSizeChange={(_w, h) => { contentH.current = h; fitCheck(); }}
-              contentContainerStyle={{ padding: 18, paddingTop: topPad, paddingBottom: footer ? Math.max(120, footerH + 20) : 24 + insets.bottom, ...(opts.grow ? { flexGrow: 1 } : null) }}
-              keyboardShouldPersistTaps="handled"
-              // "interactive" (iOS) keeps the keyboard up while scrolling the form —
-              // it only dismisses when dragged down over the keyboard itself.
-              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-              onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}
-              scrollEventThrottle={16}
-              showsVerticalScrollIndicator={false}
-            >
-              {content}
-              <Animated.View style={spacerStyle} />
-            </ScrollView>
-          )}
+          <ScrollView
+            ref={scrollRef}
+            // A fit card sizes to its content (capped by the card's maxHeight);
+            // it only ever scrolls while an overflowing keyboard is up.
+            style={fit ? { flexGrow: 0 } : { flex: 1 }}
+            scrollEnabled={scrollable}
+            onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; fitCheck(); }}
+            onContentSizeChange={(_w, h) => { contentH.current = h; fitCheck(); }}
+            contentContainerStyle={{ padding: 18, paddingTop: topPad, paddingBottom: footer ? Math.max(120, footerH + 20) : 24 + insets.bottom, ...(opts.grow && !fit ? { flexGrow: 1 } : null) }}
+            keyboardShouldPersistTaps="handled"
+            // Scrolling a form never drops the keyboard: dragging to reach the
+            // field you are typing into is not a request to stop typing. A tap
+            // away (tapAway.ts) or the footer's chevron dismisses it.
+            keyboardDismissMode="none"
+            onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+          >
+            {content}
+            {(!fit || fitOverflow) && <Animated.View style={spacerStyle} />}
+          </ScrollView>
         </SheetContentContext.Provider>
 
         {/* Close (and the optional delete + edit) live together in one

@@ -27,7 +27,7 @@ import { Button } from '../components/ui';
 import { usePalette } from '../theme';
 import { getTier, useTier } from '../store/tier';
 import { usePaywall } from './Paywall';
-import { MONTHLY_SKU, YEARLY_SKU, priceOf, useIap } from '../store/iap';
+import { monthlySku, yearlySku, priceOf, useIap } from '../store/iap';
 import { READING_TYPES } from '../lib/registry';
 import { fmtTime12 } from '../lib/dates';
 import type { Entry } from '../lib/types';
@@ -62,8 +62,10 @@ export function PotsLockedCard({ r, controls, subject = true, onUnlocked }: {
   const done = onUnlocked || controls.close;
   const doneRef = React.useRef(done); doneRef.current = done;
   useEffect(() => { if (tier !== 'free') doneRef.current(); }, [tier]);
-  const mPrice = priceOf(products.find((s) => s.productId === MONTHLY_SKU), MONTHLY_SKU);
-  const yPrice = priceOf(products.find((s) => s.productId === YEARLY_SKU), YEARLY_SKU);
+  const mSku = monthlySku();
+  const ySku = yearlySku();
+  const mPrice = priceOf(products.find((s) => s.productId === mSku), mSku);
+  const yPrice = priceOf(products.find((s) => s.productId === ySku), ySku);
   const label = READING_TYPES[String(r.type)]?.label || 'POTS reading';
   const when = r.time ? fmtTime12(String(r.time)) : '';
   return (

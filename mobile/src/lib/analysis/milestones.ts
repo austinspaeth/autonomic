@@ -6,7 +6,7 @@
 import { dateFromKey, keyOf } from '../dates';
 import type { DayRecord, Entry } from '../types';
 import { type ScoreContext } from '../scoring';
-import { dayCleanliness, scoreSet, sleepHours, sleepInterruption, type DaysMap } from '../scoring/day';
+import { dayCleanliness, saltGoalMg, scoreSet, sleepHours, sleepInterruption, type DaysMap } from '../scoring/day';
 import { isTrustedReading, trustedReadings } from '../hrvQuality';
 import { isEngagedDay } from '../review/eligibility';
 import { gutDay } from '../digestion';
@@ -19,7 +19,7 @@ export interface MDay {
   hasOrtho: boolean; severeOrtho: boolean; highBpEvent: boolean; bpGood: boolean | null;
   sleepH: number | null; sleepGood: boolean; sleepLow: number | null; gutNormal: boolean; score: number | null; clean: boolean;
   hfDom: boolean; hfDomMorning: boolean; symptomFree: boolean;
-  sessions: number; walked: boolean; sys: number | null; dia: number | null; waterGood: boolean;
+  sessions: number; walked: boolean; sys: number | null; dia: number | null; waterGood: boolean; saltGood: boolean;
   hasHrv: boolean; loggedDay: boolean;
 }
 
@@ -94,6 +94,9 @@ export function buildMilestoneDays(days: DaysMap, ctx: ScoreContext): { map: Rec
       walked: acts.some((a) => a.type === 'walk'),
       sys: bpAvg('sys'), dia: bpAvg('dia'),
       waterGood: (d.food && +d.food.water >= 2.5) || false,
+      // Against the user's own goal (the protocol's), since salt targets vary
+      // far more from person to person than water ones do.
+      saltGood: (d.food && +(d.food.salt || 0) >= saltGoalMg(ctx.protocol)) || false,
       hasHrv: rd.some((r) => r.type === 'hrv' || r.type === 'breathHrv'),
       // Something the user entered by hand; a Health import is not use.
       loggedDay: isEngagedDay(d),
@@ -221,6 +224,11 @@ export function buildMilestoneGroups(md: MD, extras?: { protocolSetOn?: string |
       ['7 consecutive days on hydration target', consec((d) => d.waterGood, 7)],
       ['30 consecutive days on hydration target', consec((d) => d.waterGood, 30)],
       ['3 months on hydration target', consec((d) => d.waterGood, 90)],
+    ]],
+    ['Salt', [
+      ['First day on your salt target', first((d) => d.saltGood)],
+      ['7 consecutive days on salt target', consec((d) => d.saltGood, 7)],
+      ['30 consecutive days on salt target', consec((d) => d.saltGood, 30)],
     ]],
     ['Autonomic score', [
       ['First Autonomic Score 70+', firstV('score', (d) => d.score != null && d.score >= 70)],

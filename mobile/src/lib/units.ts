@@ -64,6 +64,23 @@ export function waterToL(shown: number, u: UnitSystem = active): number {
 /** "250 ml" / "8 oz": what one glass holds, for the drawer's hint. */
 export const cupText = (u: UnitSystem = active) => (u === 'metric' ? '250 ml' : '8 oz');
 
+/* ---------- salt (stored: milligrams, in BOTH systems) ---------- */
+
+/** One shaker in the salt drawer: 500 mg of salt. Salt is read in milligrams
+ *  whatever the units setting says, so there is nothing to convert, and these
+ *  helpers exist only so every surface groups and spells the figure alike. */
+export const SHAKE_MG = 500;
+export const SALT_UNIT = 'mg';
+
+/** "1,500": whole milligrams with a thousands comma. Written by hand rather
+ *  than through `toLocaleString`, whose grouping Hermes does not promise. */
+export function saltNum(mg: number): string {
+  const n = Math.round(Math.max(0, mg));
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+/** "1,500 mg". */
+export const fmtSalt = (mg: number) => `${saltNum(mg)} ${SALT_UNIT}`;
+
 /* ---------- weight (stored: pounds, as the profile's string) ---------- */
 
 export const LB_PER_KG = 2.20462;

@@ -14,7 +14,7 @@ import {
   type ScoreContext,
 } from './index';
 import { personalBaselineCat, usualBaseline } from './baseline';
-import { fmtWater } from '../units';
+import { fmtSalt, fmtWater } from '../units';
 
 export type DaysMap = Record<string, DayRecord>;
 
@@ -614,6 +614,10 @@ export const DEFAULT_PROTOCOL: Protocol = {
   triggers: { enabled: true, types: [] },
   hrv: { enabled: true },
   water: { enabled: true, liters: 2.5 },
+  // Off by default, unlike water: it arrived after people had streaks, and a
+  // requirement nobody chose must not start breaking their days. 2,300 mg is
+  // the default goal; the user sets their own from the salt drawer.
+  salt: { enabled: false, mg: 2300 },
   meds: { enabled: false, types: [] },
   activities: { enabled: false, types: [] },
   sleep: { enabled: true, hours: 7 },
@@ -626,6 +630,7 @@ export function resolveProtocol(p?: Partial<Protocol> | null): Protocol {
     triggers: { ...DEFAULT_PROTOCOL.triggers, ...p.triggers },
     hrv: { ...DEFAULT_PROTOCOL.hrv, ...p.hrv },
     water: { ...DEFAULT_PROTOCOL.water, ...p.water },
+    salt: { ...DEFAULT_PROTOCOL.salt, ...p.salt },
     meds: { ...DEFAULT_PROTOCOL.meds, ...p.meds },
     activities: { ...DEFAULT_PROTOCOL.activities, ...p.activities },
     sleep: { ...DEFAULT_PROTOCOL.sleep, ...p.sleep },
@@ -639,6 +644,13 @@ export function resolveProtocol(p?: Partial<Protocol> | null): Protocol {
 export function waterGoalL(p?: Partial<Protocol> | null): number {
   const w = resolveProtocol(p).water;
   return w.liters > 0 ? w.liters : DEFAULT_PROTOCOL.water.liters;
+}
+
+/** Daily salt goal (milligrams of salt), the `waterGoalL` rule: the protocol
+ *  holds the one number whether or not salt is an enabled requirement. */
+export function saltGoalMg(p?: Partial<Protocol> | null): number {
+  const v = resolveProtocol(p).salt;
+  return v.mg > 0 ? v.mg : DEFAULT_PROTOCOL.salt.mg;
 }
 
 const typeLabel = (map: Record<string, { label: string }>, k: string, custom?: Record<string, { label: string }>) => custom?.[k]?.label || map[k]?.label || k;
@@ -674,6 +686,13 @@ export function protocolCriteria(days: DaysMap, dk: string, protocol: Protocol =
   if (protocol.water.enabled) {
     const water = (d && d.food && d.food.water) || 0;
     criteria.push({ key: 'water', label: `Water (${fmtWater(protocol.water.liters)})`, pass: water >= protocol.water.liters });
+  }
+
+  // Optional-chained: a protocol stored before salt existed reaches here
+  // unresolved from a few call sites, and reads as "not required".
+  if (protocol.salt?.enabled) {
+    const salt = (d && d.food && d.food.salt) || 0;
+    criteria.push({ key: 'salt', label: `Salt (${fmtSalt(protocol.salt.mg)})`, pass: salt >= protocol.salt.mg });
   }
 
   // Each required medication/activity is its own criterion (own checkmark).

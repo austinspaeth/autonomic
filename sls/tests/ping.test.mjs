@@ -83,6 +83,7 @@ test('each route validates the slot against ITS OWN alphabet', () => {
   assert.ok(speaks('HRV', 'G'));      // a sensor on a capture route
   assert.ok(!speaks('HRV', 'R'));     // ...but not a paywall surface
   assert.ok(speaks('PAY', 'R'));
+  assert.ok(speaks('PAY', 'D'));     // a doctor PDF report
   assert.ok(!speaks('PAY', 'G'));
   assert.ok(speaks('NOT', 'M') && speaks('POT', 'T') && speaks('SEE', 'I'));
   // The pacing budget is on THREE routes under one letter, split by what the
@@ -109,12 +110,13 @@ test('each route validates the slot against ITS OWN alphabet', () => {
 
   // The journal-and-feature routes: each its own alphabet, and a letter shared
   // by spelling (M, P, C, R) means something different on each.
-  assert.ok(['S', 'A', 'M', 'Y', 'W', 'B', 'P', 'R'].every((l) => speaks('LOG', l)));
+  assert.ok(['S', 'A', 'M', 'Y', 'W', 'N', 'B', 'P', 'R'].every((l) => speaks('LOG', l)));
   assert.ok(!speaks('LOG', 'G'));
   assert.ok(speaks('USE', 'M') && speaks('USE', 'P') && !speaks('USE', 'S'));
   assert.ok(['E', 'U', 'C', 'R'].every((l) => speaks('FND', l)));
   assert.ok(['D', 'H', 'C'].every((l) => speaks('RPT', l)));
-  assert.ok(!speaks('RPT', 'E'));
+  assert.ok(['A', 'S', 'E', 'Y'].every((l) => speaks('RPT', l)));   // the doctor PDFs
+  assert.ok(!speaks('RPT', 'W'));
   assert.ok(['M', 'B', 'T'].every((l) => speaks('RDG', l)));
   assert.ok(!speaks('RDG', 'W'));     // a sensor is not a reading kind
   assert.ok(['S', 'T', 'X'].every((l) => speaks('MBP', l)));
@@ -130,7 +132,7 @@ test('each route validates the slot against ITS OWN alphabet', () => {
   assert.ok(!speaks('RVC', 'T'));
 
   // How they heard: shown, the four answers, or closed. Nothing else.
-  assert.ok(['S', 'F', 'A', 'G', 'T', 'D', 'R', 'O', 'X'].every((l) => speaks('HDY', l)));
+  assert.ok(['S', 'F', 'A', 'G', 'T', 'I', 'E', 'D', 'R', 'O', 'X'].every((l) => speaks('HDY', l)));
   assert.ok(!speaks('HDY', 'N'));
   assert.ok(!speaks('HDY', 'B'));
 

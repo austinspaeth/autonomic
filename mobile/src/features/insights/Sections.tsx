@@ -616,7 +616,7 @@ export function TrendWatch({ list, onRowLayout, onLayout }: {
   if (!list.length) return null;
   return (
     <InsightCard
-      title="Trend watch"
+      title="Metric watch"
       help="watch"
       onLayout={onLayout}
       desc={WATCH_DESC}
@@ -653,12 +653,41 @@ export function TrendWatch({ list, onRowLayout, onLayout }: {
 
 /* ---------- data confidence ---------- */
 
-/** The header ring. 20pt, stroke 3, starting at twelve o'clock. */
+/** Data confidence's colour: green, gold, or the accent below 40%. */
+const confidenceColor = (pct: number, accent: string) => (pct >= 70 ? GOOD : pct >= 40 ? '#e0a030' : accent);
+
+/**
+ * How much the report rests on, as one of the last cards on the screen. It used
+ * to be a ring and a day count in the header; as a card it gets a bar and words
+ * instead of a glyph, and the header is left to the claim. The whole card opens
+ * the same breakdown the ring did.
+ */
+export function ConfidenceCard({ confidence, daysLogged }: { confidence: DataConfidence; daysLogged: number }) {
+  const p = usePalette();
+  const { openSheet } = useSheets();
+  const color = confidenceColor(confidence.pct, p.accent);
+  return (
+    <InsightCard
+      title="Data confidence"
+      onPress={() => openSheet(() => <ConfidenceSheet confidence={confidence} />, { fitContent: true })}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 }}>
+        <Text style={[S.ROW_TITLE, { color: p.text }]}>
+          {`${daysLogged} ${daysLogged === 1 ? 'day' : 'days'} of measurements`}
+        </Text>
+        <Text style={{ color, fontSize: 15, fontFamily: fonts.numHeavy, fontVariant: ['tabular-nums'] }}>{`${confidence.pct}%`}</Text>
+      </View>
+      <Bar pct={confidence.pct} color={color} height={6} />
+    </InsightCard>
+  );
+}
+
+/** The sheet's ring. 20pt, stroke 3, starting at twelve o'clock. */
 export function ConfidenceRing({ pct, size = 20 }: { pct: number; size?: number }) {
   const p = usePalette();
   const r = size / 2 - 2;
   const c = 2 * Math.PI * r;
-  const color = pct >= 70 ? GOOD : pct >= 40 ? '#e0a030' : p.accent;
+  const color = confidenceColor(pct, p.accent);
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
       <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={p.surface2} strokeWidth={3} />

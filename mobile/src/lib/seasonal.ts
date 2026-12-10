@@ -32,7 +32,7 @@ export const isThanksgivingWeek = (dk: string): boolean => dk >= THANKSGIVING_ST
  * Christmas 2026 runs Tuesday December 1st through Christmas Day. Decoration
  * only, same as above: the nav mark turns pine green with a small gold star
  * on top (<ChristmasMark/>, at the brand mark's own width, so the bar does not
- * move), and tapping it says "Merry Christmas & Happy New Year :)". Nothing
+ * move), and tapping it says "Merry Christmas & Happy New Year 🎄". Nothing
  * else in the app changes. Come Saturday December 26th it is simply gone.
  */
 export const CHRISTMAS_START = '2026-12-01';

@@ -38,6 +38,9 @@ const RANGE_OPTIONS: { val: Mode; label: string }[] = [
   { val: 'month', label: 'Month' },
   { val: 'year', label: 'Year' },
 ];
+// The header's tabs stop at Month, to leave room for the brand mark and the
+// cog either side; a year grouping is still one of the custom sheet's options.
+const HEADER_OPTIONS = RANGE_OPTIONS.filter((o) => o.val !== 'year');
 
 /** "1/25/26 – 3/26/26". The en dash, not a hyphen: this is a span, not a minus. */
 export const rangeText = (c: CustomRange) => `${fmtSlashShort(c.from)} – ${fmtSlashShort(c.to)}`;
@@ -74,11 +77,11 @@ export function ProgressRangeBar({ mode, custom, onChangeMode, onSettled, onAppl
   useEffect(() => { if (custom) setShown(custom); }, [custom]);
 
   return (
-    <View style={{ paddingHorizontal: 16 }}>
+    <View style={{ flex: 1 }}>
       <View style={{ position: 'relative' }}>
         <Animated.View pointerEvents={custom ? 'none' : 'auto'} style={tabsStyle}>
           <Segmented
-            options={RANGE_OPTIONS}
+            options={HEADER_OPTIONS}
             value={mode}
             onChange={onChangeMode}
             onSettled={onSettled}

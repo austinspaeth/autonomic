@@ -10,14 +10,17 @@ export type IconName =
   | 'x' | 'check' | 'edit' | 'bike' | 'footprints' | 'legsUp' | 'activity'
   | 'heart' | 'target' | 'barbell' | 'car' | 'flame' | 'zap' | 'pill' | 'alert'
   | 'sparkles' | 'rocket' | 'moon' | 'user' | 'chevron' | 'chevronLeft' | 'chevronRight'
-  | 'arrowLeft' | 'arrowUp' | 'standing' | 'stairs' | 'poop' | 'cup' | 'utensils' | 'scale' | 'search'
+  | 'arrowLeft' | 'arrowUp' | 'standing' | 'stairs' | 'poop' | 'cup' | 'salt' | 'utensils' | 'scale' | 'search'
   | 'bulb' | 'star' | 'brain' | 'virus' | 'clipboard' | 'smile' | 'ai' | 'chart'
   | 'trendUp' | 'trendDown' | 'triangle' | 'checklist' | 'cell' | 'gut'
   | 'bluetooth' | 'watch' | 'plus' | 'trash' | 'settings' | 'sun' | 'play' | 'stop'
   | 'camera' | 'lock' | 'bell' | 'clock' | 'eye' | 'eyeOff' | 'minimize' | 'calendar' | 'dots'
-  | 'battery' | 'external';
+  | 'battery' | 'external' | 'stethoscope' | 'report';
 
 const P: Record<IconName, string[]> = {
+  // A page with a folded corner and a small bar chart: the Reports tab.
+  report: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M8 18v-2', 'M12 18v-6', 'M16 18v-4'],
+  stethoscope: ['M11 2v2', 'M5 2v2', 'M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1', 'M8 15a6 6 0 0 0 12 0v-3'],
   heartPulse: ['M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z', 'M3.22 12H9.5l.6-1.3 1.9 4.6 2-7 1.5 3.7h5.27'],
   wind: ['M12.8 19.6A2 2 0 1 0 14 16H2', 'M17.5 8a2.5 2.5 0 1 1 2 4H2', 'M9.8 4.4A2 2 0 1 1 11 8H2'],
   droplet: ['M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z'],
@@ -56,6 +59,9 @@ const P: Record<IconName, string[]> = {
   stairs: ['M11 6v4', 'M8 8l3-1 3 1.5', 'M11 10l-2.5 4', 'M11 10l3-1 1.5 4', 'M3 20h4v-3h4v-3h4v-3h4'],
   poop: ['M7.5 21h9a3 3 0 0 0 1.6-5.5A3 3 0 0 0 16 10a3 3 0 0 0-3-4 3 3 0 0 0-2 .8A3 3 0 0 0 8 10a3 3 0 0 0-2.1 5.5A3 3 0 0 0 7.5 21Z', 'M10.5 15h.01', 'M13.5 15h.01'],
   cup: ['M6 3h12l-1.1 15.3a2 2 0 0 1-2 1.7H9.1a2 2 0 0 1-2-1.7L6 3Z', 'M6.5 9.5h11'],
+  // Salt shaker: a domed, perforated cap on a tapered glass body. The holes are
+  // filled dots in EXTRAS, since a stroked circle that small closes into a blob.
+  salt: ['M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10', 'M6.5 10h11', 'M7.6 10l1 9.6a1.6 1.6 0 0 0 1.6 1.4h3.6a1.6 1.6 0 0 0 1.6-1.4l1-9.6', 'M8.6 14h6.8'],
   utensils: ['M3 2v7c0 1.1.9 2 2 2h0c1.1 0 2-.9 2-2V2', 'M5 11v11', 'M19 2c-1.7 0-3 1.8-3 4v5h3', 'M19 2v20'],
   scale: ['M12 3v18', 'M7 21h10', 'M5 7h14', 'M5 7l-3 6a3 3 0 0 0 6 0z', 'M19 7l3 6a3 3 0 0 1-6 0z'],
   search: ['m21 21-4.3-4.3'],
@@ -131,7 +137,10 @@ export function Icon({ name, size = 22, color = '#000', strokeWidth = 1.9, fille
       {name === 'calendar' && <Rect x={3} y={5} width={18} height={16} rx={3} {...common} />}
       {/* Overflow dots: filled, so they read as a control rather than as three tiny outlined rings. */}
       {name === 'dots' && (<>{[5, 12, 19].map((cx) => <Circle key={cx} cx={cx} cy={12} r={1.9} fill={color} stroke="none" />)}</>)}
+      {name === 'stethoscope' && <Circle cx={20} cy={10} r={2} {...common} />}
       {name === 'lock' && <Rect x={3.5} y={11} width={17} height={10} rx={2.5} {...common} />}
+      {/* The shaker's pour holes: filled, scaled with the stroke. */}
+      {name === 'salt' && (<>{[[10.3, 7.4], [13.7, 7.4], [12, 5.6]].map(([cx, cy]) => <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={strokeWidth * 0.42} fill={color} stroke="none" />)}</>)}
       {EXTRAS[name]}
       {P[name].map((d, i) => (<Path key={i} d={d} {...common} />))}
     </Svg>

@@ -46,24 +46,24 @@ test('the watchdog emits timeout with the SKU and tap time, and a late purchase 
   iap.onNewPurchase((e) => purchases.push(`${e.sku}:${e.evidence}`));
 
   const before = Date.now();
-  const started = await iap.subscribe(iap.YEARLY_SKU, 'annual');
+  const started = await iap.subscribe(iap.LEGACY_YEARLY_SKU, 'annual');
   expect(started).toBe(true);
 
   jest.advanceTimersByTime(120_000);
   expect(outcomes).toHaveLength(1);
-  expect(outcomes[0]).toMatchObject({ outcome: 'timeout', sku: iap.YEARLY_SKU, origin: 'annual' });
+  expect(outcomes[0]).toMatchObject({ outcome: 'timeout', sku: iap.LEGACY_YEARLY_SKU, origin: 'annual' });
   expect(outcomes[0].tappedAt).toBeGreaterThanOrEqual(before);
   expect(iap.getIapState().purchasing).toBe(false);
 
   // Face ID finally clears: the store delivers the purchase five minutes on.
   jest.advanceTimersByTime(5 * 60_000);
   await onPurchase?.({
-    productId: iap.YEARLY_SKU, purchaseState: 'purchased', transactionId: 't1',
+    productId: iap.LEGACY_YEARLY_SKU, purchaseState: 'purchased', transactionId: 't1',
     originalTransactionIdentifierIOS: 't1', transactionDate: Date.now(),
   });
   // Still one outcome (settled once), and the purchase is reported as a
   // verified new purchase of the tapped SKU, which is what withdraws the
   // held timeout in store/ping.ts.
   expect(outcomes).toHaveLength(1);
-  expect(purchases).toContain(`${iap.YEARLY_SKU}:V`);
+  expect(purchases).toContain(`${iap.LEGACY_YEARLY_SKU}:V`);
 });

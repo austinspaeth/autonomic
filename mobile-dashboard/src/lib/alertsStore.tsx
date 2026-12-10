@@ -251,7 +251,7 @@ function sampleEvents(): AlertEvent[] {
       day,
       count: 2,
       title: '2 new sales',
-      body: '1 Yearly · 1 Founder year · 1 on iOS · 1 on Android',
+      body: '1 Yearly · 1 Sale year · 1 on iOS · 1 on Android',
       rows: [
         { cohort: c(9), platform: 'I', tier: 'T', slot: 'Y', age: 9, n: 1, version: '1.32.0' },
         { cohort: c(17), platform: 'A', tier: 'F', slot: 'F', age: 17, n: 1, version: '1.31.2' },

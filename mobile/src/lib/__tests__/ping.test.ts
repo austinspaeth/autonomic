@@ -10,6 +10,7 @@ import {
   readingKindCode,
   logCode,
   reportCode,
+  pdfCode,
   methodCode,
   pingUrl,
   platformCode,
@@ -89,6 +90,8 @@ describe('cohort ping wire format', () => {
     expect(surfaceCode('outlook-ai')).toBe('O');
     expect(surfaceCode('metric-ai')).toBe('M');
     expect(surfaceCode('insights-ai')).toBe('N');
+    expect(surfaceCode('reports-ai')).toBe('T');
+    expect(surfaceCode('reports-pdf')).toBe('D');
     expect(surfaceCode('settings')).toBe('S');
     expect(surfaceCode('nowhere')).toBeUndefined();
     expect(pingUrl('pay', '2026-08-21', 'I', 'R'))
@@ -122,6 +125,7 @@ describe('cohort ping wire format', () => {
     expect(logCode('meds')).toBe('M');
     expect(logCode('symptoms')).toBe('Y');
     expect(logCode('water')).toBe('W');
+    expect(logCode('salt')).toBe('N');
     expect(logCode('bowel')).toBe('B');
     expect(logCode('readings', 'bp')).toBe('P');
     expect(logCode('readings', 'restingHr')).toBe('R');
@@ -154,6 +158,22 @@ describe('cohort ping wire format', () => {
     expect(reportCode('overall')).toBe('H');
     expect(reportCode('doctor')).toBe('C');
     expect(reportCode('other')).toBeUndefined();
+    // The same three reports from the Report tab carry their own letters.
+    expect(reportCode('data', 'reports')).toBe('X');
+    expect(reportCode('overall', 'reports')).toBe('F');
+    expect(reportCode('doctor', 'reports')).toBe('M');
+    expect(reportCode('data', 'insights')).toBe('D');
+    expect(reportCode('other', 'reports')).toBeUndefined();
+    expect([reportCode('appointment'), reportCode('appointment', 'reports')]).toEqual(['P', 'Q']);
+    expect([reportCode('crash'), reportCode('crash', 'reports')]).toEqual(['K', 'L']);
+    expect([reportCode('impact'), reportCode('impact', 'reports')]).toEqual(['I', 'J']);
+    // The doctor PDFs share the route, and no letter may collide with an AI report's.
+    const pdf = ['visit', 'stand', 'meds', 'symptoms'].map(pdfCode);
+    expect(pdf).toEqual(['A', 'S', 'E', 'Y']);
+    expect(pdfCode('other')).toBeUndefined();
+    const ai = ['data', 'overall', 'doctor', 'appointment', 'crash', 'impact']
+      .flatMap((r) => [reportCode(r), reportCode(r, 'reports')]);
+    expect(pdf.filter((l) => ai.includes(l))).toEqual([]);
     expect(pingUrl('rpt', '2026-08-21', 'A', 'C', 'P', '1.28.0'))
       .toBe('https://api.autonomic.care/ping/rpt/D082126AC-TP-V1.28.0');
   });

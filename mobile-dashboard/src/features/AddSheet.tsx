@@ -596,7 +596,7 @@ function UnattachedChurn({ done }: { done: () => void }) {
 export type SalePrefill = { date: string; platform: Platform; plan: Sale['plan']; cohort: string; note: string; ping: string; hint: string };
 
 const PING_PLAN: Record<string, Sale['plan']> = { Y: 'annual', P: 'annual', F: 'annual', M: 'monthly' };
-const PING_PLAN_NAME: Record<string, string> = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Founder year' };
+const PING_PLAN_NAME: Record<string, string> = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Sale year' };
 const TIER_NAME: Record<string, string> = { F: 'Free', T: 'Trial', P: 'Pro' };
 
 /**

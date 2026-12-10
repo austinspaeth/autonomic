@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon';
 import { TextField, TimeField } from '../components/Field';
 import { useSheets, SheetFooter, type SheetControls } from '../components/Sheet';
 import { useToast } from '../components/Toast';
-import { CAUTION_GOLD, WATER_BLUE, fonts, radius, usePalette } from '../theme';
+import { CAUTION_GOLD, SALT_WHITE, WATER_BLUE, fonts, radius, usePalette } from '../theme';
 import {
   READING_TYPES,
   bmLabel, readingLabel, readingRowValue, summarizeFields,
@@ -17,8 +17,8 @@ import {
 import { typesFor } from '../lib/typeCatalog';
 import { sortedTriggerLogs, ungroupedTriggers } from '../lib/triggerLogs';
 import { orthoDeltaCat, orthoMaxDelta, rowScoreCategory, SCORE_COLORS, GRADE_LABEL, profileCtx } from '../lib/scoring';
-import { fmtWater, getUnits, waterNum } from '../lib/units';
-import { sleepGrade, sleepHours, sleepInterruption, stagesForWindow, waterGoalL, type DaysMap } from '../lib/scoring/day';
+import { SALT_UNIT, fmtSalt, fmtWater, getUnits, saltNum, waterNum } from '../lib/units';
+import { sleepGrade, sleepHours, sleepInterruption, stagesForWindow, saltGoalMg, waterGoalL, type DaysMap } from '../lib/scoring/day';
 import type { SleepRecord, SleepStages } from '../lib/types';
 import { ensureDay, getSleepSeries, getState, getWaveform, save, storeSleepSeries, useAppState, useStore } from '../store/store';
 import { setJournalSectionY } from '../store/nav';
@@ -104,6 +104,8 @@ export function JournalSections({ dk }: { dk: string }) {
       <TriggerSection dk={dk} onAdd={drawers.triggers} onOpen={drawers.triggerGroup} />
       {/* Hydration */}
       <HydrationSection water={+(day.food?.water || 0)} onPress={drawers.water} />
+      {/* Salt */}
+      <SaltSection salt={+(day.food?.salt || 0)} onPress={drawers.salt} />
       {/* Digestion */}
       <Card>
         <SectionHeader title="Bowel Movements" />
@@ -145,6 +147,34 @@ function HydrationSection({ water, onPress }: { water: number; onPress: () => vo
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
           <Text style={{ color: p.textDim, fontSize: 13 }}>{`${fmtWater(water)} logged`}</Text>
           <Text style={{ color: p.textDim, fontSize: 13 }}>{`Goal ${fmtWater(goal)}`}</Text>
+        </View>
+      </Pressable>
+    </Card>
+  );
+}
+
+/** Salt logged vs the daily goal, Hydration's twin in white and milligrams
+ *  (whatever the units setting). Tapping anywhere opens the salt drawer. */
+function SaltSection({ salt, onPress }: { salt: number; onPress: () => void }) {
+  const p = usePalette();
+  const goal = useStore((s) => saltGoalMg(s.state.settings.protocol));
+  const pct = Math.min(1, salt / goal);
+  return (
+    <Card>
+      <SectionHeader title="Sodium Intake" />
+      <Pressable onPress={onPress} style={({ pressed }) => [{ paddingHorizontal: 14, paddingBottom: 14 }, pressed && { opacity: 0.6 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="salt" size={21} color={p.textDim} />
+          <Text style={{ color: p.text, fontSize: 16, flex: 1 }}>Salt</Text>
+          <Text style={{ fontSize: 14, color: SALT_WHITE, fontVariant: ['tabular-nums'] }}>
+            <Text style={{ fontFamily: fonts.numHeavy, fontSize: 20 }}>{saltNum(salt)}</Text>
+            <Text style={{ color: p.text }}>{` ${SALT_UNIT}`}</Text>
+          </Text>
+        </View>
+        <ProgressBar pct={pct} color={SALT_WHITE} track={p.surface2} style={{ marginTop: 12 }} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+          <Text style={{ color: p.textDim, fontSize: 13 }}>{`${fmtSalt(salt)} logged`}</Text>
+          <Text style={{ color: p.textDim, fontSize: 13 }}>{`Goal ${fmtSalt(goal)}`}</Text>
         </View>
       </Pressable>
     </Card>

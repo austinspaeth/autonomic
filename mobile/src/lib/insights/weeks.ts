@@ -194,6 +194,7 @@ export function findWeeks(matrix: DayMatrix): WeeksReport | null {
   }
   RATES.slice(1).forEach((r) => rateRow(r.id, r.label));
   metricRow('waterIntake', 'habits', 'Water a day');
+  metricRow('saltIntake', 'habits', 'Salt a day');
 
   // What was being taken: through one set of weeks, hardly at all in the other.
   const taking = { best: [] as string[], worst: [] as string[], medication: false };

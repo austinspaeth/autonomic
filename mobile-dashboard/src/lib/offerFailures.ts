@@ -22,8 +22,8 @@
 /** The offer cards, as a reader should see them. `A` sells the founder-price
  *  year now; `H` is the dated holiday card. Stored slugs are unchanged. */
 export const OFFER_LABEL: Record<string, string> = {
-  A: 'Annual offer (founder price)',
-  F: 'Founding member',
+  A: 'Annual offer (sale price)',
+  F: 'Trial sale card',
   H: 'Holiday offer',
 };
 
@@ -32,8 +32,8 @@ export const OFFER_FAIL_LABEL: Record<string, string> = { ...OFFER_LABEL, P: 'Pa
 
 /** The offer cards as DOORS a sale came through (the `-W` token). */
 export const DOOR_OFFER_LABEL: Record<string, string> = {
-  A: 'Annual offer card (founder price)',
-  F: 'Founder offer card',
+  A: 'Annual offer card (sale price)',
+  F: 'Trial sale card',
   H: 'Holiday offer card',
 };
 

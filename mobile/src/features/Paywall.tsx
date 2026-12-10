@@ -20,7 +20,7 @@ import { notePaywallSeen } from '../lib/review';
 import { pingPaywall } from '../store/ping';
 import {
   useIap, subscribe, restore, refreshEntitlement, ensureIapReady, clearIapError,
-  retryBlockedStore, YEARLY_SKU, MONTHLY_SKU, priceOf, hasTrial, trialDaysOf,
+  retryBlockedStore, yearlySku, monthlySku, priceOf, hasTrial, trialDaysOf,
 } from '../store/iap';
 
 const TERMS_URL = 'https://autonomic.care/terms-of-service/';
@@ -32,7 +32,7 @@ const VALUE: { icon: IconName; title: string; sub: string }[] = [
   { icon: 'chart', title: 'Your full history', sub: 'Week, month, and year progress views over every number you’ve logged, plus your graded POTS test and episode results.' },
   { icon: 'battery', title: 'A daily pacing budget', sub: 'How much today can take, in minutes of effort, fitted to your own history.' },
   { icon: 'bulb', title: 'Insights from your own log', sub: 'What is linked to what across your readings, sleep, meds, symptoms and cycle, worked out on your phone.' },
-  { icon: 'ai', title: 'AI-ready reports', sub: 'Turn your logged data into deep-dive prompts and doctor-visit summaries.' },
+  { icon: 'ai', title: 'On-device reports and AI prompts', sub: 'Doctor-visit PDFs made right on your phone, plus prompts that take your log into any AI for a deeper look.' },
 ];
 
 const numeric = (s: string) => parseFloat(s.replace(/[^0-9.]/g, '')) || 0;
@@ -189,6 +189,8 @@ export type PaywallSource =
   | 'outlook-ai'    // the Outlook's AI report
   | 'metric-ai'     // a metric card's AI report
   | 'insights-ai'   // the Insights AI report
+  | 'reports-ai'    // the same AI reports, from the Report tab
+  | 'reports-pdf'   // a doctor PDF: the Autonomic Report, the Stand Test Report
   | 'settings'      // the Upgrade button in Settings — the one that isn't a wall
   | 'plan-bar';     // the plan status tab hanging under the nav bar — not a wall either
 
@@ -206,11 +208,11 @@ export function usePaywall(source: PaywallSource, plan: 'yearly' | 'monthly' = '
   const { openSheet } = useSheets();
   return React.useCallback(() => {
     pingPaywall(source);
-    openSheet((c) => <PaywallCard controls={c} initialSku={plan === 'monthly' ? MONTHLY_SKU : YEARLY_SKU} />);
+    openSheet((c) => <PaywallCard controls={c} initialSku={plan === 'monthly' ? monthlySku() : yearlySku()} />);
   }, [openSheet, source, plan]);
 }
 
-export function PaywallCard({ controls, initialSku = YEARLY_SKU }: { controls: SheetControls; initialSku?: string }) {
+export function PaywallCard({ controls, initialSku = yearlySku() }: { controls: SheetControls; initialSku?: string }) {
   const p = usePalette();
   const { isPro, products, purchasing, error, blocked } = useIap();
   const { openSheet } = useSheets();
@@ -230,18 +232,18 @@ export function PaywallCard({ controls, initialSku = YEARLY_SKU }: { controls: S
   // Purchase / restore landed — the card has done its job.
   useEffect(() => { if (isPro) controls.close(); }, [isPro, controls]);
 
-  const yearly = products.find((s) => s.productId === YEARLY_SKU);
-  const monthly = products.find((s) => s.productId === MONTHLY_SKU);
-  const yPrice = priceOf(yearly, YEARLY_SKU);
-  const mPrice = priceOf(monthly, MONTHLY_SKU);
+  const yearly = products.find((s) => s.productId === yearlySku());
+  const monthly = products.find((s) => s.productId === monthlySku());
+  const yPrice = priceOf(yearly, yearlySku());
+  const mPrice = priceOf(monthly, monthlySku());
   // Yearly-vs-12×monthly savings, when both prices parse to a number.
   const yNum = numeric(yPrice);
   const mNum = numeric(mPrice);
   const savePct = yNum && mNum && mNum * 12 > yNum ? Math.round((1 - yNum / (mNum * 12)) * 100) : 0;
 
-  const selected = sku === YEARLY_SKU ? yearly : monthly;
-  const selectedPrice = sku === YEARLY_SKU ? yPrice : mPrice;
-  const period = sku === YEARLY_SKU ? 'year' : 'month';
+  const selected = sku === yearlySku() ? yearly : monthly;
+  const selectedPrice = sku === yearlySku() ? yPrice : mPrice;
+  const period = sku === yearlySku() ? 'year' : 'month';
   const trial = hasTrial(selected);
   // The store's own trial length, never a hardcoded one — see trialDaysOf.
   // This is NOT the app's local full-access window (src/lib/tier.ts); the two
@@ -261,7 +263,7 @@ export function PaywallCard({ controls, initialSku = YEARLY_SKU }: { controls: S
           <Text style={{ color: p.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Autonomic Pro</Text>
         </View>
         <Text style={{ color: p.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.6, lineHeight: 33 }}>
-          See your nervous system recover with Pro
+          Answers for the questions you live with
         </Text>
       </View>
 
@@ -287,16 +289,16 @@ export function PaywallCard({ controls, initialSku = YEARLY_SKU }: { controls: S
           period="yr"
           note={hasTrial(yearly) ? `${freeFor(trialDaysOf(yearly))}, then billed yearly` : 'Billed yearly'}
           badge={savePct ? `Save ${savePct}%` : 'Best value'}
-          selected={sku === YEARLY_SKU}
-          onPress={() => setSku(YEARLY_SKU)}
+          selected={sku === yearlySku()}
+          onPress={() => setSku(yearlySku())}
         />
         <PlanCard
           name="Monthly"
           price={mPrice}
           period="mo"
           note={hasTrial(monthly) ? `${freeFor(trialDaysOf(monthly))}, then billed monthly` : 'Billed monthly'}
-          selected={sku === MONTHLY_SKU}
-          onPress={() => setSku(MONTHLY_SKU)}
+          selected={sku === monthlySku()}
+          onPress={() => setSku(monthlySku())}
         />
       </View>
 
@@ -358,12 +360,13 @@ const SHARED_ROWS: string[] = [
 ];
 
 const PRO_ROWS: { label: string; freeText?: string; proText?: string }[] = [
-  { label: 'Progress charts', freeText: '14 days', proText: 'All views' },
+  { label: 'Trend charts', freeText: '14 days', proText: 'All views' },
   { label: 'Daily pacing budget' },
   { label: 'Full historical metric analysis' },
   { label: 'How your cycle moves your numbers' },
   { label: 'POTS test & episode results' },
-  { label: 'AI insights & doctor reports' },
+  { label: 'Doctor reports, made on your phone' },
+  { label: 'AI insight prompts' },
 ];
 
 const FREE_W = 62;
@@ -374,8 +377,8 @@ export function FreeVsProCard({ controls }: { controls: SheetControls }) {
   const { isPro, products, purchasing, error, blocked } = useIap();
   // Purchase landed (from the CTA below, or restored) — close up.
   useEffect(() => { if (isPro) controls.close(); }, [isPro, controls]);
-  const mPrice = priceOf(products.find((s) => s.productId === MONTHLY_SKU), MONTHLY_SKU);
-  const yPrice = priceOf(products.find((s) => s.productId === YEARLY_SKU), YEARLY_SKU);
+  const mPrice = priceOf(products.find((s) => s.productId === monthlySku()), monthlySku());
+  const yPrice = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
 
   const railBg = hexA(p.accent, 0.07);
   const railEdge = hexA(p.accent, 0.19);
@@ -454,7 +457,7 @@ export function FreeVsProCard({ controls }: { controls: SheetControls }) {
           {blocked ? <StoreBlockedNotice text={blocked} /> : (
             <>
               <Pressable
-                onPress={() => subscribe(MONTHLY_SKU, 'paywall')}
+                onPress={() => subscribe(monthlySku(), 'paywall')}
                 disabled={purchasing}
                 style={({ pressed }) => [{ height: 52, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }, (pressed || purchasing) && { opacity: 0.8 }]}
               >

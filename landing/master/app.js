@@ -4009,7 +4009,7 @@
      often each feature is locked. */
   var SURFACE_COLOR = {
     R: COLOR.s1, I: COLOR.s7, P: COLOR.s3, O: COLOR.s4,
-    M: COLOR.s2, N: COLOR.s5, S: COLOR.muted, '?': COLOR.muted
+    M: COLOR.s2, N: COLOR.s5, T: COLOR.s6, S: COLOR.muted, '?': COLOR.muted
   };
 
   function renderPaywall(ix, days) {
@@ -4437,6 +4437,7 @@
        on one line: together they are just "somebody tapped the strip", which is
        the one thing about the pacing wall that was never in question. */
     { kind: 'see', slot: 'B', name: 'Pacing budget, locked', color: COLOR.s5 },
+    { kind: 'see', slot: 'R', name: 'Opened Report tab', color: COLOR.s6 },
     { kind: 'pot', slot: 'T', name: 'Stand test', color: COLOR.s3 },
     { kind: 'pot', slot: 'E', name: 'POTS episode', color: COLOR.s8 },
     { kind: 'not', slot: 'M', name: 'Reminder on', color: COLOR.s4 },
@@ -4556,6 +4557,19 @@
     { kind: 'rpt', slot: 'D', name: 'AI: data for prompt', color: COLOR.s4 },
     { kind: 'rpt', slot: 'H', name: 'AI: full health report', color: COLOR.s2 },
     { kind: 'rpt', slot: 'C', name: 'AI: medical summary for doctor', color: COLOR.green },
+    { kind: 'rpt', slot: 'X', name: 'Report tab AI: data for prompt', color: COLOR.s7 },
+    { kind: 'rpt', slot: 'F', name: 'Report tab AI: full health report', color: COLOR.s5 },
+    { kind: 'rpt', slot: 'M', name: 'Report tab AI: medical summary', color: COLOR.s1 },
+    { kind: 'rpt', slot: 'P', name: 'AI: appointment prep', color: COLOR.s3 },
+    { kind: 'rpt', slot: 'K', name: 'AI: crash analysis', color: COLOR.s8 },
+    { kind: 'rpt', slot: 'I', name: 'AI: impact statement', color: COLOR.s6 },
+    { kind: 'rpt', slot: 'Q', name: 'Report tab AI: appointment prep', color: COLOR.s3 },
+    { kind: 'rpt', slot: 'L', name: 'Report tab AI: crash analysis', color: COLOR.s8 },
+    { kind: 'rpt', slot: 'J', name: 'Report tab AI: impact statement', color: COLOR.s6 },
+    { kind: 'rpt', slot: 'A', name: 'PDF made: Autonomic Report', color: COLOR.green },
+    { kind: 'rpt', slot: 'S', name: 'PDF made: Stand Test Report', color: COLOR.s2 },
+    { kind: 'rpt', slot: 'E', name: 'PDF made: Meds & Activities', color: COLOR.s4 },
+    { kind: 'rpt', slot: 'Y', name: 'PDF made: Symptom Report', color: COLOR.s7 },
     { kind: 'mbp', slot: 'S', name: 'Morning card: shown', color: COLOR.muted },
     { kind: 'mbp', slot: 'T', name: 'Morning card: took the reading', color: COLOR.green },
     { kind: 'mbp', slot: 'X', name: 'Morning card: closed', color: COLOR.red },
@@ -4576,6 +4590,8 @@
     { kind: 'hdy', slot: 'A', name: 'Heard from: App Store / Google Play', color: COLOR.s2 },
     { kind: 'hdy', slot: 'G', name: 'Heard from: Google Search', color: COLOR.s3 },
     { kind: 'hdy', slot: 'T', name: 'Heard from: TikTok', color: COLOR.s7 },
+    { kind: 'hdy', slot: 'I', name: 'Heard from: Instagram', color: COLOR.s6 },
+    { kind: 'hdy', slot: 'E', name: 'Heard from: Reddit', color: COLOR.s8 },
     { kind: 'hdy', slot: 'D', name: 'Heard from: doctor or clinic', color: COLOR.s5 },
     { kind: 'hdy', slot: 'R', name: 'Heard from: a friend', color: COLOR.green },
     { kind: 'hdy', slot: 'O', name: 'Heard from: other', color: COLOR.s4 },
@@ -10466,7 +10482,7 @@
     { key: 'rvw', label: 'Review asked', color: COLOR.green, note: 'store review prompt requested (not necessarily shown)' },
     { key: 'rvc', label: 'Review card', color: COLOR.s2, note: 'shown, reviewed, note sent, dismissed' },
     { key: 'cxl', label: 'Cancel survey', color: COLOR.red, note: 'S opened, a reason (E N T A M O B R W), X closed, then P promo / D reminder / H email / C store' },
-    { key: 'hdy', label: 'Heard from', color: COLOR.s1, note: 'how they heard of us: F Facebook, A App Store / Google Play (by platform), G Google Search, T TikTok, D doctor or clinic, R friend, O other (S asked, X closed)' }
+    { key: 'hdy', label: 'Heard from', color: COLOR.s1, note: 'how they heard of us: F Facebook, A App Store / Google Play (by platform), G Google Search, T TikTok, I Instagram, E Reddit, D doctor or clinic, R friend, O other (S asked, X closed)' }
   ];
 
   /**

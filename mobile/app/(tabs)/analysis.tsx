@@ -28,6 +28,7 @@ import { SectionSkeleton } from '../../src/features/ProgressSkeleton';
 import { demoDays, hasOwnData } from '../../src/lib/demo';
 import { logError } from '../../src/lib/diagnostics/errorLog';
 import { DemoBanner, DEMO_PROGRESS_TEXT } from '../../src/features/DemoBanner';
+import { HeaderBrand, HeaderCog } from '../../src/features/HeaderChrome';
 import { MODE_LABEL, ProgressRangeBar } from '../../src/features/ProgressRange';
 import { useContentInsets, useHeaderTop } from '../../src/store/fold';
 
@@ -675,14 +676,18 @@ export default function AnalysisScreen() {
       onScroll={onScroll}
       onHeaderHeight={onHeaderHeight}
       header={
-        <ProgressRangeBar
-          mode={mode}
-          custom={custom}
-          onChangeMode={changeMode}
-          onSettled={onPillSettled}
-          onApply={applyCustom}
-          onClear={clearCustom}
-        />
+        <View style={{ paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <HeaderBrand />
+          <ProgressRangeBar
+            mode={mode}
+            custom={custom}
+            onChangeMode={changeMode}
+            onSettled={onPillSettled}
+            onApply={applyCustom}
+            onClear={clearCustom}
+          />
+          <HeaderCog />
+        </View>
       }
       footer={
         <>

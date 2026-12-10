@@ -24,7 +24,7 @@ function dayHasData(k: string): boolean {
     (d.readings && d.readings.length) || (d.activities && d.activities.length) ||
     (d.meds && d.meds.length) || (d.symptoms && d.symptoms.length) ||
     (d.sleep && (d.sleep.bed || d.sleep.wake)) ||
-    (d.food && (+d.food.water > 0 || Object.values(d.food.triggers || {}).some((c) => c > 0))) ||
+    (d.food && (+d.food.water > 0 || +(d.food.salt || 0) > 0 || Object.values(d.food.triggers || {}).some((c) => c > 0))) ||
     (d.digestion && d.digestion.movements && d.digestion.movements.length)
   );
 }

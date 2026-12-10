@@ -44,7 +44,7 @@ import { ScoreExplain } from './DaySummary';
 import { addDays, todayKey } from '../lib/dates';
 import { useNow } from '../lib/useNow';
 import { usePaywall } from './Paywall';
-import { MONTHLY_SKU, priceOf, useIap } from '../store/iap';
+import { monthlySku, priceOf, useIap } from '../store/iap';
 import { getTrialDaysLeft, useAccessGrant, useTier } from '../store/tier';
 
 export interface NavItem { key: string; label: string; icon: IconName; badge?: boolean }
@@ -112,7 +112,7 @@ export function usePlanStatus(): { trial: boolean; headline: string; detail: str
   return {
     trial,
     headline: trial ? `${days} day${days === 1 ? '' : 's'} left` : 'Free plan',
-    detail: trial ? 'of Pro trial' : `· ${priceOf(products.find((s) => s.productId === MONTHLY_SKU), MONTHLY_SKU)}/mo for Pro`,
+    detail: trial ? 'of Pro trial' : `· ${priceOf(products.find((s) => s.productId === monthlySku()), monthlySku())}/mo for Pro`,
     cta: trial ? 'Keep it' : 'Upgrade Now',
     open,
   };

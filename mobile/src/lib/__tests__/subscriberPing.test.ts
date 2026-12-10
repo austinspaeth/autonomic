@@ -15,6 +15,9 @@ describe('plan letters', () => {
     expect(planCode('com.autonomic.journal.monthly')).toBe('M');
     expect(planCode('com.autonomic.journal.yearly.promo')).toBe('P');
     expect(planCode('com.autonomic.journal.yearly.founder')).toBe('F');
+    expect(planCode('com.autonomic.journal.yearly2027')).toBe('Y');
+    expect(planCode('com.autonomic.journal.monthly2027')).toBe('M');
+    expect(planCode('com.autonomic.journal.yearlypromo2027')).toBe('F');
     expect(planCode('com.other.thing')).toBeUndefined();
     expect(planCode(undefined)).toBeUndefined();
   });

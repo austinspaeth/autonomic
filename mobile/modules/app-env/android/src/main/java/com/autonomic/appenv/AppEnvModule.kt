@@ -1,9 +1,15 @@
 package com.autonomic.appenv
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.net.Uri
 import android.os.Build
 import android.os.Looper
 import android.os.Process
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONArray
@@ -42,6 +48,10 @@ import kotlin.system.exitProcess
  *     waiting for it what happened.
  */
 class AppEnvModule : Module() {
+  /** The open save dialog: who to answer, and which file to copy into the
+   *  document the user creates. One at a time. */
+  private var pendingSave: Pair<Promise, String>? = null
+
   override fun definition() = ModuleDefinition {
     Name("AppEnv")
 
@@ -114,10 +124,85 @@ class AppEnvModule : Module() {
       Thread({ throw HrSampleCrash.simulated() }, "hr-sample-sim").start()
       true
     }
+
+    /**
+     * "Download" for a file the app made (the Autonomic Report PDF): the
+     * system's own save dialog, ACTION_CREATE_DOCUMENT, which lets the user
+     * name the file and pick any folder, Downloads included, with no storage
+     * permission. The bytes are copied into the document it hands back.
+     *
+     * Resolves "saved", "canceled", "busy", "unavailable" or "failed", never
+     * rejects: the caller reports the outcome inside its own sheet.
+     */
+    AsyncFunction("saveFileAs") { path: String, name: String, mime: String, promise: Promise ->
+      if (pendingSave != null) { promise.resolve("busy"); return@AsyncFunction }
+      val activity = appContext.currentActivity
+      if (activity == null) { promise.resolve("unavailable"); return@AsyncFunction }
+      val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = mime
+        putExtra(Intent.EXTRA_TITLE, name)
+      }
+      pendingSave = promise to path
+      try {
+        activity.startActivityForResult(intent, SAVE_REQUEST)
+      } catch (e: Exception) {
+        pendingSave = null
+        promise.resolve("unavailable")
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    /**
+     * "View" for a file the app made: hands a content:// URI (made by the
+     * caller through expo-file-system's FileProvider) to the phone's default
+     * app for the type, granting it read access to that one file. Resolves
+     * "opened", "noapp" (nothing installed opens it), "unavailable" or
+     * "failed", never rejects.
+     */
+    AsyncFunction("openFile") { uri: String, mime: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) { promise.resolve("unavailable"); return@AsyncFunction }
+      val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(Uri.parse(uri), mime)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      try {
+        activity.startActivity(intent)
+        promise.resolve("opened")
+      } catch (e: ActivityNotFoundException) {
+        promise.resolve("noapp")
+      } catch (e: Exception) {
+        promise.resolve("failed")
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode != SAVE_REQUEST) return@OnActivityResult
+      val (promise, path) = pendingSave ?: return@OnActivityResult
+      pendingSave = null
+      val target = payload.data?.data
+      if (payload.resultCode != Activity.RESULT_OK || target == null) {
+        promise.resolve("canceled")
+        return@OnActivityResult
+      }
+      try {
+        val context = appContext.reactContext ?: throw IllegalStateException("no context")
+        // The stored report's URI is percent-encoded ("Autonomic%20Reports").
+        val src = File(if (path.startsWith("file:")) Uri.parse(path).path ?: path else path)
+        val out = context.contentResolver.openOutputStream(target) ?: throw IllegalStateException("no stream")
+        out.use { o -> src.inputStream().use { it.copyTo(o) } }
+        promise.resolve("saved")
+      } catch (e: Exception) {
+        promise.resolve("failed")
+      }
+    }
   }
 
   companion object {
     private const val CRASH_FILE = "native-crashes.json"
+
+    /** Request code for the save dialog. Arbitrary, but unique in this app. */
+    private const val SAVE_REQUEST = 0x5A7E
 
     /** Crashes kept on disk. A phone crashing in six different ways between two
      *  launches has one problem; the newest are the ones worth carrying. */

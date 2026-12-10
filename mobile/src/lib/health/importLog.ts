@@ -18,6 +18,7 @@ import { fmtTime12 } from '../dates';
 import { hm } from '../budget/format';
 import { isPoorImport } from '../hrvQuality';
 import { fmtDist } from '../units';
+import { severityOf } from '../symptomSeverity';
 
 export type ImportKind = 'sleep' | 'reading' | 'workout' | 'med' | 'symptom' | 'cycle';
 
@@ -88,13 +89,11 @@ function medRow(e: Entry, labelOf: LabelOf): Omit<ImportRow, 'key' | 'removable'
   return { kind: 'med', time: t, noun: 'medication', title: labelOf('meds', e.type), sub: join(e.amount ? String(e.amount) : null, time12(t)), poor: false };
 }
 
-/** A symptom brought in from the Health app. Its severity (when Health
- *  recorded one) was written into the note, since the journal's built-in
- *  symptoms have no severity field — so the row reads it back off the note
- *  rather than storing the same fact twice. */
+/** A symptom brought in from the Health app, with its severity when Health
+ *  recorded one (the field, or the note an older import wrote it into). */
 function symptomRow(e: Entry, labelOf: LabelOf): Omit<ImportRow, 'key' | 'removable'> {
   const t = e.time || '';
-  const grade = /^(Mild|Moderate|Severe)\b/.exec(String(e.note || ''))?.[1] || null;
+  const grade = severityOf(e);
   return {
     kind: 'symptom', time: t, noun: 'symptom',
     title: labelOf('symptoms', e.type),

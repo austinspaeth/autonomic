@@ -12,9 +12,11 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SheetControls, SheetFooter, type SheetOptions } from '../components/Sheet';
-import { FieldLabel, TextField, TimeField } from '../components/Field';
+import { FieldLabel, SeverityPill, TextField, TimeField } from '../components/Field';
 import { DaySaveButton, Row } from '../components/ui';
-import type { IconName } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
+import { severityOf, type Severity } from '../lib/symptomSeverity';
+import type { Entry } from '../lib/types';
 import { radius, usePalette } from '../theme';
 import { typesFor } from '../lib/typeCatalog';
 import { removeTriggerLog } from '../lib/triggerLogs';
@@ -26,8 +28,9 @@ export type LogGroup = { kind: 'triggers'; logIds: string[] } | { kind: 'symptom
 const NOUN = { triggers: ['trigger', 'triggers'], symptoms: ['symptom', 'symptoms'] } as const;
 
 /** A long group needs the scrolling sheet: a `fitContent` card is a plain view
- *  with nothing to scroll, and its footer would be clipped off. */
-export const logGroupSheetOptions = (count: number): SheetOptions => ({ fitContent: count <= 6 });
+ *  with nothing to scroll, and its footer would be clipped off. Five, not six,
+ *  since a symptom row grew to hold its severity picker. */
+export const logGroupSheetOptions = (count: number): SheetOptions => ({ fitContent: count <= 5 });
 
 export function LogGroupCard({ dk, group, fresh, controls }: {
   dk: string; group: LogGroup;
@@ -45,6 +48,11 @@ export function LogGroupCard({ dk, group, fresh, controls }: {
   const entries = group.kind === 'symptoms' ? (day?.symptoms || []).filter((e) => group.ids.includes(e.id)) : [];
   const types = group.kind === 'triggers' ? logs.flatMap((l) => l.types) : entries.map((e) => e.type);
   const items = types.filter((t) => typeMap[t]).map((t, i) => ({ key: `${t}-${i}`, label: typeMap[t].label, icon: typeMap[t].icon as IconName }));
+  // A symptom is graded per ROW, since one logged together with another is
+  // rarely as bad as it. Optional: a row left alone saves no severity. A type
+  // with a severity of its own (Twitching) is graded in its own form instead.
+  const [sev, setSev] = useState<Record<string, Severity | null>>(() =>
+    Object.fromEntries(entries.map((e) => [e.id, severityOf(e)])));
 
   const [time, setTime] = useState(() => (group.kind === 'triggers' ? log?.time : entries[0]?.time as string) || '');
   const [note, setNote] = useState(() => (group.kind === 'triggers' ? log?.note : entries[0]?.note as string) || '');
@@ -69,7 +77,15 @@ export function LogGroupCard({ dk, group, fresh, controls }: {
     if (group.kind === 'triggers') {
       d.food.triggerLogs = (d.food.triggerLogs || []).map((l) => (group.logIds.includes(l.id) ? { ...l, time, note: note.trim() } : l));
     } else {
-      d.symptoms = d.symptoms.map((e) => (group.ids.includes(e.id) ? { ...e, time, note: note.trim() } : e));
+      d.symptoms = d.symptoms.map((e) => {
+        if (!group.ids.includes(e.id)) return e;
+        const next: Entry = { ...e, time, note: note.trim() };
+        if (typeMap[e.type]?.rated) {
+          if (sev[e.id]) next.severity = sev[e.id]!;
+          else delete next.severity;
+        }
+        return next;
+      });
     }
     save();
     controls.closeAll();
@@ -83,10 +99,23 @@ export function LogGroupCard({ dk, group, fresh, controls }: {
       </Text>
 
       {/* the group */}
-      <FieldLabel>{n === 1 ? 'Logged' : 'Logged together'}</FieldLabel>
       <View style={{ backgroundColor: p.surface2, borderColor: p.border, borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 12, marginBottom: 18 }}>
-        {items.map((it, i) => <Row key={it.key} icon={it.icon} title={it.label} noDivider={i === 0} />)}
+        {group.kind === 'symptoms'
+          ? entries.filter((e) => typeMap[e.type]).map((e, i) => (
+            <View
+              key={e.id}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: p.border }}
+            >
+              <Icon name={typeMap[e.type].icon as IconName} size={21} color={p.textDim} />
+              <Text numberOfLines={2} style={{ flex: 1, color: p.text, fontSize: 16 }}>{typeMap[e.type].label}</Text>
+              {typeMap[e.type].rated
+                ? <SeverityPill title={typeMap[e.type].label} value={sev[e.id] ?? null} onChange={(v) => setSev((s) => ({ ...s, [e.id]: v }))} />
+                : null}
+            </View>
+          ))
+          : items.map((it, i) => <Row key={it.key} icon={it.icon} title={it.label} noDivider={i === 0} />)}
       </View>
+
 
       {/* what belongs to all of it */}
       <FieldLabel>{n === 1 ? 'Time and note' : `Time and note for all ${n}`}</FieldLabel>

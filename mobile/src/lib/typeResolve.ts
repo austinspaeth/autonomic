@@ -46,8 +46,14 @@ export const CUSTOM_ICON: Record<TypeKind, string> = {
 export function typesFor(state: AppState, kind: TypeKind): Record<string, TypeDef> {
   const hidden = new Set(state.hiddenTypes?.[kind] || []);
   const merged: Record<string, TypeDef> = {};
-  Object.keys(BUILTIN[kind]).forEach((k) => { if (!hidden.has(k)) merged[k] = BUILTIN[kind][k]; });
-  Object.assign(merged, state.customTypes?.[kind] || {});
+  // A built-in added after somebody made their own of the same name ("Fall")
+  // gives way to theirs, so the picker never offers the same thing twice.
+  const own = state.customTypes?.[kind] || {};
+  const ownLabels = new Set(Object.values(own).map((t) => t.label.trim().toLowerCase()));
+  Object.keys(BUILTIN[kind]).forEach((k) => {
+    if (!hidden.has(k) && !ownLabels.has(BUILTIN[kind][k].label.trim().toLowerCase())) merged[k] = BUILTIN[kind][k];
+  });
+  Object.assign(merged, own);
   const isOther = (t: TypeDef) => /^other\b/i.test(t.label);
   const out: Record<string, TypeDef> = {};
   Object.keys(merged)
@@ -56,11 +62,16 @@ export function typesFor(state: AppState, kind: TypeKind): Record<string, TypeDe
       return merged[a].label.localeCompare(merged[b].label, undefined, { sensitivity: 'base' });
     })
     .forEach((k) => {
-      // A symptom lasts, so its form offers an optional end time. Stamped here
-      // rather than on each registry def so user-created symptoms — including
-      // ones saved before this shipped — get it with no migration.
+      // A symptom lasts, so its form offers an optional end time, and it can be
+      // graded. Stamped here rather than on each registry def so user-created
+      // symptoms — including ones saved before this shipped — get both with no
+      // migration. A type with a severity of its own (Twitching) keeps it.
       const t = merged[k];
-      if (kind === 'symptoms') out[k] = !t.ends && !t.noTime ? { ...t, ends: true } : t;
+      if (kind === 'symptoms') {
+        const ends = !t.ends && !t.noTime;
+        const rated = !t.rated && !(t.fields || []).some((f) => f.key === 'severity');
+        out[k] = ends || rated ? { ...t, ...(ends ? { ends: true } : {}), ...(rated ? { rated: true } : {}) } : t;
+      }
       else if (kind === 'meds') out[k] = withOptionalAmount(t);
       else out[k] = t;
     });

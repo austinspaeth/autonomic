@@ -28,6 +28,10 @@ interface AppEnvNative {
   beginBackgroundTask?: (name: string) => Promise<number>;
   /** iOS: end a task `beginBackgroundTask` started. */
   endBackgroundTask?: (id: number) => Promise<void>;
+  /** Both: the system "save as" dialog for a local file (iOS export picker,
+   *  Android ACTION_CREATE_DOCUMENT). */
+  saveFileAs?: (path: string, name: string, mime: string) => Promise<string>;
+  openFile?: (uri: string, mime: string) => Promise<string>;
 }
 
 let mod: AppEnvNative | null | undefined;
@@ -209,5 +213,46 @@ export function onFoldStateChange(fn: () => void): { remove(): void } | null {
     return m.addListener('onFoldState', fn);
   } catch {
     return null;
+  }
+}
+
+/** How a save dialog ended. `missing` is a binary built before the native half
+ *  existed (an OTA reaching an older build), which can only offer the share
+ *  sheet instead. */
+export type SaveFileOutcome = 'saved' | 'canceled' | 'busy' | 'unavailable' | 'failed' | 'missing';
+
+/**
+ * Show the system's own save dialog for a file the app wrote, so the user can
+ * name a copy and put it in any folder (Files on iOS, Downloads or any
+ * document provider on Android). Never throws.
+ */
+export async function saveFileAs(path: string, name: string, mime: string): Promise<SaveFileOutcome> {
+  const fn = appEnvNative()?.saveFileAs;
+  if (!fn) return 'missing';
+  try {
+    const out = await fn(path, name, mime);
+    return (['saved', 'canceled', 'busy', 'unavailable', 'failed'] as const).includes(out as never) ? (out as SaveFileOutcome) : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
+export type OpenFileOutcome = 'opened' | 'noapp' | 'unavailable' | 'failed' | 'missing';
+
+/**
+ * Open a file the app wrote in the system's own viewer: Quick Look on iOS, the
+ * default app for its type on Android. `uri` is a file:// URI on iOS and a
+ * content:// URI on Android (the caller converts it, since the FileProvider
+ * belongs to expo-file-system). Never throws; 'missing' is a binary built
+ * before this existed.
+ */
+export async function openFile(uri: string, mime: string): Promise<OpenFileOutcome> {
+  const fn = appEnvNative()?.openFile;
+  if (!fn) return 'missing';
+  try {
+    const out = await fn(uri, mime);
+    return (['opened', 'noapp', 'unavailable', 'failed'] as const).includes(out as never) ? (out as OpenFileOutcome) : 'failed';
+  } catch {
+    return 'failed';
   }
 }

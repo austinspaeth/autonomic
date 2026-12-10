@@ -18,7 +18,7 @@
  */
 
 /** Most urgent first. A key not in here ranks below everything that is. */
-export const PILL_RANK = ['hrv', 'watchSync', 'garminSync', 'health', 'whatsNew', 'ai'] as const;
+export const PILL_RANK = ['hrv', 'watchSync', 'garminSync', 'health', 'report', 'whatsNew', 'ai'] as const;
 export type PillKey = (typeof PILL_RANK)[number];
 
 /**

@@ -1,157 +1,28 @@
 /**
- * The AI hand-off at the bottom of Insights: one floating button, and the sheet
- * behind it.
- *
- * The reports used to BE this screen: twelve prompt buttons that answered nothing
- * themselves. Now the screen answers on its own and the reports are one pill, so
- * they stay one tap away without being the first thing anybody sees.
- *
- * The label is FIXED. An earlier version cycled through what it could do while
- * animating its own width, which drew the eye away from the findings on a screen
- * whose whole point is the findings, and moved under the thumb. A persistent
- * affordance should sit still and say one thing.
+ * The AI reports: prompts the app builds from the user's own data for them to
+ * paste into an AI of their choice. Listed on the Report tab (`AiReportList`).
+ * The Insights tab used to carry a floating "Get AI Insights & Reports" pill
+ * opening the same list in a sheet; it was removed when the Report tab arrived.
  */
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { BlurView } from 'expo-blur';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import React, { useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useAccordion } from '../../components/ui';
 import { Icon } from '../../components/Icon';
-import { useSheets, type SheetControls } from '../../components/Sheet';
+import { useSheets } from '../../components/Sheet';
 import { ACCENT, radius, usePalette } from '../../theme';
-import {
-  RECEDE_FADE_STEP, RECEDE_LIFT_STEP, RECEDE_MAX_DEPTH, RECEDE_SCALE_STEP, RECEDE_SPRING,
-  pillDepth, setPillSlotClaim, subscribePillSlot,
-} from '../../store/pillSlot';
 import { getState } from '../../store/store';
 import { todayKey } from '../../lib/dates';
 import { resolveProtocol } from '../../lib/scoring/day';
 import { dayHasOwnData } from '../../lib/demo';
 import {
-  REPORT_CARDS, buildDataExport, buildDoctorPrompt, buildPrompt, reportDateRange,
+  APPOINTMENT_CARD, CRASH_CARD, IMPACT_CARD, REPORT_CARDS, buildDataExport, buildDoctorPrompt, buildPrompt, reportDateRange,
   type ReportRange,
 } from '../../lib/analysis/reports';
+import type { ReportOrigin } from '../../lib/ping';
 import { PromptSheet } from '../PromptSheet';
-import { usePaywall } from '../Paywall';
-import { useTier } from '../../store/tier';
 import { pingReport } from '../../store/ping';
 import { profileCtx } from '../../lib/scoring';
-import { usePillAnchor } from '../../store/fold';
-
-/* ---------- pill chrome, matched to HealthUpdates / WhatsNew ---------- */
-
-const PILL_H = 54;
-const BORDER = 1;
-
-export const ASK_AI_LABEL = 'Get AI Insights & Reports';
-/** The sheet's own title. Shorter than the button's, which has to say "Get". */
-export const AI_SHEET_TITLE = 'AI Insights & Reports';
-
-export function AskAiPill() {
-  // Above the bottom bar, or over the content where there is none (src/lib/fold.ts).
-  const anchor = usePillAnchor();
-  const { openSheet } = useSheets();
-
-  /**
-   * The bottom layer of the pill stack.
-   *
-   * This is permanent furniture on its own tab, where the health-import, watch-sync
-   * and what's-new pills are all transient and time-sensitive, so it ranks last in
-   * `PILL_RANK` and recedes one step per pill above it — the same stacked-card
-   * treatment, from the same shared constants, so the three never disagree about how
-   * far back a layer sits.
-   */
-  const depth = useSyncExternalStore(subscribePillSlot, () => pillDepth('ai'), () => pillDepth('ai'));
-  const recede = useSharedValue(pillDepth('ai'));
-  useEffect(() => { recede.value = withSpring(depth, RECEDE_SPRING); }, [depth, recede]);
-  // Claims its own rank while mounted; released on unmount only, so a transition
-  // can't drop and retake it and bounce the pills above.
-  useEffect(() => { setPillSlotClaim('ai', true); return () => setPillSlotClaim('ai', false); }, []);
-  const style = useAnimatedStyle(() => {
-    const d = Math.min(RECEDE_MAX_DEPTH, recede.value);
-    return {
-      opacity: 1 - RECEDE_FADE_STEP * d,
-      transform: [{ translateY: -RECEDE_LIFT_STEP * d }, { scale: 1 - RECEDE_SCALE_STEP * d }],
-    };
-  });
-  // While receded this is decoration behind whichever pill owns the slot; tapping
-  // the sliver is a mis-tap, not an intent.
-  const buried = depth > 0;
-
-  // Locked is not hidden. The AI reports are Pro, and the app's rule for a Pro
-  // surface is that the user meets it and the paywall answers the tap — the same
-  // shape `CorrelationsAiButton` has three cards down this screen. Hiding the
-  // pill from free users instead meant the one permanent piece of furniture on
-  // this tab appeared out of nowhere on the day they subscribed, and nothing on
-  // the tab ever said the reports existed.
-  const tier = useTier();
-  const openPaywall = usePaywall('insights-ai');
-  const open = () => {
-    if (tier === 'free') { openPaywall(); return; }
-    openSheet((c) => <AiReportsSheet controls={c} />, { fitContent: true });
-  };
-
-  return (
-    <Animated.View pointerEvents="box-none" style={[styles.wrap, anchor, style]}>
-      {/* Shadow OUTSIDE, clipping inside. A shadow and `overflow: hidden` on the same
-          view cancel out on iOS — the clip takes the shadow with it — which is why the
-          pill looked flat against the content behind it despite having a shadow
-          declared. Two layers: the outer one casts, the inner one clips the blur to
-          the pill's radius. */}
-      <View style={styles.shadow}>
-        <View style={styles.pill}>
-          <Pressable
-            onPress={buried ? undefined : open}
-            accessibilityRole="button"
-            accessibilityLabel={ASK_AI_LABEL}
-          >
-            <Blurred>
-              <View style={styles.row}>
-                <Icon name="ai" size={20} color={ACCENT} strokeWidth={2} />
-                <Text numberOfLines={1} style={styles.label}>{ASK_AI_LABEL}</Text>
-                <Icon name="chevronRight" size={18} color="#9a9aa0" strokeWidth={2.2} />
-              </View>
-            </Blurred>
-          </Pressable>
-        </View>
-      </View>
-    </Animated.View>
-  );
-}
-
-/**
- * Black glass on iOS: a dark BlurView over a near-opaque black tint, the same
- * treatment the tab bar and the other floating pills wear, so this reads as part
- * of the same chrome rather than as a button dropped on top of it.
- *
- * Android gets the flat near-black fill instead. `expo-blur` there is plain
- * translucency unless the experimental Dimezis path is opted into, and it reads as
- * a grey slab, which is worse than no blur at all.
- */
-function Blurred({ children }: { children: React.ReactNode }) {
-  if (Platform.OS === 'android') return <View style={[styles.stack, { backgroundColor: '#0a0a0e' }]}>{children}</View>;
-  return <BlurView intensity={40} tint="dark" style={styles.stack}>{children}</BlurView>;
-}
-
-const styles = StyleSheet.create({
-  // zIndex 1 against the priority pills' 2: this is always the layer behind.
-  // Mount order alone would do it on iOS, but Android resolves overlap by
-  // elevation first and every pill shares elevation 8, so say it explicitly.
-  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 1 },
-  /** Casts only. No `overflow`, or iOS clips the shadow away with the content. */
-  shadow: {
-    borderRadius: 999,
-    shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8,
-  },
-  pill: {
-    // Neutral grey hairline, matched to the health-import and what's-new pills.
-    // An accent-red outline made a persistent affordance look like an alert.
-    height: PILL_H, borderRadius: 999, overflow: 'hidden', borderWidth: BORDER, borderColor: '#34343b',
-  },
-  stack: { backgroundColor: 'rgba(6,6,9,0.82)' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, height: PILL_H - BORDER * 2, paddingLeft: 20, paddingRight: 16, justifyContent: 'center' },
-  label: { color: '#fff', fontSize: 16, fontWeight: '600' },
-});
 
 /* ---------- the sheet ---------- */
 
@@ -172,21 +43,19 @@ const RANGES: { val: ReportRange; label: string }[] = [
 ];
 
 /**
- * Three reports, and only three.
+ * The AI reports list, shown in place on the Report tab's "AI reports" card.
  *
- * The old screen offered twelve, which is a menu rather than a choice, and eleven
- * of them were variations on "analyse my data" that the view now answers itself.
- * What is left is what a language model can do that the device cannot: write prose.
- *
- * The two long-form reports are all time and say so, because a health report built
- * from one day is not a health report. The data-only prompt expands into its four
- * ranges in place, because that one is a copy of the user's own numbers and they
- * already know which stretch they want.
- *
- * No close button. The sheet has its own dismiss, and a second one at the bottom
- * of a short card is a row that does nothing but take up space.
+ * `guard` runs before anything opens and returns false to stop it: the Report
+ * tab gates each tap (the paywall for a free tier).
  */
-export function AiReportsSheet(_props: { controls?: SheetControls }) {
+/** Every AI report the list offers; also the `rpt` ping's vocabulary. */
+export type AiReportKind = 'data' | 'overall' | 'doctor' | 'appointment' | 'crash' | 'impact';
+
+export function AiReportList({ guard, from = 'insights' }: {
+  guard?: () => boolean;
+  /** Which tab the list is on, so the `rpt` ping can tell them apart. */
+  from?: ReportOrigin;
+}) {
   const p = usePalette();
   const { openSheet } = useSheets();
   const [expanded, setExpanded] = useState(false);
@@ -214,8 +83,9 @@ export function AiReportsSheet(_props: { controls?: SheetControls }) {
     });
   }, []);
 
-  const open = (kind: 'data' | 'overall' | 'doctor', range: ReportRange = 'all') => {
-    pingReport(kind);
+  const open = (kind: AiReportKind, range: ReportRange = 'all') => {
+    if (guard && !guard()) return;
+    pingReport(kind, from);
     const state = reportState();
     // The builders resolve their own keys from the range; only the label is needed
     // here. Nothing is gated on emptiness any more — an empty period is disabled in
@@ -246,22 +116,16 @@ export function AiReportsSheet(_props: { controls?: SheetControls }) {
       return;
     }
 
-    const card = REPORT_CARDS.find((x) => x.id === 'overall')!;
-    openSheet((c) => <PromptSheet title="Full health report" rangeText={rangeText} prompt={buildPrompt(state, ctx, [card], range, todayKey())} controls={c} closeAllOnCopy />);
+    const [card, title] =
+      kind === 'appointment' ? [APPOINTMENT_CARD, 'Prepare for my appointment']
+        : kind === 'crash' ? [CRASH_CARD, 'Crash analysis']
+          : kind === 'impact' ? [IMPACT_CARD, 'Impact statement']
+            : [REPORT_CARDS.find((x) => x.id === 'overall')!, 'Full health report'];
+    openSheet((c) => <PromptSheet title={title} rangeText={rangeText} prompt={buildPrompt(state, ctx, [card], range, todayKey())} controls={c} closeAllOnCopy />);
   };
 
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 6 }}>
-        <Icon name="ai" size={18} color={ACCENT} strokeWidth={2} />
-        <Text style={{ color: p.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 }}>{AI_SHEET_TITLE}</Text>
-      </View>
-      {/* Held short of the sheet's own close button, which sits in the top-right
-          corner over this text. */}
-      <Text style={{ color: p.textDim, fontSize: 13, lineHeight: 19, marginBottom: 16, maxWidth: '82%' }}>
-        The findings on this screen are already yours. These send your data out for a written read.
-      </Text>
-
       {/* One container, and the periods slide open inside it. `useAccordion` is
           the app's shared collapse motion (Journal streak card, annual offer), so
           this opens exactly like every other expanding row: chevron rotating in
@@ -315,13 +179,16 @@ export function AiReportsSheet(_props: { controls?: SheetControls }) {
 
       <ReportRow icon="chart" title="Full health report" sub="Every tracked area, all time" onPress={() => open('overall')} />
       <ReportRow icon="clipboard" title="Medical summary for doctor" sub="Print-ready clinical document, all time" onPress={() => open('doctor')} />
+      {/* Three that write something the person USES: a script for a visit, a
+          look back at each crash, and a statement of what the illness costs
+          them. lib/analysis/reports.ts says why each is an AI job. */}
+      <ReportRow icon="stethoscope" title="Prepare for my appointment" sub="Questions to ask, and who to see" onPress={() => open('appointment')} />
+      <ReportRow icon="trendDown" title="Crash analysis" sub="What led up to each crash, all time" onPress={() => open('crash')} />
+      <ReportRow icon="user" title="Impact statement" sub="For work, school or disability" onPress={() => open('impact', 'year')} />
 
       <Text style={{ color: p.textDim, fontSize: 11.5, lineHeight: 17, marginTop: 8 }}>
         Nothing is sent anywhere by the app. Each of these builds a prompt you copy and paste yourself.
       </Text>
-      {/* Reserve the room the sheet's footer would have taken, so the last row
-          isn't flush against the bottom edge. */}
-      <View style={{ height: 10 }} />
     </View>
   );
 }
@@ -352,7 +219,7 @@ function ReportRow({ icon, title, sub, onPress, chevStyle, bare }: {
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ color: p.text, fontSize: 14.5, fontWeight: '700' }}>{title}</Text>
-        <Text style={{ color: p.textDim, fontSize: 12.5, marginTop: 2 }}>{sub}</Text>
+        <Text numberOfLines={1} style={{ color: p.textDim, fontSize: 12.5, marginTop: 2 }}>{sub}</Text>
       </View>
       {chevStyle
         ? <Animated.View style={chevStyle}><Icon name="chevron" size={16} color={p.textDim} /></Animated.View>

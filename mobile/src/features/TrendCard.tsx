@@ -61,6 +61,7 @@ export const METRIC_CARD: Partial<Record<TrendMetricId, string>> = {
   sleepDuration: 'Duration',
   sleepingHr: 'Sleeping HR',
   waterIntake: 'Hydration',
+  saltIntake: 'Salt',
   bmCount: 'Bowel movements',
   stoolForm: 'Bowel movements',
   // No symptomLoad: Progress has no symptom chart, and its `triggers` section
@@ -85,6 +86,7 @@ export const METRIC_SECTION: Record<TrendMetricId, string> = {
   sleepDuration: 'sleep',
   sleepingHr: 'sleep',
   waterIntake: 'triggers',
+  saltIntake: 'triggers',
   symptomLoad: 'triggers',
   bmCount: 'gut',
   stoolForm: 'gut',

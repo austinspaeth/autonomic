@@ -42,10 +42,12 @@ describe('heardFromCode', () => {
     expect(heardFromCode('store')).toBe('A');
     expect(heardFromCode('google')).toBe('G');
     expect(heardFromCode('tiktok')).toBe('T');
+    expect(heardFromCode('instagram')).toBe('I');
+    expect(heardFromCode('reddit')).toBe('E');
     expect(heardFromCode('doctor')).toBe('D');
     expect(heardFromCode('friend')).toBe('R');
     expect(heardFromCode('other')).toBe('O');
     expect(heardFromCode('dismissed')).toBe('X');
-    expect(heardFromCode('instagram')).toBeUndefined();
+    expect(heardFromCode('youtube')).toBeUndefined();
   });
 });

@@ -9,6 +9,11 @@ export const ACCENT_SOFT = 'rgba(224,49,39,0.12)';
 export const WATER_BLUE = '#4a9de0';
 export const WATER_BLUE_SOFT = 'rgba(74,157,224,0.14)';
 
+/** Salt — amounts/progress render in white, water's twin in its own colour.
+ *  Dark is the only theme, so white always sits on a dark surface. */
+export const SALT_WHITE = '#f4f4f6';
+export const SALT_WHITE_SOFT = 'rgba(244,244,246,0.12)';
+
 /** Back-dated editing. Any control that writes into a day other than today
  *  wears this gold instead of the red accent, so a save can never be read as
  *  logging the present. The ink is near-black on purpose: white on gold is

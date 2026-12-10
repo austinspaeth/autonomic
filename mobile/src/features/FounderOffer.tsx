@@ -1,14 +1,17 @@
 /**
- * The founding-member card — Claude Design "Founding Member Card".
+ * The in-trial annual sale card — Claude Design "Founding Member Card" (the
+ * design's name; the offer is called the ANNUAL SALE everywhere a user reads
+ * it, never "founder" or "founding member"). Code identifiers, the flags-MMKV
+ * keys and the ping letter `F` keep the old name, since renaming them would
+ * reset every install's memory and split the dashboard's history.
  *
  * Raised in the Journal under the Autonomic Outlook on the ONE day after a user
  * has logged five days of their own content, while the install trial is still
- * running. It sells its own discounted year of Pro, `FOUNDER_YEARLY_SKU`
- * (`com.autonomic.journal.yearly.founder`, Play base plan `yearly-founder` —
- * see FOUNDER_SKU in src/store/iap.ts). That year renews at its own price, so
- * the discount is permanent rather than first-year only, and it is a DIFFERENT,
- * dearer product from the promo year the annual card sells at the far
- * milestones — the two offers are no longer the same plan at two moments.
+ * running. It sells the annual sale year, `saleSku()` in src/store/iap.ts
+ * (`yearlypromo2027` from Jan 1 2027, `yearly.founder` before). That year
+ * renews at its own price, so the discount is permanent rather than first-year
+ * only, and it is the same product the annual card sells at the far
+ * milestones.
  *
  * The card LEADS WITH THE PRICE. The old version opened with a paragraph and
  * put the number in the last line of it, which asked the reader to work out
@@ -42,7 +45,7 @@ import { ACCENT, fonts, usePalette } from '../theme';
 import { hexA, mixHex } from '../lib/color';
 import { useAppState } from '../store/store';
 import { hasAccessGrant, useAccessGrant, useTier } from '../store/tier';
-import { FOUNDER_SKU, YEARLY_SKU, priceOf, subscribe, useIap } from '../store/iap';
+import { saleSku, yearlySku, priceOf, subscribe, useIap } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
 import { resolveProtocol } from '../lib/scoring/day';
@@ -169,14 +172,14 @@ export function FounderOfferCard() {
     setLive(false);
   };
 
-  const full = priceOf(products.find((s) => s.productId === YEARLY_SKU), YEARLY_SKU);
-  const founder = products.find((s) => s.productId === FOUNDER_SKU);
-  // FOUNDER_SKU is its own discounted product on both stores, so its RECURRING
+  const full = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
+  const sale = products.find((s) => s.productId === saleSku());
+  // The sale year is its own discounted product on both stores, so its RECURRING
   // price is the offer price: this is a permanently discounted year, not a
   // discounted first one, and the copy below says so. (It used to be an iOS
   // introductory offer, which Apple applies to every eligible user from the
   // ordinary paywall — a card that could prompt but never hold anything back.)
-  const offerPrice = useMemo(() => priceOf(founder, FOUNDER_SKU), [founder]);
+  const offerPrice = useMemo(() => priceOf(sale, saleSku()), [sale]);
   const pct = offerPrice ? discountPct(offerPrice, full) : null;
 
   // Both gates again, because `live` can have been seeded from a day this card
@@ -226,7 +229,7 @@ export function FounderOfferCard() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
           <Icon name="star" size={14} color={p.accent} strokeWidth={2.4} />
           <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '800', letterSpacing: 1.4, color: ACCENT_LIGHT }}>
-            TODAY ONLY · GET PRO EARLY
+            TODAY ONLY · ANNUAL SALE
           </Text>
         </View>
         <Pressable
@@ -259,7 +262,7 @@ export function FounderOfferCard() {
           </View>
         </View>
         <Text style={{ fontSize: 14, fontWeight: '600', color: ACCENT_LIGHT, marginBottom: 16 }}>
-          {pct ? `Locked at ${pct}% off for as long as you're subscribed` : "The founding member price, for as long as you're subscribed"}
+          {pct ? `Locked at ${pct}% off for as long as you're subscribed` : "The annual sale price, for as long as you're subscribed"}
         </Text>
 
         <View style={{ borderTopWidth: 1, borderTopColor: hexA(p.text, 0.05), paddingTop: 12, marginBottom: 16 }}>
@@ -277,7 +280,7 @@ export function FounderOfferCard() {
             convert. */}
         {blocked ? <StoreBlockedNotice text={blocked} /> : (
           <Pressable
-            onPress={() => { pingOfferAccepted('founder'); subscribe(FOUNDER_SKU, 'founder'); }}
+            onPress={() => { pingOfferAccepted('founder'); subscribe(saleSku(), 'founder'); }}
             disabled={purchasing}
             style={({ pressed }) => [
               { height: 52, borderRadius: 15, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },

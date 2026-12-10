@@ -5,6 +5,9 @@ import type { UnitSystem } from './units';
 export type ThemeSetting = 'light' | 'dark' | 'system';
 
 export interface Profile {
+  /** Optional, and used only to put a name at the top of the Autonomic Report
+   *  (Settings → Profile). Nothing else reads it and no ping carries it. */
+  name?: string;
   sex: string;
   birthday: string;
   weight: string;
@@ -185,6 +188,9 @@ export interface TriggerLog {
 
 export interface FoodRecord {
   water: number;
+  /** Salt eaten that day, in MILLIGRAMS of salt (not sodium), in every unit
+   *  system. Optional: absent and 0 both mean nothing logged. */
+  salt?: number;
   calories: number;
   triggers: Record<string, number>;
   triggerLogs?: TriggerLog[];
@@ -349,6 +355,9 @@ export interface Protocol {
   hrv: { enabled: boolean };
   /** Minimum daily water (litres). */
   water: { enabled: boolean; liters: number };
+  /** Minimum daily salt (milligrams). Off by default, so turning the feature on
+   *  never retroactively breaks anybody's clean-day streak. */
+  salt: { enabled: boolean; mg: number };
   /** Medications/supplements that must be logged. */
   meds: { enabled: boolean; types: string[] };
   /** Activities that must be logged. */
@@ -456,7 +465,8 @@ export interface Band {
 
 /** Ordered, typed field schema (drives forms + summaries), same as the PWA. */
 export interface FieldDef {
-  type?: 'number' | 'select' | 'time' | 'check' | 'text' | 'textarea' | 'divider';
+  /** `severity`: the optional Mild / Moderate / Severe picker (lib/symptomSeverity). */
+  type?: 'number' | 'select' | 'time' | 'check' | 'text' | 'textarea' | 'divider' | 'severity';
   key?: string;
   label?: string;
   unit?: string;
@@ -486,6 +496,8 @@ export interface TypeDef {
    *  optional "Ended" time after the start time (symptoms — stamped by
    *  `typesFor`, so custom symptoms get it too). */
   ends?: boolean;
+  /** Offers the optional severity picker (symptoms; stamped in `typesFor`). */
+  rated?: boolean;
   /** Default dose for a user-defined medication (e.g. "400mg"); prefills Amount. */
   dosage?: string;
   /** True for user-created types (stored in state.customTypes). */

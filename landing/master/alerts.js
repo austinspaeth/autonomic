@@ -168,7 +168,7 @@
      meant "found a subscription" and could have been a reinstall or a Restore.
      It is still a sale here, exactly as it always was; history is not
      reclassified. It just says it cannot name the plan, and why. */
-  var PLAN = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Founder year' };
+  var PLAN = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Sale year' };
   function planOf(x) {
     var l = x && (x.plan || x.slot);
     return PLAN[l] ? l : '?';

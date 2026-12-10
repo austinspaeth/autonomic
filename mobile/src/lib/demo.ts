@@ -50,6 +50,7 @@ export function dayHasOwnData(d: DayRecord | undefined): boolean {
   if ((d.digestion?.movements || []).length) return true;
   if ((d.food?.meals || []).length) return true;
   if (d.food && +d.food.water > 0) return true;
+  if (d.food && +(d.food.salt || 0) > 0) return true;
   if (d.food?.triggers && Object.values(d.food.triggers).some((n) => n > 0)) return true;
   if (d.sleep && (d.sleep.bed || d.sleep.wake)) return true;
   if (d.notes && d.notes.trim()) return true;
@@ -418,7 +419,7 @@ function demoDay(i: number, rand: () => number): DayRecord {
         type,
         time: hhmm(660 + Math.round(rand() * 600)),
         note: '',
-        severity: String(Math.min(5, Math.max(1, Math.round(jit(at(4.4, 1.6), 1))))),
+        severity: (['Mild', 'Mild', 'Moderate', 'Severe', 'Severe'] as const)[Math.min(5, Math.max(1, Math.round(jit(at(4.4, 1.6), 1)))) - 1],
       });
     }
   });
@@ -451,7 +452,14 @@ function demoDay(i: number, rand: () => number): DayRecord {
     activities,
     meds,
     symptoms,
-    food: { water: r1(Math.max(0.5, jit(at(1.2, 3.3), 0.4))), calories: 0, triggers, meals: [] },
+    food: {
+      water: r1(Math.max(0.5, jit(at(1.2, 3.3), 0.4))),
+      // Salt rises with the arc in shaker steps. Its wobble comes from the day
+      // index rather than `rand()`, so adding it shifted none of the seeded
+      // draws every other domain (and the demo tests) depend on.
+      salt: Math.max(500, Math.round((at(1800, 5600) + Math.sin(i * 2.3) * 600) / 250) * 250),
+      calories: 0, triggers, meals: [],
+    },
     digestion: { movements },
     notes: DEMO_NOTES[i] || '',
   };

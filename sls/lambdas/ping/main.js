@@ -32,7 +32,7 @@
  *   GET /ping/use/D082126IM   an install used a FEATURE (M Milestones, P protocol saved)
  *   GET /ping/fnd/D082126IR   an install opened a FINDING's deep dive (E early,
  *                             U unconfirmed, C biggest change, R correlation)
- *   GET /ping/rpt/D082126IH   an install built an AI REPORT (D data, H health, C doctor)
+ *   GET /ping/rpt/D082126IH   an install built an AI REPORT (D data, H health, C doctor, P appointment, K crash, I impact; X/F/M/Q/L/J the same from the Report tab; A/S/E/Y a doctor PDF made)
  *   GET /ping/rvw/D082126I    the app REQUESTED the store review prompt today. Never
  *                             "shown": neither store says whether the sheet appeared,
  *                             and iOS swallows asks past three a year. No letter.
@@ -258,6 +258,10 @@ const SURFACES = {
   O: 'outlook-ai',
   M: 'metric-ai',
   N: 'insights-ai',
+  // The same AI reports reached from the Report tab: one product, two doors.
+  T: 'reports-ai',
+  // The doctor PDFs (the Autonomic Report, the Stand Test Report), Pro.
+  D: 'reports-pdf',
   S: 'settings',
 };
 
@@ -308,7 +312,7 @@ const POTS = { T: 'stand-test', E: 'episode' };
  *  tapped while locked, which opens a pitch card rather than a masked view; it
  *  shares the PAY route's letter so `see`/`pay`/`oac` read as one funnel for
  *  that surface, and its unlocked half is USE `B`. */
-const VIEWS = { I: 'insights', P: 'progress', B: 'pacing' };
+const VIEWS = { I: 'insights', P: 'progress', B: 'pacing', R: 'report-tab' };
 
 /** Which offer — the OSH / ODM / OAC routes, one alphabet across all three so
  *  the three counts are directly comparable per offer. `H` is the dated Black
@@ -340,7 +344,7 @@ const OFFER_FAILS = { ...OFFERS, P: 'paywall' };
  *  edits, captures and health-store imports send nothing. */
 const LOGS = {
   S: 'sleep', A: 'activity', M: 'med-or-supplement', Y: 'symptom',
-  W: 'water', B: 'bowel-movement', P: 'blood-pressure', R: 'resting-heart-rate',
+  W: 'water', N: 'salt', B: 'bowel-movement', P: 'blood-pressure', R: 'resting-heart-rate',
 };
 
 /** Which feature was used — the USE route. The first two are not gated, which
@@ -359,8 +363,16 @@ const PLANS = { Y: 'yearly', M: 'monthly', P: 'promo-yearly', F: 'founder-yearly
 /** Which Insights finding was opened into its deep dive — the FND route. */
 const FINDINGS = { E: 'early-signal', U: 'unconfirmed-pattern', C: 'biggest-change', R: 'correlation' };
 
-/** Which AI report was built — the RPT route. */
-const REPORTS = { D: 'data-for-prompt', H: 'full-health-report', C: 'doctor-summary' };
+/** Which AI report was built — the RPT route. Each report has one letter for
+ *  the Insights sheet and one for the Report tab (lib/ping.ts `reportCode`). */
+const REPORTS = {
+  D: 'data-for-prompt', H: 'full-health-report', C: 'doctor-summary',
+  P: 'appointment-prep', K: 'crash-analysis', I: 'impact-statement',
+  X: 'report-tab-data-for-prompt', F: 'report-tab-full-health-report', M: 'report-tab-doctor-summary',
+  Q: 'report-tab-appointment-prep', L: 'report-tab-crash-analysis', J: 'report-tab-impact-statement',
+  // The doctor PDFs, counted when the file is made (lib/ping.ts `pdfCode`).
+  A: 'pdf-autonomic-report', S: 'pdf-stand-test-report', E: 'pdf-meds-activities-report', Y: 'pdf-symptom-report',
+};
 
 /**
  * Which KIND of HRV reading completed — the RDG route. Its own route because
@@ -423,7 +435,7 @@ const CANCEL_SURVEY = {
 };
 
 const HEARD_FROM = {
-  S: 'shown', F: 'facebook', A: 'app-store', G: 'google-search', T: 'tiktok', D: 'doctor', R: 'friend', O: 'other', X: 'dismissed',
+  S: 'shown', F: 'facebook', A: 'app-store', G: 'google-search', T: 'tiktok', I: 'instagram', E: 'reddit', D: 'doctor', R: 'friend', O: 'other', X: 'dismissed',
 };
 
 /**

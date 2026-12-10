@@ -185,11 +185,13 @@ window.Analytics = (function () {
     O: 'Outlook AI report',
     M: 'Metric AI report',
     N: 'Insights AI report',
+    T: 'Report tab AI report',
+    D: 'Doctor PDF report',
     S: 'Settings — went looking'
   };
-  var SURFACE_ORDER = ['R', 'I', 'P', 'B', 'O', 'M', 'N', 'S', '?'];
+  var SURFACE_ORDER = ['R', 'I', 'P', 'B', 'O', 'M', 'N', 'T', 'D', 'S', '?'];
   /* The walls, i.e. everything except the one that isn't one. */
-  var WALL_ORDER = ['R', 'I', 'P', 'B', 'O', 'M', 'N', '?'];
+  var WALL_ORDER = ['R', 'I', 'P', 'B', 'O', 'M', 'N', 'T', 'D', '?'];
 
   /* What an install could do at the instant it pinged. `?` is every ping sent
      before the tier letter shipped and is never folded into free: "we did not
@@ -203,21 +205,29 @@ window.Analytics = (function () {
      one. */
   var NOTIFY_NAME = { M: 'Morning reminder', C: 'Crash warning', P: 'Pacing alerts' };
   var POTS_NAME = { T: 'Stand test', E: 'Episode' };
-  var VIEW_NAME = { I: 'Insights', P: 'Progress', B: 'Pacing budget (locked)' };
+  var VIEW_NAME = { I: 'Insights', P: 'Progress', B: 'Pacing budget (locked)', R: 'Report tab' };
   /* `A` sells the founder-price year now (it once sold a half-price one), and
      `H` is the dated holiday card. The stored slugs are unchanged; only what a
      reader sees is. */
-  var OFFER_NAME = { A: 'Annual offer (founder price)', F: 'Founding member', H: 'Holiday offer' };
+  var OFFER_NAME = { A: 'Annual offer (sale price)', F: 'Trial sale card', H: 'Holiday offer' };
   /* The OFL route's wider alphabet: the offer cards plus `P`, a purchase that
      fell through from the ordinary paywall (no `oac` to divide it by). */
   var OFFER_FAIL_NAME = { A: OFFER_NAME.A, F: OFFER_NAME.F, H: OFFER_NAME.H, P: 'Paywall' };
   var LOG_NAME = {
     S: 'Sleep', A: 'Activity', M: 'Med or supplement', Y: 'Symptom',
-    W: 'Water', B: 'Bowel movement', P: 'Blood pressure', R: 'Resting heart rate'
+    W: 'Water', N: 'Salt', B: 'Bowel movement', P: 'Blood pressure', R: 'Resting heart rate'
   };
   var FEATURE_NAME = { M: 'Milestones opened', P: 'Protocol saved', B: 'Pacing budget opened', U: 'Pacing budget unpaused', C: 'Cycle tracking turned on', A: 'CPAP switch turned on' };
   var FINDING_NAME = { E: 'Early signal', U: 'Unconfirmed pattern', C: 'Biggest change', R: 'Correlation' };
-  var REPORT_NAME = { D: 'Data for prompt', H: 'Full health report', C: 'Doctor summary' };
+  /* One letter per report per tab: D H C P K I from the Insights sheet,
+     X F M Q L J the same six from the Report tab, A S E Y a doctor PDF made. */
+  var REPORT_NAME = {
+    D: 'Data for prompt', H: 'Full health report', C: 'Doctor summary',
+    P: 'Appointment prep', K: 'Crash analysis', I: 'Impact statement',
+    X: 'Data for prompt (Report tab)', F: 'Full health report (Report tab)', M: 'Doctor summary (Report tab)',
+    Q: 'Appointment prep (Report tab)', L: 'Crash analysis (Report tab)', J: 'Impact statement (Report tab)',
+    A: 'PDF: Autonomic Report', S: 'PDF: Stand Test Report', E: 'PDF: Meds & Activities', Y: 'PDF: Symptom Report'
+  };
   var READING_KIND_NAME = { M: 'Morning baseline', B: 'Later baseline', T: 'Training' };
   var MORNING_PROMPT_NAME = { S: 'Shown', T: 'Took the reading', X: 'Closed' };
   var STRAP_CARD_NAME = { C: 'Shown (camera)', G: 'Shown (Garmin)', T: 'Amazon tapped' };
@@ -225,7 +235,7 @@ window.Analytics = (function () {
      PLANS. A `sub` row with NO letter is not an unknown plan in the usual
      sense: it is a build older than the letter, whose `sub` meant "found a
      subscription" rather than "paid", and it is still counted as one. */
-  var PLAN_NAME = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Founder year' };
+  var PLAN_NAME = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Sale year' };
 
   /**
    * Which alphabet each route speaks, and in what order to draw it.
@@ -246,10 +256,10 @@ window.Analytics = (function () {
   var SLOT_ORDER = {
     act: METHOD_ORDER, cap: METHOD_ORDER, hrv: METHOD_ORDER,
     pay: SURFACE_ORDER,
-    not: ['M', 'C', 'P', '?'], pot: ['T', 'E', '?'], see: ['I', 'P', 'B', '?'],
+    not: ['M', 'C', 'P', '?'], pot: ['T', 'E', '?'], see: ['I', 'P', 'B', 'R', '?'],
     osh: ['A', 'F', 'H', '?'], odm: ['A', 'F', 'H', '?'], oac: ['A', 'F', 'H', '?'],
-    log: ['S', 'A', 'M', 'Y', 'W', 'B', 'P', 'R', '?'],
-    use: ['M', 'P', 'B', 'C', 'A', '?'], fnd: ['E', 'U', 'C', 'R', '?'], rpt: ['D', 'H', 'C', '?'],
+    log: ['S', 'A', 'M', 'Y', 'W', 'N', 'B', 'P', 'R', '?'],
+    use: ['M', 'P', 'B', 'C', 'A', '?'], fnd: ['E', 'U', 'C', 'R', '?'], rpt: ['D', 'H', 'C', 'P', 'K', 'I', 'X', 'F', 'M', 'Q', 'L', 'J', 'A', 'S', 'E', 'Y', '?'],
     rdg: ['M', 'B', 'T', '?'], mbp: ['S', 'T', 'X', '?'], stp: ['C', 'G', 'T', '?'],
     sub: ['Y', 'M', 'P', 'F', '?'], rst: ['Y', 'M', 'P', 'F', '?'], lap: ['Y', 'M', 'P', 'F', '?']
   };

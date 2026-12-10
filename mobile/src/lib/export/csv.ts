@@ -42,6 +42,7 @@ import { sortedTriggerLogs } from '../triggerLogs';
 import { typesFor, type TypeKind } from '../typeResolve';
 import { distNum, fieldUnit, getUnits, waterNum, waterUnit, type UnitSystem } from '../units';
 import type { AppState, DayRecord, Entry, Movement, TypeDef } from '../types';
+import { SEVERITIES, severityOf } from '../symptomSeverity';
 
 /* ───────────────────────────── CSV hygiene ───────────────────────────── */
 
@@ -111,6 +112,7 @@ export function hasAnyData(d: DayRecord | undefined): boolean {
   if ((d.digestion?.movements || []).length) return true;
   if ((d.food?.meals || []).length) return true;
   if (num(d.food?.water)) return true;
+  if (num(d.food?.salt)) return true;
   if (Object.values(d.food?.triggers || {}).some((n) => n > 0)) return true;
   if (d.cycle) return true;
   if (d.notes && d.notes.trim()) return true;
@@ -134,9 +136,14 @@ const byTime = (a: Entry, b: Entry) => ((a.time as string) || '').localeCompare(
 
 const labelOf = (types: Record<string, TypeDef>, key: string) => types[key]?.label ?? key;
 
-/** The select field a symptom grades itself with, when it has one. */
-const severityField = (def: TypeDef | undefined) =>
-  (def?.fields || []).find((f) => f.key === 'severity' && f.type === 'select' && (f.options || []).length);
+/** How a symptom is graded, mildest first, and how to read one entry's
+ *  grade: its own select (Twitching), else the shared optional severity. */
+function severityField(def: TypeDef | undefined): { options: string[]; of: (e: Entry) => string; own: boolean } | null {
+  const own = (def?.fields || []).find((f) => f.key === 'severity' && f.type === 'select' && (f.options || []).length);
+  if (own) return { options: own.options || [], of: (e) => String(e.severity ?? ''), own: true };
+  if (def?.rated) return { options: [...SEVERITIES], of: (e) => severityOf(e) ?? '', own: false };
+  return null;
+}
 
 /* ─────────────────────── the daily summary ─────────────────────── */
 
@@ -221,12 +228,22 @@ export function buildDailyCsv(
     { key: 'sys', header: 'BP systolic (first)' },
     { key: 'dia', header: 'BP diastolic (first)' },
     { key: 'standRise', header: 'Stand test HR rise (bpm) (first)' },
-    ...symKeys.map((k): Col => ({
-      key: `sym:${k}`,
-      header: `Symptom: ${labelOf(symTypes, k)} (${severityField(symTypes[k]) ? 'severity' : 'count'})`,
-    })),
+    // A type with a severity select of its own (Twitching) is one graded
+    // column, as it always was. The optional severity every other symptom
+    // carries gets a column BESIDE its count, since most entries are
+    // ungraded and one column holding both 2 and "Moderate" sums to nothing.
+    ...symKeys.flatMap((k): Col[] => {
+      const label = labelOf(symTypes, k);
+      const own = !!(symTypes[k]?.fields || []).some((f) => f.key === 'severity');
+      if (own) return [{ key: `sym:${k}`, header: `Symptom: ${label} (severity)` }];
+      const cols: Col[] = [{ key: `sym:${k}`, header: `Symptom: ${label} (count)` }];
+      if (symTypes[k]?.rated) cols.push({ key: `symsev:${k}`, header: `Symptom: ${label} (worst severity)` });
+      return cols;
+    }),
     ...medKeys.map((k): Col => ({ key: `med:${k}`, header: `Med: ${labelOf(medTypes, k)}` })),
     { key: 'water', header: `Water (${waterUnit(units)})` },
+    // Milligrams of salt whatever the units setting: the journal's own unit.
+    { key: 'salt', header: 'Salt (mg)' },
     ...trigKeys.map((k): Col => ({ key: `trig:${k}`, header: `Trigger: ${labelOf(trigTypes, k)} (count)` })),
     { key: 'bm', header: 'Bowel movements (count)' },
     { key: 'form', header: 'Stool form (worst)' },
@@ -291,13 +308,16 @@ export function buildDailyCsv(
     /* symptoms: the worst severity it was graded at, or how many times */
     symKeys.forEach((key) => {
       const hits = (d.symptoms || []).filter((e) => e.type === key);
-      if (!hits.length) { row[`sym:${key}`] = null; return; }
+      if (!hits.length) { row[`sym:${key}`] = null; row[`symsev:${key}`] = null; return; }
       const sev = severityField(symTypes[key]);
       if (!sev) { row[`sym:${key}`] = hits.length; return; }
       const opts = sev.options || [];
       let worst = -1;
-      hits.forEach((e) => { worst = Math.max(worst, opts.indexOf(String(e[sev.key!] ?? ''))); });
-      row[`sym:${key}`] = worst >= 0 ? opts[worst] : hits.length;
+      hits.forEach((e) => { worst = Math.max(worst, opts.indexOf(sev.of(e))); });
+      if (sev.own) { row[`sym:${key}`] = worst >= 0 ? opts[worst] : hits.length; return; }
+      // Unknown is an empty cell, never the mildest grade.
+      row[`sym:${key}`] = hits.length;
+      row[`symsev:${key}`] = worst >= 0 ? opts[worst] : null;
     });
 
     /* meds: the day's total dose, or a 1 for a type that records none */
@@ -311,6 +331,8 @@ export function buildDailyCsv(
     /* food, gut, activity */
     const water = num(d.food?.water);
     row.water = water ? waterNum(water, units) : null;
+    const salt = num(d.food?.salt);
+    row.salt = salt ? Math.round(salt) : null;
     trigKeys.forEach((key) => { row[`trig:${key}`] = (d.food?.triggers?.[key] || 0) || null; });
     const bm = movementCount(days, dk);
     row.bm = bm;
@@ -450,6 +472,8 @@ export function buildEntriesCsv(
 
     const water = num(d.food?.water);
     if (water) emit(dk, { time: null, cat: 'Water', type: 'Water', field: 'Amount', value: waterNum(water, units), unit: waterUnit(units) });
+    const salt = num(d.food?.salt);
+    if (salt) emit(dk, { time: null, cat: 'Salt', type: 'Salt', field: 'Amount', value: Math.round(salt), unit: 'mg' });
 
     // A trigger lives in the day's count map; a log over it carries the time
     // and note it was entered with (lib/triggerLogs).

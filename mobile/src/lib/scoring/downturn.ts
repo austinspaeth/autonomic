@@ -138,6 +138,7 @@ export function detectDownturn(
       if (x.pass || x.pending) return false;
       if (x.key === 'triggers') return false; // attributed via trigN above
       if (x.key === 'water') return ((d.food && d.food.water) || 0) > 0;
+      if (x.key === 'salt') return ((d.food && d.food.salt) || 0) > 0;
       if (x.key === 'sleep') return !!x.broken;
       return true; // required meds/activities the user explicitly chose
     }) : [];
@@ -229,7 +230,7 @@ export function detectDownturn(
   });
   Object.keys(misses).forEach((k) => {
     const m = misses[k];
-    const what = k === 'water' ? 'Came up short' : k === 'sleep' ? 'Below your protocol target' : k.startsWith('meds:') ? 'Not taken' : 'Not done';
+    const what = k === 'water' || k === 'salt' ? 'Came up short' : k === 'sleep' ? 'Below your protocol target' : k.startsWith('meds:') ? 'Not taken' : 'Not done';
     factors.push({
       label: m.label, value: `${m.days} day${m.days === 1 ? '' : 's'}`,
       detail: `${what} on ${m.days} of the last ${spanDays} days. Part of your protocol, and slipping it costs recovery capacity.`,

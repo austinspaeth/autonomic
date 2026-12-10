@@ -85,7 +85,7 @@ const kb = (bytes: number | null): string | null =>
 function journalRows(s: AppState): Rows {
   const keys = Object.keys(s.days).sort();
   let readings = 0, activities = 0, meds = 0, symptoms = 0, movements = 0, meals = 0;
-  let hrv = 0, hrvTrusted = 0, imported = 0, sleepNights = 0, staged = 0, water = 0, loadDays = 0, cycleDays = 0;
+  let hrv = 0, hrvTrusted = 0, imported = 0, sleepNights = 0, staged = 0, water = 0, salt = 0, loadDays = 0, cycleDays = 0;
   for (const k of keys) {
     const d = s.days[k];
     readings += d.readings?.length ?? 0;
@@ -95,6 +95,7 @@ function journalRows(s: AppState): Rows {
     movements += d.digestion?.movements?.length ?? 0;
     meals += d.food?.meals?.length ?? 0;
     if (d.food?.water) water++;
+    if (d.food?.salt) salt++;
     if (d.sleep?.bed || d.sleep?.wake) sleepNights++;
     if (d.load?.readAt) loadDays++;
     if (d.cycle) cycleDays++;
@@ -123,6 +124,7 @@ function journalRows(s: AppState): Rows {
     meals,
     'bowel movements': movements,
     'days with water': water,
+    'days with salt': salt,
     'nights of sleep': sleepNights,
     'nights with stages': staged,
     // A COUNT, like everything else here. "The pacing budget sees nothing" and

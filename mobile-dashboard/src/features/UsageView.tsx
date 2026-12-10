@@ -105,6 +105,7 @@ const WALLS: Key[] = [
   { key: 'O', label: 'Outlook AI', color: '#d55181' },
   { key: 'M', label: 'Metric AI', color: '#008300' },
   { key: 'N', label: 'Insights AI', color: '#e66767' },
+  { key: 'T', label: 'Report tab AI', color: '#9085e9' },
   { key: 'S', label: 'Settings (went looking)', color: '#8a8a90' },
   { key: '?', label: 'Unknown', color: C.unknown },
 ];
@@ -131,7 +132,7 @@ const STORES: Key[] = [
    the letter has none, and is its own grey band rather than a guess. */
 const SUB_PLANS: Key[] = [
   { key: 'Y', label: 'Annual', color: '#199e70' },
-  { key: 'F', label: 'Founder annual', color: '#c98500' },
+  { key: 'F', label: 'Annual sale', color: '#c98500' },
   { key: 'P', label: 'Promo annual', color: '#d95926' },
   { key: 'M', label: 'Monthly', color: C.series },
   { key: '?', label: 'Older build', color: C.unknown },

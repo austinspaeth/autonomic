@@ -29,7 +29,7 @@
  * synchronous, order-independent, and correct in the one case where this card
  * defers (a crash-alert day), since the app should raise NO offer then.
  *
- * It sells FOUNDER_YEARLY_SKU, the same permanently discounted year the other
+ * It sells the annual sale year (saleSku()), the same permanently discounted year the other
  * two cards sell, so the promotion is the OCCASION rather than a fourth price.
  * Nothing on the card is hardcoded: every figure comes from the two localized
  * prices the store returned, exactly as ./founder's does.

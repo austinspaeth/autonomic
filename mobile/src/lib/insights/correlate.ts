@@ -429,7 +429,9 @@ function cycleBoundCheck(matrix: DayMatrix): ((col: (number | null)[]) => boolea
  * habits dressed up as a finding about their body. Water stays on the OTHER side
  * of the arrow — the `water:litres` / `water:goal` factors still test hydration
  * against real outcomes — and it keeps its Trend Watch row, where a one-column
- * "you're drinking less this month" is a fair observation.
+ * "you're drinking less this month" is a fair observation. `saltIntake` is
+ * excluded for the identical reason, and its `salt:mg` / `salt:goal` factors
+ * stand on the other side of the arrow the same way.
  *
  * `lfPeak` is excluded because it is a LOCATION, not a magnitude, and the report
  * has no sentence it can honestly build from it. Every other outcome here answers
@@ -452,7 +454,7 @@ function cycleBoundCheck(matrix: DayMatrix): ((col: (number | null)[]) => boolea
  * is the family's fallback when RMSSD and SDNN are quiet.
  */
 export const CORRELATION_OUTCOMES: TrendMetricId[] = INSIGHT_OUTCOMES.filter((id) =>
-  id !== 'cleanDays' && id !== 'badDays' && id !== 'waterIntake' && id !== 'lfPeak'
+  id !== 'cleanDays' && id !== 'badDays' && id !== 'waterIntake' && id !== 'saltIntake' && id !== 'lfPeak'
   && TREND_METRICS[id].aggregate !== 'stdev');
 
 export interface Correlation {

@@ -21,9 +21,9 @@
 /** Tolerance before calling the content too wide: sub-pixel rounding, not overflow. */
 export const MARK_FIT_SLACK = 0.5;
 
-/** Horizontal room the mark takes in the row: its Pressable's padding (8 + 6),
- *  the mark itself, the Pressable's marginRight (8) and the row's gap (2). */
-export const markSlotWidth = (markW: number): number => 8 + markW + 6 + 8 + 2;
+/** Horizontal room the mark takes in the row: its Pressable's padding (8 + 4),
+ *  the mark itself, the Pressable's marginRight (2) and the row's gap (2). */
+export const markSlotWidth = (markW: number): number => 8 + markW + 4 + 2 + 2;
 
 export interface MarkFitInput {
   /** The shell's maxWidth (screen width less the gutters), border included. */

@@ -23,7 +23,7 @@ import { gutSummaryLine, summarizeGut } from '../digestion';
 import { getCycleModel } from '../cycle/ambient';
 import { MODE_LABEL } from '../cycle/copy';
 import { findCycleInsight } from '../insights/cycle';
-import { distNum, distText, distUnit, fieldShown, fieldUnit, fmtHeight, fmtWater, fmtWeight, paceStr } from '../units';
+import { distNum, distText, distUnit, fieldShown, fieldUnit, fmtHeight, fmtSalt, fmtWater, fmtWeight, paceStr } from '../units';
 
 export type ReportRange = 'day' | 'week' | 'month' | 'year' | 'all';
 
@@ -123,7 +123,7 @@ const secActivities = (days: DaysMap, keys: string[], custom?: CustomTypes) => o
 function secTriggers(days: DaysMap, keys: string[], custom?: CustomTypes) {
   const lines: string[] = [];
   const trigLabel = (t: string) => custom?.triggers?.[t]?.label || TRIGGER_TYPES[t]?.label;
-  keys.forEach((k) => { const d = days[k]; if (!d || !d.food) return; const trigs = d.food.triggers || {}; const tlist = Object.keys(trigs).filter((t) => trigs[t] > 0 && trigLabel(t)).map((t) => `${trigLabel(t)}${trigs[t] > 1 ? ` x${trigs[t]}` : ''}`); if (tlist.length) lines.push(`[${k}] Triggers: ${tlist.join(', ')}`); (d.food.triggerLogs || []).forEach((l) => { const names = l.types.map(trigLabel).filter(Boolean); if (names.length && (l.time || l.note)) lines.push(`${stamp(k, l.time)} Logged together: ${names.join(', ')}${l.note ? ' | ' + l.note : ''}`); }); const water = d.food.water; if (water > 0) lines.push(`[${k}] Water: ${fmtWater(water)}`); });
+  keys.forEach((k) => { const d = days[k]; if (!d || !d.food) return; const trigs = d.food.triggers || {}; const tlist = Object.keys(trigs).filter((t) => trigs[t] > 0 && trigLabel(t)).map((t) => `${trigLabel(t)}${trigs[t] > 1 ? ` x${trigs[t]}` : ''}`); if (tlist.length) lines.push(`[${k}] Triggers: ${tlist.join(', ')}`); (d.food.triggerLogs || []).forEach((l) => { const names = l.types.map(trigLabel).filter(Boolean); if (names.length && (l.time || l.note)) lines.push(`${stamp(k, l.time)} Logged together: ${names.join(', ')}${l.note ? ' | ' + l.note : ''}`); }); const water = d.food.water; if (water > 0) lines.push(`[${k}] Water: ${fmtWater(water)}`); const salt = d.food.salt || 0; if (salt > 0) lines.push(`[${k}] Salt: ${fmtSalt(salt)} (salt, not sodium)`); });
   return orNone(lines);
 }
 const secMeds = (days: DaysMap, keys: string[], supplements: boolean, custom?: CustomTypes) => orNone(eachEntry(days, keys, (d, k) => (d.meds || []).filter((m) => (supplements ? !MED_KEYS.has(m.type) : MED_KEYS.has(m.type))).map((m) => { const label = custom?.meds?.[m.type]?.label || MED_TYPES[m.type]?.label || m.type; const bits: string[] = []; if (m.amount) bits.push(String(m.amount)); if (m.note) bits.push(m.note); return `${stamp(k, m.time as string)} ${label}${bits.length ? ' | ' + bits.join(' | ') : ''}`; })));
@@ -324,7 +324,7 @@ export function makeSectionRenderer(state: AppState, ctx: ScoreContext) {
     rhr: ['RESTING HEART RATE', (k) => secRHR(days, k)],
     sleep: ['SLEEP DATA', (k) => secSleep(days, k)],
     activities: ['ACTIVITIES', (k) => secActivities(days, k, custom)],
-    triggers: ['TRIGGERS & HYDRATION', (k) => secTriggers(days, k, custom)],
+    triggers: ['TRIGGERS, HYDRATION & SALT', (k) => secTriggers(days, k, custom)],
     meds: ['MEDICATIONS TAKEN', (k) => secMeds(days, k, false, custom)],
     supplements: ['SUPPLEMENTS TAKEN', (k) => secMeds(days, k, true, custom)],
     symptoms: ['SYMPTOMS NOTED', (k) => secSymptoms(days, k, custom)],
@@ -347,19 +347,24 @@ export function makeSectionRenderer(state: AppState, ctx: ScoreContext) {
   }).filter(Boolean).join('\n\n');
 }
 
-export function universalHeader(state: AppState, rangeText: string): string {
+export function universalHeader(state: AppState, rangeText: string, ownStructure = false): string {
   return `You are analyzing autonomic and recovery health data logged by a person using Autonomic (autonomic.care), a personal health-tracking app for autonomic recovery. Base every observation on the data provided below. Do not assume a diagnosis, age, sex, or medical history that is not present in the data.
 
 Approach this analysis as an honest friend examining the data carefully - direct and accurate without unnecessary softening or cruelty.
 
 REQUIREMENTS: Be concise, accurate, honest, specific (use actual numbers), research-grounded, and careful with recommendations (note doctor consultation for medications, therapeutic-dose supplements, or major protocol changes). Do not use em dashes anywhere in your response; use commas, colons, parentheses, or separate sentences instead.
 
-STRUCTURE YOUR RESPONSE: Analysis; Trends Identified; Recovery Position; Projections; Recommendations; Citations.
+${ownStructure ? 'STRUCTURE YOUR RESPONSE: follow the steps and headings in the instructions at the end, which replace the usual analysis structure.' : 'STRUCTURE YOUR RESPONSE: Analysis; Trends Identified; Recovery Position; Projections; Recommendations; Citations.'}
 ${profileBlock(state.profile)}
 PERIOD ANALYZED: ${rangeText}`;
 }
 
-export interface ReportCard { id: string; icon: string; title: string; desc: string; sections: string[]; focus: string; context?: string; instructions?: string }
+export interface ReportCard {
+  id: string; icon: string; title: string; desc: string; sections: string[]; focus: string; context?: string; instructions?: string;
+  /** The instructions carry their own steps and headings, so the header's
+   *  standard "Analysis; Trends; ..." structure is left out rather than fought. */
+  ownStructure?: boolean;
+}
 
 export const REPORT_CARDS: ReportCard[] = [
   { id: 'overall', icon: 'chart', title: 'Overall Health Report', desc: 'One complete report covering every tracked area, with trends and recommendations.', sections: ['hrv', 'bp', 'rhr', 'sleep', 'activities', 'triggers', 'meds', 'supplements', 'symptoms', 'digestion', 'orthostatic', 'pacing', 'cycle', 'scores', 'cleanDays'], focus: 'Provide a comprehensive, well-structured analysis covering every tracked area of health for this period and how they interact.', instructions: 'Produce one well-organized report that addresses each of these areas as its own clearly labeled section, in this order: (1) HRV and autonomic function; (2) Recovery trajectory and realistic timeline; (3) Triggers and setbacks; (4) Sleep and its next-day impact; (5) Cardiovascular function (BP, resting HR, orthostatic response); (6) POTS and orthostatic patterns; (7) MCAS and histamine patterns; (8) Crash patterns and how to prevent them, including how the pacing budget and the measured daily load behaved in the days before each one; (9) Best days and what made them work; (10) Long COVID recovery position versus research benchmarks; (11) How the menstrual cycle moves these numbers, only if cycle data is present. For each area, use the actual numbers, note the trend, and give specific recommendations. Skip any area that has no supporting data rather than speculating. Close with an integrated summary of what is working, what is not, and the top priorities.' },
@@ -376,6 +381,66 @@ export const REPORT_CARDS: ReportCard[] = [
   { id: 'doctor', icon: 'clipboard', title: 'Medical Summary For Doctor', desc: 'A print-ready clinical document (PDF) with your data in tables, ready to share with your doctor.', sections: ['hrv', 'bp', 'rhr', 'sleep', 'symptoms', 'digestion', 'orthostatic', 'meds', 'supplements', 'pacing', 'scores'], focus: 'Generate a structured medical summary suitable for sharing with providers.', instructions: 'Summarize recent metrics/trends, persisting symptoms, and notable concerns from the data, plus questions for a physician. Professional tone; do not assert diagnoses not present in the data.' },
 ];
 
+/**
+ * The three AI reports that write something a person USES rather than an
+ * analysis they read: a script for an appointment, a look back at what led up
+ * to each crash, and a plain statement of what the illness costs them day to
+ * day. Offered beside the original three in the AI report list (Insights sheet
+ * and Report tab), built through `buildPrompt` like every other card.
+ *
+ * What they deliberately do NOT do is the Insights tab's job: none of them asks
+ * the AI to find what is linked to what, because the on-device engine answers
+ * that with corrections an AI reading raw rows will not apply.
+ */
+export const APPOINTMENT_CARD: ReportCard = {
+  ownStructure: true,
+  id: 'appointment', icon: 'stethoscope', title: 'Prepare For My Appointment', desc: 'Questions to ask, what to lead with, and which kind of doctor may help.',
+  sections: ['scores', 'hrv', 'bp', 'rhr', 'orthostatic', 'sleep', 'symptoms', 'triggers', 'digestion', 'meds', 'supplements', 'pacing', 'cycle'],
+  focus: 'Help this person prepare for an upcoming medical appointment so they leave having said what matters and asked what they needed to.',
+  instructions: `Start by asking me two short questions and wait for my answers before writing anything else: (1) what kind of doctor or clinician I am seeing (for example primary care, cardiology, neurology, an autonomic or POTS clinic, allergy and immunology, gastroenterology, sleep medicine, rheumatology, or I do not know yet), and (2) what I most want out of this visit.
+
+If I do not know which kind of doctor to see, suggest the one to three specialties whose territory my logged data most clearly falls into, and say which numbers or patterns point there (for example a sustained heart rate rise on standing points toward cardiology, electrophysiology or an autonomic clinic; flushing, hives and food or heat reactions toward allergy and immunology; persistent gut symptoms toward gastroenterology; disrupted sleep toward sleep medicine). Present this as "worth asking your primary care doctor about a referral to", never as a diagnosis, and say plainly that a primary care doctor is a reasonable first stop when unsure.
+
+Then produce, tailored to that doctor:
+1. OPENING STATEMENT: three or four sentences I can say in the first minute, covering what is happening, for how long, and what has changed, using my real numbers.
+2. TOP CONCERNS: my three most important issues in priority order, each with the one or two numbers from my log that show it.
+3. QUESTIONS TO ASK: eight to twelve specific questions grounded in my data, including questions about tests that might be appropriate for this specialty. Phrase them as my questions, not as instructions to the doctor.
+4. NUMBERS TO HAVE READY: a short table of the measurements this kind of doctor is most likely to ask about (for example stand test results, blood pressure, resting heart rate, medication names and doses), with dates.
+5. WHAT TO BRING: a short checklist.
+Keep the whole thing short enough to read in the waiting room. Do not suggest starting, stopping or changing any medication or supplement; if one seems relevant, turn it into a question for the doctor.`,
+};
+
+export const CRASH_CARD: ReportCard = {
+  ownStructure: true,
+  id: 'crashReview', icon: 'trendDown', title: 'Crash Analysis', desc: 'What the days before each crash had in common.',
+  sections: ['scores', 'hrv', 'rhr', 'sleep', 'activities', 'pacing', 'triggers', 'symptoms', 'orthostatic', 'cycle'],
+  focus: 'Look back at each crash (a stretch of clearly worse days, by score, symptoms or both) and describe what the days leading up to it held.',
+  context: 'Post-exertional malaise (PEM) commonly arrives 24 to 72 hours after the exertion that caused it, sometimes later. The day before a crash is often NOT where its cause sits.',
+  instructions: `1. CRASHES FOUND: list each crash you can identify in the data with its dates, how deep it went (scores, symptoms) and how long recovery took. If none are clear, say so and stop.
+2. THE LEAD-UP: for each crash, describe the three to five days BEFORE it began: activity and pacing spend against the budget, sleep, triggers, symptoms, HRV and resting heart rate, and cycle phase when present. Look first at 24 to 72 hours before onset, not only the day before.
+3. WHAT THEY SHARE: describe anything that recurs across several lead-ups, saying how many of the crashes it appears before. With fewer than three crashes, say that this is too few to call a pattern.
+4. EARLY WARNING SIGNS: any measurement that moved before the person felt the crash (for example HRV falling or resting heart rate rising a day or two early).
+5. WHAT TO TRY: two to four practical pacing suggestions that follow from what the data shows, framed as things to try and watch, not as rules.
+Describe what happened before each crash; do not claim any one thing caused it. Where the data is thin, say so.`,
+};
+
+export const IMPACT_CARD: ReportCard = {
+  ownStructure: true,
+  id: 'impact', icon: 'user', title: 'Impact Statement', desc: 'What daily life costs, in writing, for work, school or a disability application.',
+  sections: ['scores', 'symptoms', 'activities', 'pacing', 'sleep', 'orthostatic', 'rhr', 'meds', 'cycle'],
+  focus: 'Write a factual statement of how this person\'s health affects their daily functioning, built only from what they logged.',
+  instructions: `Start by asking me who the statement is for (an employer or workplace adjustment request, a school or university, a disability or insurance application, a doctor writing a supporting letter, or something else) and wait for my answer, then write it for that reader.
+
+Write in the first person, in plain language, under these headings:
+1. MY CONDITION IN BRIEF: one short paragraph. Name a diagnosis only if it appears in my notes; otherwise describe the symptoms.
+2. HOW OFTEN I AM AFFECTED: counts from the log, such as how many days in the period were bad, how many days each main symptom was logged, and how often I crashed and how long recovery took.
+3. WHAT I CAN AND CANNOT DO: what a typical day allows, using the pacing budget and measured activity (for example how many minutes of effort a day I can usually manage, and what happens after I exceed it), and how standing, sleep and symptoms limit me.
+4. HOW IT VARIES: how unpredictable good and bad days are, since that matters as much as the average.
+5. WHAT HELPS: adjustments that would let me do more, grounded in the patterns above (for example rest breaks, seated work, flexible hours, remote work).
+6. ABOUT THIS DATA: one sentence that this is self-tracked with consumer devices over the stated period.
+Use only what is in the data. Never exaggerate, never minimize, never invent a limitation that was not logged, and give the actual numbers so a reader can check them. No medical advice.`,
+};
+
 /** Every data section, in a stable order — used by the "Data export only" item. */
 const ALL_SECTION_KEYS = ['scores', 'hrv', 'bp', 'rhr', 'sleep', 'orthostatic', 'activities', 'triggers', 'meds', 'supplements', 'symptoms', 'digestion', 'pacing', 'cycle', 'cleanDays', 'notes'];
 
@@ -384,7 +449,7 @@ const ALL_SECTION_KEYS = ['scores', 'hrv', 'bp', 'rhr', 'sleep', 'orthostatic', 
 /** Metrics summarised per month, in the order they appear on the line. */
 const ROLLUP_METRICS: TrendMetricId[] = [
   'score', 'rmssd', 'sdnn', 'restingHr', 'sys', 'dia', 'sleepDuration', 'sleepingHr', 'waterIntake',
-  'bmCount', 'stoolForm',
+  'saltIntake', 'bmCount', 'stoolForm',
 ];
 /** Metrics whose month value is a TOTAL rather than a median. */
 const ROLLUP_TOTALS: TrendMetricId[] = ['symptomLoad', 'cleanDays'];
@@ -1033,7 +1098,7 @@ ${renderBody(state, ctx, keys, sections, range)}`;
 export function buildPrompt(state: AppState, ctx: ScoreContext, cards: ReportCard[], range: ReportRange, currentKey: string): string {
   const { keys: allKeys, rangeText } = reportDateRange(range, currentKey, state.days);
   const keys = allKeys.filter((k) => state.days[k]).sort();
-  const header = universalHeader(state, rangeText);
+  const header = universalHeader(state, rangeText, cards.length === 1 && !!cards[0].ownStructure);
   const sparse = hasAnyData(state.days, keys) && entryCount(state.days, keys) < 4 ? '\n\nNOTE: Limited data available for this period, analysis may be less comprehensive.\n' : '';
   if (cards.length === 1) {
     const card = cards[0];

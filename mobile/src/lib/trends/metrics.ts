@@ -20,7 +20,7 @@ import { orthoMaxDelta, totalPower, type ScoreContext } from '../scoring';
 import { DEFAULT_PROTOCOL, WORST_DAY_KEY, dayCleanliness, scoreCat, scoreSet, sleepHours, type DaysMap } from '../scoring/day';
 import { isTrustedReading } from '../hrvQuality';
 import { dayBristol, movementCount } from '../digestion';
-import { fmtWater, waterNum, waterUnit } from '../units';
+import { SALT_UNIT, fmtSalt, fmtWater, saltNum, waterNum, waterUnit } from '../units';
 
 export type TrendMetricId =
   // The six the Journal's Trend card walks (TREND_PRIORITY).
@@ -32,7 +32,7 @@ export type TrendMetricId =
   // index) stay off the screen: they are deliberately absent.
   | 'sdnn' | 'pnn50' | 'totalPower' | 'lfPeak'
   | 'sys' | 'dia' | 'sleepingHr'
-  | 'symptomLoad' | 'bmCount' | 'stoolForm' | 'waterIntake' | 'cleanDays' | 'orthoDelta';
+  | 'symptomLoad' | 'bmCount' | 'stoolForm' | 'waterIntake' | 'saltIntake' | 'cleanDays' | 'orthoDelta';
 
 /**
  * How a window's per-day values collapse to one number.
@@ -572,6 +572,27 @@ export const TREND_METRICS: Record<TrendMetricId, TrendMetricDef> = {
     fmt: (v) => `${waterNum(v, undefined, 1)}`,
   },
 
+  saltIntake: {
+    id: 'saltIntake',
+    // Water's twin, for the same reasons: a BEHAVIOUR rather than a response,
+    // so it is never a correlation outcome (../insights/correlate), and only a
+    // day the user actually logged salt says anything.
+    label: 'Salt intake',
+    subject: 'Your salt intake is',
+    // Milligrams of salt in every unit system, so there is no getter here.
+    unit: SALT_UNIT,
+    countNoun: 'logged days',
+    better: 'up',
+    aggregate: 'median',
+    // One shaker in the drawer: anything smaller is a pinch.
+    minDelta: 500,
+    deltaKind: 'absolute',
+    minPoints: 8,
+    value: (d) => { const s = d && d.food ? num(d.food.salt) : null; return s != null && s > 0 ? s : null; },
+    phrase: (delta) => `${dir(delta, 'up', 'down')} ${fmtSalt(Math.abs(delta))}`,
+    fmt: (v) => saltNum(v),
+  },
+
   cleanDays: {
     id: 'cleanDays',
     label: 'Clean days',
@@ -643,7 +664,7 @@ export const INSIGHT_OUTCOMES: TrendMetricId[] = [
   'score', 'badDays', 'rmssd', 'sdnn', 'pnn50', 'totalPower', 'lfPeak',
   'restingHr', 'sleepingHr', 'sys', 'dia',
   'sleepDuration', 'sleepConsistency', 'symptomLoad', 'bmCount', 'stoolForm', 'waterIntake',
-  'cleanDays', 'orthoDelta',
+  'saltIntake', 'cleanDays', 'orthoDelta',
 ];
 
 /**
@@ -659,7 +680,7 @@ export const INSIGHT_OUTCOMES: TrendMetricId[] = [
 export const WATCH_PRIORITY: TrendMetricId[] = [
   'score', 'badDays', 'rmssd', 'sdnn', 'restingHr', 'sleepDuration',
   'sleepConsistency', 'sleepingHr', 'symptomLoad', 'cleanDays', 'waterIntake',
-  'sys', 'dia', 'bmCount', 'stoolForm',
+  'saltIntake', 'sys', 'dia', 'bmCount', 'stoolForm',
 ];
 
 /**
@@ -690,6 +711,7 @@ export const OUTCOME_FAMILY: Record<TrendMetricId, string> = {
   bmCount: 'digestion',
   stoolForm: 'digestion',
   waterIntake: 'hydration',
+  saltIntake: 'salt',
 };
 
 /**

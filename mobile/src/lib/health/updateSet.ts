@@ -90,8 +90,8 @@ export interface UpdateSymptom {
   time: string;
   title: string;
   sub: string;
-  /** '' | 'Mild' | 'Moderate' | 'Severe' — rides the entry's note, since the
-   *  journal's built-in symptoms carry no severity field (./updates). */
+  /** '' | 'Mild' | 'Moderate' | 'Severe' — filed as the entry's own
+   *  severity field (./updates). */
   severity: string;
 }
 

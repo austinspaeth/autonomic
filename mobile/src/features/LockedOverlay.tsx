@@ -33,7 +33,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Icon } from '../components/Icon';
 import { Button } from '../components/ui';
 import { usePalette } from '../theme';
-import { MONTHLY_SKU, YEARLY_SKU, priceOf, useIap } from '../store/iap';
+import { monthlySku, yearlySku, priceOf, useIap } from '../store/iap';
 import { useContentInsets, usePillAnchor } from '../store/fold';
 
 const ENTER_SPRING = { damping: 23, stiffness: 200, mass: 0.9 } as const;
@@ -87,8 +87,10 @@ export function LockedOverlay({ visible, top, revealTop = 0, title, body, onUpgr
   }));
 
   if (!alive) return null;
-  const mPrice = priceOf(products.find((s) => s.productId === MONTHLY_SKU), MONTHLY_SKU);
-  const yPrice = priceOf(products.find((s) => s.productId === YEARLY_SKU), YEARLY_SKU);
+  const mSku = monthlySku();
+  const ySku = yearlySku();
+  const mPrice = priceOf(products.find((s) => s.productId === mSku), mSku);
+  const yPrice = priceOf(products.find((s) => s.productId === ySku), ySku);
 
   return (
     /* Above every floating pill in the host's footer. Mounting order alone is

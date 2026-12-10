@@ -174,6 +174,9 @@ function cleanFood(v: unknown): FoodRecord {
   }
   return {
     water: num(f.water),
+    // Salt is optional on the record (older journals and exports never carry
+    // it), so a day with none logged keeps no key at all.
+    ...(num(f.salt) > 0 ? { salt: Math.round(num(f.salt)) } : null),
     calories: num(f.calories),
     triggers,
     ...(triggerLogs.length ? { triggerLogs } : null),
@@ -310,6 +313,17 @@ function cleanProtocol(v: unknown): Protocol | undefined {
     listSection(v.triggers) && listSection(v.meds) && listSection(v.activities) &&
     numSection(v.water, 'liters') && numSection(v.sleep, 'hours')
   ) {
+    // Salt arrived later and is OPTIONAL: a protocol saved before it has none
+    // and `resolveProtocol` fills the default. A malformed salt section drops
+    // only itself, never the rest of somebody's protocol.
+    const salt = v.salt;
+    const saltOk = isPlainObject(salt) && typeof salt.enabled === 'boolean'
+      && typeof salt.mg === 'number' && isFinite(salt.mg) && salt.mg > 0;
+    if (salt !== undefined && !saltOk) {
+      const rest = { ...v };
+      delete rest.salt;
+      return rest as unknown as Protocol;
+    }
     return v as unknown as Protocol;
   }
   return undefined;
@@ -459,6 +473,7 @@ export function migrate(s: unknown): AppState {
     version: SCHEMA_VERSION,
     settings,
     profile: {
+      ...(str(profile.name).trim() ? { name: str(profile.name).trim().slice(0, 80) } : {}),
       sex: str(profile.sex),
       birthday: str(profile.birthday),
       weight: str(profile.weight),

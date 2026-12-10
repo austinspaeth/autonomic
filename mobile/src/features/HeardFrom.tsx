@@ -42,10 +42,12 @@ const ANSWERS: { key: HeardFromAnswer; label: string }[] = [
   { key: 'store', label: Platform.OS === 'android' ? 'Google Play' : 'App Store' },
   { key: 'google', label: 'Google Search' },
   { key: 'tiktok', label: 'TikTok' },
+  { key: 'instagram', label: 'Instagram' },
+  { key: 'reddit', label: 'Reddit' },
   { key: 'doctor', label: 'Doctor or Clinic' },
   { key: 'friend', label: 'From a Friend' },
 ];
-const ROWS = [ANSWERS.slice(0, 2), ANSWERS.slice(2, 4), ANSWERS.slice(4, 6)];
+const ROWS = [ANSWERS.slice(0, 2), ANSWERS.slice(2, 4), ANSWERS.slice(4, 6), ANSWERS.slice(6, 8)];
 
 function HeardFromCard({ close }: { close: () => void }) {
   const p = usePalette();

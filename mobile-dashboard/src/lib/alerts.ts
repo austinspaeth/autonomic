@@ -69,7 +69,7 @@ const ROUTES: PingKind[] = ['open', 'sub', 'rst', 'lap', 'act', 'hrv'];
 
 const STORE: Record<string, string> = { I: 'iOS', A: 'Android', U: 'unknown store' };
 const SENSOR: Record<string, string> = { W: 'Apple Watch', B: 'chest strap', F: 'phone camera', G: 'Garmin watch' };
-const PLAN: Record<string, string> = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Founder year' };
+const PLAN: Record<string, string> = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Sale year' };
 export const TIER: Record<string, string> = { F: 'Free', T: 'Trial', P: 'Pro' };
 export const SENSOR_CHIP: Record<string, string> = { W: 'Apple Watch', B: 'Chest strap', F: 'Phone camera', G: 'Garmin watch' };
 export const PLAN_CHIP = PLAN;

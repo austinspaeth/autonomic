@@ -342,6 +342,7 @@ describe('day scoring', () => {
       triggers: { enabled: false, types: [] },
       hrv: { enabled: false },
       water: { enabled: true, liters: 1 },
+      salt: { enabled: false, mg: 5000 },
       meds: { enabled: false, types: [] },
       activities: { enabled: true, types: ['walk'] },
       sleep: { enabled: false, hours: 7 },

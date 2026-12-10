@@ -19,7 +19,7 @@ import {
   makeAgg, type Bucket, type BucketView, type ScoreContext,
 } from './buckets';
 import type { Series, Zone } from '../../components/charts';
-import { fmtWater, getUnits, waterNum } from '../units';
+import { fmtSalt, fmtWater, getUnits, saltNum, waterNum } from '../units';
 
 export interface Chart { label: string; series: Series[]; zones?: Zone[] | null; target?: { from: number; to: number; color: string }; integer?: boolean; legend?: [string, string][]; dumbbell?: { sys: (number | null)[]; dia: (number | null)[] };
   /** Hide the chart's own readout and instead drive the card's first stat:
@@ -518,6 +518,8 @@ export function buildCategories(days: DaysMap, mode: Mode, ctx: ScoreContext, cu
 
   const triggers = (): AnalysisCard[] => {
     const water = acAgg(buckets, (d) => (d.food && +d.food.water > 0 ? +d.food.water : null));
+    // A day with no salt logged is unknown, never a salt-free day.
+    const salt = acAgg(buckets, (d) => (d.food && +(d.food.salt || 0) > 0 ? +(d.food.salt as number) : null));
     const trig: Record<string, number> = {};
     // Per-bucket counts per trigger, for the chart above the bars: totals by
     // default, one trigger's own counts while its row is selected.
@@ -530,7 +532,7 @@ export function buildCategories(days: DaysMap, mode: Mode, ctx: ScoreContext, cu
       byKey[k][bi] = (byKey[k][bi] || 0) + f.triggers[k];
     }); }));
     const trigRows = Object.entries(trig).map(([k, c]) => ({ key: k, name: trigLabel(k)!, count: c })).sort((a, b) => b.count - a.count);
-    if (!acPresent(water).length && !trigRows.length) return [];
+    if (!acPresent(water).length && !acPresent(salt).length && !trigRows.length) return [];
     const cards: AnalysisCard[] = [];
     if (trigRows.length) cards.push({
       title: 'Triggers',
@@ -559,6 +561,21 @@ export function buildCategories(days: DaysMap, mode: Mode, ctx: ScoreContext, cu
       },
       charts: [{ label: '', series: [series(waterShown, '#38bdf8')], integer: !metricWater, selectStat: true }],
       stats: [{ label: 'Water', value: waterCur, sub: metricWater ? 'litres' : 'oz', when: bucketWhen(mode, buckets[waterLi]) }],
+    });
+    // Salt, Hydration's twin: milligrams of salt in every unit system, drawn in
+    // the white the Journal's salt card uses.
+    const saltLi = acLatestIdx(salt);
+    const saltCur = saltLi >= 0 && salt[saltLi] != null ? saltNum(salt[saltLi]!) : null;
+    if (acPresent(salt).length) cards.push({
+      title: 'Salt', sub: range,
+      desc: 'Daily salt intake over the range.',
+      help: {
+        what: `Milligrams of salt (not sodium) logged per day across the range. For orthostatic conditions, doctors commonly suggest somewhere between ${fmtSalt(3000)} and ${fmtSalt(10000)} of salt a day, but the right amount is individual. Tap any point to read that day.`,
+        why: 'Salt is what lets fluid stay in your blood vessels, so it is the other half of blood volume. Read it beside Hydration: water without salt passes straight through. Salt is not right for everyone, especially with high blood pressure or kidney problems, so agree a target with your doctor.',
+        learnMore: '/insights/research/science-of-salt-and-fluids-for-pots/',
+      },
+      charts: [{ label: '', series: [series(salt.map((v) => (v == null ? null : Math.round(v))), '#f4f4f6')], integer: true, selectStat: true }],
+      stats: [{ label: 'Salt', value: saltCur, sub: 'mg', when: bucketWhen(mode, buckets[saltLi]) }],
     });
     return cards;
   };
@@ -717,7 +734,7 @@ export function buildCategories(days: DaysMap, mode: Mode, ctx: ScoreContext, cu
     { id: 'sleep', icon: 'moon', title: 'Sleep', desc: 'Duration & timing', buckets: bl, build: () => nonEmpty(sleep()) },
     { id: 'activity', icon: 'bike', title: 'Activity', desc: 'Workouts & exercise', buckets: bl, build: () => nonEmpty(activity()) },
     { id: 'pacing', icon: 'gauge', title: 'Pacing', desc: 'Budget vs what the day cost', buckets: bl, build: () => nonEmpty(pacing()) },
-    { id: 'triggers', icon: 'triangle', title: 'Triggers', desc: 'Triggers & hydration', buckets: bl, build: () => nonEmpty(triggers()) },
+    { id: 'triggers', icon: 'triangle', title: 'Triggers', desc: 'Triggers, hydration & salt', buckets: bl, build: () => nonEmpty(triggers()) },
     { id: 'gut', icon: 'poop', title: 'Digestion', desc: 'Bowel movements & stool form', buckets: bl, build: () => nonEmpty(gut()) },
     { id: 'supps', icon: 'pill', title: 'Meds', desc: 'Meds & supplements', buckets: bl, build: () => nonEmpty(supps()) },
   ];

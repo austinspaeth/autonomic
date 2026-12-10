@@ -228,14 +228,14 @@ export function windowDays(end: string, n: number) {
 
 export const SENSOR: Record<string, string> = { W: 'Apple Watch', B: 'Strap', F: 'Camera', G: 'Garmin', '?': 'Unknown' };
 export const TIER: Record<string, string> = { F: 'Free', T: 'Trial', P: 'Pro', '?': 'Unknown' };
-export const PLAN: Record<string, string> = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Founder', '?': 'Unknown' };
+export const PLAN: Record<string, string> = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Sale year', '?': 'Unknown' };
 /** The door a sale came through: a wall, or one of the two offer cards. */
 export const DOOR: Record<string, string> = {
   R: 'Progress range', I: 'Insights', P: 'POTS', B: 'Pacing', O: 'Outlook AI', M: 'Metric AI', N: 'AI report',
-  S: 'Settings upgrade', ...DOOR_OFFER_LABEL,
+  T: 'Report tab AI', D: 'Doctor PDF', S: 'Settings upgrade', ...DOOR_OFFER_LABEL,
 };
 export const WALL: Record<string, string> = {
   R: 'Progress range', I: 'Insights', P: 'POTS', B: 'Pacing', O: 'Outlook AI', M: 'Metric AI', N: 'AI report',
-  S: 'Settings upgrade', '?': 'Unknown',
+  T: 'Report tab AI', D: 'Doctor PDF', S: 'Settings upgrade', '?': 'Unknown',
 };
 

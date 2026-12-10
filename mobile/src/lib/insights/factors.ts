@@ -27,7 +27,7 @@
  * ../typeCatalog, which imports the store.
  */
 import { ACTIVITY_TYPES, MED_TYPES, SYMPTOM_TYPES, TRIGGER_TYPES } from '../registry';
-import { DEFAULT_PROTOCOL, activityGrade, dayCleanliness, sleepHours, sleepInterruption, waterGoalL, type DaysMap } from '../scoring/day';
+import { DEFAULT_PROTOCOL, activityGrade, dayCleanliness, sleepHours, sleepInterruption, saltGoalMg, waterGoalL, type DaysMap } from '../scoring/day';
 import type { ScoreContext } from '../scoring';
 import type { AppState, DayRecord, TypeDef } from '../types';
 import { lowPressureValue, type PressureMap } from '../pressure';
@@ -535,6 +535,40 @@ function derivedFactors(state: AppState): FactorDef[] {
         return w >= waterGoalL(ctx.protocol) ? 1 : 0;
       },
     },
+    // Salt, encoded the two ways water is. For this population salt is the
+    // other half of blood volume ("fluid only holds where salt allows"), so it
+    // is tested against every real outcome, next-day included. Grouped with
+    // hydration for display; its own `salt` family is what it may never be
+    // tested against, since "salt is linked to salt intake" is arithmetic.
+    {
+      id: 'salt:mg',
+      variantOf: 'salt-load',
+      label: 'Salt eaten',
+      driver: 'Salt intake',
+      group: 'hydration',
+      kind: 'continuous',
+      lags: [0, 1],
+      blocks: ['salt', 'protocol'],
+      // Only days salt was actually recorded: a day with none logged is
+      // overwhelmingly a day nobody counted, not a salt-free day.
+      value: (d) => { const s = d && d.food ? num(d.food.salt) : null; return s != null && s > 0 ? s : null; },
+    },
+    {
+      id: 'salt:goal',
+      subject: 'Days you hit the salt goal',
+      variantOf: 'salt-load',
+      label: 'Hit the salt goal',
+      driver: 'Salt goal met',
+      group: 'hydration',
+      kind: 'binary',
+      lags: [0, 1],
+      blocks: ['salt', 'protocol'],
+      value: (d, _dk, _days, ctx) => {
+        const s = d && d.food ? num(d.food.salt) : null;
+        if (s == null || s <= 0) return null;
+        return s >= saltGoalMg(ctx.protocol) ? 1 : 0;
+      },
+    },
     {
       id: 'activity:any',
       subject: 'Days with any activity',
@@ -658,7 +692,7 @@ function derivedFactors(state: AppState): FactorDef[] {
       // requires hitting the water goal and the sleep target, so pairing it with
       // hydration or sleep restates the protocol as though it were a discovery —
       // and did exactly that, deterministically, in every seed of the noise test.
-      blocks: ['protocol', 'hydration', 'sleep'],
+      blocks: ['protocol', 'hydration', 'salt', 'sleep'],
       value: (d, dk, days, ctx) => {
         const c = dayCleanliness(days, dk, ctx.protocol || DEFAULT_PROTOCOL, ctx.customTypes);
         return c ? (c.clean ? 1 : 0) : null;

@@ -12,9 +12,11 @@ import Reanimated, { Easing, interpolate, useAnimatedStyle, useSharedValue, with
 import { radius, usePalette } from '../theme';
 import { Button, Toggle } from './ui';
 import { keepsFocus } from './tapAway';
+import { Icon } from './Icon';
 import { SheetControls, useSheets } from './Sheet';
 import type { Entry, FieldDef } from '../lib/types';
 import { fieldLabel, isDivider, isNumberField } from '../lib/registry';
+import { SEVERITIES, asSeverity, type Severity } from '../lib/symptomSeverity';
 import { fieldShown, fieldUnit, fmtHeight as fmtHeightIn } from '../lib/units';
 import { dateFromKey, fmtDateFull, fmtTime12, keyOf, nowTime } from '../lib/dates';
 
@@ -35,6 +37,8 @@ export function useFormState(fields: FieldDef[], initial: Entry): [FormState, (k
       if (isDivider(f) || !f.key) return;
       if (f.type === 'check') s[f.key] = !!initial[f.key];
       else if (f.type === 'select') s[f.key] = (initial[f.key] as string) ?? (f.options ? f.options[0] : '');
+      // Optional, so no default: an unanswered severity is unknown, not Mild.
+      else if (f.type === 'severity') s[f.key] = asSeverity(initial[f.key]) ?? '';
       // An optional time (a symptom's end) stays empty until the user sets one;
       // every other time field defaults to now.
       else if (f.type === 'time') s[f.key] = (initial[f.key] as string) || (f.optional ? '' : nowTime());
@@ -222,6 +226,107 @@ export function SelectField({ label, value, options, onChange }: { label: string
           );
         })}
       </View>
+    </View>
+  );
+}
+
+/**
+ * Mild / Moderate / Severe, all optional: tapping the chosen one again clears
+ * it, because "I did not say" is a real answer and must stay reachable.
+ */
+export function SeverityPicker({ value, onChange }: {
+  value: Severity | null; onChange: (v: Severity | null) => void;
+}) {
+  const p = usePalette();
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
+      {SEVERITIES.map((o) => {
+        const active = o === value;
+        return (
+          <Pressable
+            key={o}
+            onPress={() => onChange(active ? null : o)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active }}
+            accessibilityLabel={o}
+            style={{
+              flex: 1, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 10, borderRadius: radius.control,
+              borderWidth: 1, borderColor: active ? p.accent : p.border, backgroundColor: active ? p.accentSoft : p.surface2,
+            }}
+          >
+            <Text style={{ color: active ? p.accent : p.text, fontSize: 15, fontWeight: active ? '700' : '500' }}>{o}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * The severity as a PILL beside a row's title: "Severity ⌄" until answered,
+ * then the grade itself. A tap stacks a small card with the three grades and
+ * a Clear, so the row keeps its width for the symptom's name.
+ */
+export function SeverityPill({ value, onChange, title }: {
+  value: Severity | null; onChange: (v: Severity | null) => void; title: string;
+}) {
+  const p = usePalette();
+  const { openSheet } = useSheets();
+  const open = () => openSheet((c) => (
+    <SeverityCard title={title} value={value} onPick={(v) => { onChange(v); c.close(); }} />
+  ), { fitContent: true });
+  return (
+    <Pressable
+      onPress={open}
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${title} severity, ${value}. Change` : `Set severity for ${title}`}
+      hitSlop={{ top: 8, bottom: 8 }}
+      style={({ pressed }) => ({
+        flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 11, paddingRight: 8, paddingVertical: 6,
+        borderRadius: radius.pill, borderWidth: 1,
+        borderColor: value ? p.accent : p.border, backgroundColor: value ? p.accentSoft : p.surface,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Text style={{ fontSize: 13, fontWeight: value ? '700' : '500', color: value ? p.accent : p.textDim }}>{value ?? 'Severity'}</Text>
+      <Icon name="chevron" size={14} color={value ? p.accent : p.textDim} />
+    </Pressable>
+  );
+}
+
+function SeverityCard({ title, value, onPick }: { title: string; value: Severity | null; onPick: (v: Severity | null) => void }) {
+  const p = usePalette();
+  return (
+    <View>
+      <Text style={{ fontSize: 21, fontWeight: '700', color: p.text, paddingRight: 56 }}>{title}</Text>
+      <Text style={{ fontSize: 13, color: p.textDim, marginTop: 2, marginBottom: 16 }}>How bad was it?</Text>
+      <View style={{ gap: 8 }}>
+        {SEVERITIES.map((o) => {
+          const active = o === value;
+          return (
+            <Pressable
+              key={o}
+              onPress={() => onPick(o)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              style={({ pressed }) => ({
+                flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+                paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.control, borderWidth: 1,
+                borderColor: active ? p.accent : p.border, backgroundColor: active ? p.accentSoft : p.surface2,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Text style={{ fontSize: 16, fontWeight: active ? '700' : '500', color: active ? p.accent : p.text }}>{o}</Text>
+              {active ? <Icon name="check" size={18} color={p.accent} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      {value ? (
+        <Pressable onPress={() => onPick(null)} accessibilityRole="button" style={{ alignSelf: 'center', paddingVertical: 12, marginTop: 6 }}>
+          <Text style={{ fontSize: 14, color: p.textDim, fontWeight: '600' }}>Clear severity</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -494,6 +599,12 @@ export function FieldInputs({ fields, form, set }: { fields: FieldDef[]; form: F
     if (isNumberField(f)) { run.push(f); return; }
     flush();
     if (isDivider(f)) out.push(<View key={`div-${out.length}`} style={{ height: 1, backgroundColor: p.border, marginVertical: 6, marginBottom: 18 }} />);
+    else if (f.type === 'severity') out.push(
+      <View key={f.key} style={{ marginBottom: 14 }}>
+        <FieldLabel>{f.label || 'Severity'}</FieldLabel>
+        <SeverityPicker value={asSeverity(form[f.key!])} onChange={(v) => set(f.key!, v ?? '')} />
+      </View>,
+    );
     else if (f.type === 'select') out.push(<SelectField key={f.key} label={fieldLabel(f)} value={form[f.key!] as string} options={f.options || []} onChange={(v) => set(f.key!, v)} />);
     else if (f.type === 'time') out.push(<TimeField key={f.key} label={f.label || 'Time'} value={form[f.key!] as string} onChange={(v) => set(f.key!, v)} optional={f.optional} />);
     else if (f.type === 'check') out.push(<CheckField key={f.key} label={f.label || ''} value={!!form[f.key!]} onChange={(v) => set(f.key!, v)} />);

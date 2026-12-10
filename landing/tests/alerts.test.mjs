@@ -506,7 +506,7 @@ check('and each sale row carries its plan, not a sensor',
     dPlanned.rows.sales.every((r) => r.slot === '?'),
   JSON.stringify(dPlanned.rows.sales));
 check('the plan names read the way a store order does',
-  AL.planLine(dPlanned.rows.sales) === '1 Yearly · 1 Founder year', AL.planLine(dPlanned.rows.sales));
+  AL.planLine(dPlanned.rows.sales) === '1 Yearly · 1 Sale year', AL.planLine(dPlanned.rows.sales));
 check('two sales differing only in plan are two rows, not one ×2',
   AL.diff(sBase, AL.snapshot({ ...SUB0, sub: [prow(D2, [[D1, 'I', 'Y', 1], [D1, 'I', 'M', 1]])] })).rows.sales.length === 2);
 

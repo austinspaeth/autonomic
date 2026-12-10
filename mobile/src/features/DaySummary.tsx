@@ -424,7 +424,7 @@ export function DaySummary({ dk }: { dk: string }) {
    same two lines, with the noun the tile is actually about on the second one. */
 const WAITING_ROWS = [
   { label: 'Autonomic\nscore', width: '68%' as const, delay: 0 },
-  { label: 'Progress\ncharts', width: '48%' as const, delay: 900 },
+  { label: 'Trend\ncharts', width: '48%' as const, delay: 900 },
   { label: 'Trends &\ncorrelations', width: '80%' as const, delay: 1800 },
 ];
 

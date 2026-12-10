@@ -111,9 +111,14 @@ all of them):
 - [ ] **`annual_founder_first_year` is deleted (or inactive) in App Store
       Connect.** While it exists, every new yearly subscriber gets a discounted
       first year for nothing. See `STORE_SETUP.md` Part 7.
-- [ ] Part 7's `com.autonomic.journal.yearly.founder` exists and is ACTIVE on
-      both stores. It is the product behind BOTH the annual offer card and the
-      founding-member card. Part 6's `com.autonomic.journal.yearly.promo` is no
+- [ ] **Jan 1 2027 prices.** `yearly2027` ($59.99), `monthly2027` ($9.99) and
+      `yearlypromo2027` ($39.99, the annual sale) exist and are ACTIVE on both
+      stores, in the same Apple subscription group as the 2026 products, before
+      midnight US Eastern on Jan 1; the app switches to them on its own then
+      (`PRICING_2027_START_MS`). The description prices below are the 2027 ones:
+      paste them into both consoles on Jan 1, not before.
+- [ ] Part 7's `com.autonomic.journal.yearly.founder` stays ACTIVE on both
+      stores for its grandfathered subscribers (it was the 2026 sale year). Part 6's `com.autonomic.journal.yearly.promo` is no
       longer sold by anything but stays ACTIVE for its existing subscribers.
 - [ ] Neither store has a free-trial intro offer configured. The app's 14-day
       window is local (`TRIAL_DAYS`, `src/lib/tier.ts`).
@@ -371,7 +376,7 @@ WHAT'S FREE, WHAT'S PRO
 
 Free forever: unlimited live HRV captures, cycle tracking, POTS stand tests and episodes, journaling, manual readings, your daily score and outlook, the Apple Watch HR monitor, 14 days of charts and full export.
 
-Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, cycle impact charts, Insights, POTS results and AI doctor reports. It is $7.99/month or $49.99/year, billed to your Apple ID and renewing automatically until cancelled. Cancel anytime in your App Store settings.
+Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, cycle impact charts, Insights, POTS results and AI doctor reports. It is $9.99/month or $59.99/year, billed to your Apple ID and renewing automatically until cancelled. Cancel anytime in your App Store settings.
 
 Terms of Use: https://autonomic.care/terms-of-service/
 Privacy Policy: https://autonomic.care/privacy-policy/
@@ -561,7 +566,7 @@ WHAT'S FREE, WHAT'S PRO
 
 Free forever: unlimited live HRV captures, cycle tracking, POTS stand tests and episodes from a chest strap, journaling, manual readings, your daily Autonomic Score and outlook, 14 days of progress charts, and backup and export.
 
-Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, cycle impact charts, Insights, POTS results and AI doctor reports. It is $7.99 per month or $49.99 per year, billed through Google Play. Subscriptions renew automatically until cancelled; manage or cancel anytime in Google Play > Subscriptions.
+Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, cycle impact charts, Insights, POTS results and AI doctor reports. It is $9.99 per month or $59.99 per year, billed through Google Play. Subscriptions renew automatically until cancelled; manage or cancel anytime in Google Play > Subscriptions.
 
 IMPORTANT: Autonomic is a personal journal and education tool, not a medical device. It does not diagnose or treat any disease. Always discuss protocol or medication changes with your doctor.
 

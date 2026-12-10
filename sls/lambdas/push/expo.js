@@ -41,7 +41,7 @@ const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
 
 const STORE = { I: 'iOS', A: 'Android', U: 'unknown store' };
 const TIER = { F: 'Free', T: 'Trial', P: 'Pro' };
-const PLAN = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Founder year' };
+const PLAN = { Y: 'Yearly', M: 'Monthly', P: 'Promo year', F: 'Sale year' };
 
 /** An Expo push token, and nothing else, may be stored. */
 const isToken = (t) => typeof t === 'string' && /^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{10,200}\]$/.test(t);

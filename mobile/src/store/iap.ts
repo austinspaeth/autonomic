@@ -36,10 +36,9 @@ import { describeError } from '../lib/diagnostics/format';
 import type { PurchaseOutcome } from '../lib/ping';
 import { purchaseEvidence, TAP_WINDOW_MS, type PurchaseEvidence } from '../lib/subscriberPing';
 
-/** Product IDs — identical in App Store Connect and the Play Console. On the
- *  App Store: one subscription group holding both plans. On Google Play: two
- *  subscription products, each with one base plan. The two must be listed
- *  together in fetchProducts.
+/** Product IDs — identical in App Store Connect and the Play Console; the
+ *  price lists are below. On Google Play each is its own subscription product
+ *  with one base plan. All of them are listed together in fetchProducts.
  *
  *  NEITHER STORE CARRIES A FREE-TRIAL INTRO OFFER TODAY. The only free access
  *  is the app's own local window (`TRIAL_DAYS`, src/lib/tier.ts), which needs
@@ -48,67 +47,77 @@ import { purchaseEvidence, TAP_WINDOW_MS, type PurchaseEvidence } from '../lib/s
  *  that came back thin. Nothing hardcodes a trial length: if an offer is ever
  *  configured, `trialDaysOf` reads its real length off the product and the
  *  copy follows on builds already shipped. */
-export const YEARLY_SKU = 'com.autonomic.journal.yearly';
-export const MONTHLY_SKU = 'com.autonomic.journal.monthly';
-/**
- * RETIRED from sale: the half-off year the annual offer card used to sell. The
- * card now sells FOUNDER_YEARLY_SKU, so nothing in the app offers this any
- * more. It stays in PRO_SKUS, and must, so a subscriber already on it is still
- * recognised as Pro and keeps renewing at the price they were promised.
+/* ---------- the price lists ----------
  *
- * What it was: a
- * SEPARATE product rather than a discount on YEARLY_SKU: Apple can only target
- * a price cut on an existing product through server-signed promotional offers,
- * and the app has no signing endpoint. The consequence to remember is that this
- * plan RENEWS at its own price — it is "half off, locked in", not "half off the
- * first year". Same Apple subscription group as the other two, so a user can
- * only ever hold one; its own Play subscription with a `yearly-promo` base plan.
- * Never listed on the paywall, and no longer on any card.
+ * TWO GENERATIONS of products, and every one of them stays in PRO_SKUS for
+ * good: a subscriber is GRANDFATHERED on whatever they bought, keeps renewing
+ * at that price, and must still be recognised as Pro by every later build.
+ * What changes on PRICING_2027_START_MS is only what the app SELLS.
+ *
+ *   2026 (legacy, never sold after the switch)   2027 (sold from Jan 1 2027)
+ *   yearly          $49.99                       yearly2027       $59.99
+ *   monthly          $7.99                       monthly2027       $9.99
+ *   yearly.founder  $35.99  (the annual sale)    yearlypromo2027  $39.99
+ *   yearly.promo    $24.99  -- unchanged, sold by promo codes + the cancel survey
+ *
+ * Same ids on both stores. Each discounted year is a SEPARATE product, not a
+ * discount on the regular year, and so RENEWS at its own price ("locked in",
+ * not "off the first year"): Apple can only target a cut on an existing
+ * product through server-signed offers, and this app has no signing endpoint.
+ * On the App Store every product must sit in ONE subscription group, or a user
+ * could hold two at once.
+ *
+ * Call sites never name a generation: they ask `yearlySku()`, `monthlySku()`
+ * or `saleSku()`, which answer from the clock at the moment of asking, so a
+ * build shipped in December flips on its own at midnight and a session left
+ * open across it does not go on selling a product that has been withdrawn.
+ * Anything that READS an active subscription asks `isMonthlySku` rather than
+ * comparing against one id. */
+export const LEGACY_YEARLY_SKU = 'com.autonomic.journal.yearly';
+export const LEGACY_MONTHLY_SKU = 'com.autonomic.journal.monthly';
+/** The 2026 discounted year, once the "founding member" year. Grandfathered. */
+export const LEGACY_SALE_YEARLY_SKU = 'com.autonomic.journal.yearly.founder';
+/**
+ * The $24.99 year. Not on the paywall and not on any card: its only doors are
+ * a `promo` access code (AccessCode) and the cancel survey's "Too expensive"
+ * answer. Unchanged by the 2027 prices.
  */
 export const PROMO_YEARLY_SKU = 'com.autonomic.journal.yearly.promo';
-/**
- * The founding-member year (src/lib/upsell/founder), Play base plan
- * `yearly-founder`. The ONE discounted year the app sells, and it renews at
- * its own price.
- *
- * Two cards sell it at two moments: the founder card INSIDE the install trial,
- * to someone who has logged five days and is still deciding, and the annual
- * card at the far milestones (50/90/365 days), to someone whose access lapsed.
- * The annual card used to sell a deeper cut of its own (PROMO_YEARLY_SKU); it
- * no longer does, so the discount a user is offered does not depend on how
- * long they held out.
- *
- * Never listed on the paywall: those two cards are its only doors. It is in
- * PRO_SKUS so `fetchProducts` returns its localized price and a subscriber on
- * it is recognised as Pro.
- */
-export const FOUNDER_YEARLY_SKU = 'com.autonomic.journal.yearly.founder';
-export const PRO_SKUS = [YEARLY_SKU, MONTHLY_SKU, PROMO_YEARLY_SKU, FOUNDER_YEARLY_SKU];
 
+export const YEARLY_2027_SKU = 'com.autonomic.journal.yearly2027';
+export const MONTHLY_2027_SKU = 'com.autonomic.journal.monthly2027';
 /**
- * The founding-member card's product — its own year, `FOUNDER_YEARLY_SKU`.
- *
- * A separate SKU rather than a discount on YEARLY_SKU, and that is a deliberate
- * retreat from an iOS introductory offer. An introductory offer belongs to the
- * PRODUCT, not to the card: every StoreKit-eligible user would have been given
- * the same first year from the ordinary paywall, so the card could prompt but
- * never hold something back. Apple has no mechanism that targets a
- * never-subscribed user — promotional and win-back offers are for current or
- * lapsed subscribers, and both need a server-signed key this app has no
- * endpoint for. A separate SKU is the only exclusive discount there is.
- *
- * The trade is that a separate SKU RENEWS at its own price rather than
- * reverting to $49.99, so this is a permanently discounted year rather than a
- * discounted first one. The card's copy says so, and `FounderOffer` derives
- * every number from the two prices the store actually returned.
+ * The annual sale year. Sold by the three offer cards (the in-trial card, the
+ * 50/90/365-day annual card and the holiday card), never by the paywall.
  */
-export const FOUNDER_SKU = FOUNDER_YEARLY_SKU;
+export const SALE_YEARLY_2027_SKU = 'com.autonomic.journal.yearlypromo2027';
+
+/** Midnight US Eastern, Jan 1 2027: when the app starts selling the 2027
+ *  products. Written with an explicit offset so it is one global instant. */
+export const PRICING_2027_START_MS = Date.parse('2027-01-01T00:00:00-05:00');
+const on2027 = (now = Date.now()) => now >= PRICING_2027_START_MS;
+
+/** The regular yearly plan the app sells right now. */
+export const yearlySku = (now?: number) => (on2027(now) ? YEARLY_2027_SKU : LEGACY_YEARLY_SKU);
+/** The monthly plan the app sells right now. */
+export const monthlySku = (now?: number) => (on2027(now) ? MONTHLY_2027_SKU : LEGACY_MONTHLY_SKU);
+/** The annual sale year the offer cards sell right now. */
+export const saleSku = (now?: number) => (on2027(now) ? SALE_YEARLY_2027_SKU : LEGACY_SALE_YEARLY_SKU);
+
+/** Is this product billed monthly? Either generation. */
+export const isMonthlySku = (sku?: string | null) => sku === LEGACY_MONTHLY_SKU || sku === MONTHLY_2027_SKU;
+
+export const PRO_SKUS = [
+  YEARLY_2027_SKU, MONTHLY_2027_SKU, SALE_YEARLY_2027_SKU,
+  LEGACY_YEARLY_SKU, LEGACY_MONTHLY_SKU, PROMO_YEARLY_SKU, LEGACY_SALE_YEARLY_SKU,
+];
 const isProSku = (id?: string) => !!id && PRO_SKUS.includes(id);
 
 /** Fallback prices shown before the store returns the localized ones. */
 export const FALLBACK_PRICE: Record<string, string> = {
-  [YEARLY_SKU]: '$49.99', [MONTHLY_SKU]: '$7.99', [PROMO_YEARLY_SKU]: '$24.99',
-  [FOUNDER_YEARLY_SKU]: '$35.99',
+  [YEARLY_2027_SKU]: '$59.99', [MONTHLY_2027_SKU]: '$9.99', [SALE_YEARLY_2027_SKU]: '$39.99',
+  [LEGACY_YEARLY_SKU]: '$49.99', [LEGACY_MONTHLY_SKU]: '$7.99', [PROMO_YEARLY_SKU]: '$24.99',
+  [LEGACY_SALE_YEARLY_SKU]: '$35.99',
 };
 
 /** User-facing store name for UI copy. */
@@ -961,7 +970,7 @@ const outcomeOf = (e: unknown): PurchaseOutcome => (PENDING_CODES.has(codeOf(e))
 /** Start the subscribe/free-trial flow for a specific plan. Success arrives via
  *  the listener. Defaults to yearly. Resolves true when the store flow was
  *  handed off; false when it couldn't start (and `state.error` says why). */
-export async function subscribe(sku: string = YEARLY_SKU, origin?: PurchaseOrigin): Promise<boolean> {
+export async function subscribe(sku: string = yearlySku(), origin?: PurchaseOrigin): Promise<boolean> {
   if (state.purchasing) return false;
   const tappedAt = Date.now();
   attempt = { sku, origin, tappedAt };
@@ -1060,7 +1069,7 @@ export async function restore(): Promise<boolean> {
 /** Deep-link to the store's Manage-Subscriptions screen (cancel / change plan). */
 export async function manageSubscription() {
   try {
-    await deepLinkToSubscriptions({ skuAndroid: state.activeSku ?? YEARLY_SKU, packageNameAndroid: ANDROID_PACKAGE });
+    await deepLinkToSubscriptions({ skuAndroid: state.activeSku ?? yearlySku(), packageNameAndroid: ANDROID_PACKAGE });
   } catch { /* best effort */ }
 }
 

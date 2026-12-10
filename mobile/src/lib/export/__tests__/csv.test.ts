@@ -260,6 +260,18 @@ describe('daily summary', () => {
     const g = daily();
     expect(g.at(1, 'Symptom: Fatigue (count)')).toBe('2');
     expect(g.at(1, 'Symptom: Twitching (severity)')).toBe('Severe');   // worst of the day
+    // Nobody graded the fatigue, so there is no severity column for it at all.
+    expect(g.has('Symptom: Fatigue (worst severity)')).toBe(false);
+  });
+
+  it('gives a graded symptom a worst-severity column beside its count, unknown left empty', () => {
+    const st = fixture();
+    const fat = st.days[DK2].symptoms.filter((e) => e.type === 'fatigue');
+    fat[0].severity = 'Moderate';
+    fat[1].severity = 'Mild';
+    const g = grid(buildDailyCsv(st, ctx, DK2, DK2, 'imperial'));
+    expect(g.at(0, 'Symptom: Fatigue (count)')).toBe('2');
+    expect(g.at(0, 'Symptom: Fatigue (worst severity)')).toBe('Moderate');
   });
 
   it('totals a med dose under the user own spelling', () => {

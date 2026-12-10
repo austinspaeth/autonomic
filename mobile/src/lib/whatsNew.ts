@@ -50,6 +50,17 @@ export function fmtReleaseDate(iso: string): string {
 
 export const RELEASES: Release[] = [
   {
+    version: '2.3',
+    date: '2026-12-09',
+    notes: [
+      'NEW: a Reports view. Reports are generated right on your phone, ready to share with your doctor or to review yourself.',
+      'The AI report prompts have moved to the Reports tab too.',
+      'NEW: track your salt. Tap a shaker for every 500 mg, set a daily goal, add it to your clean-day protocol, and see how it links to your symptoms and HRV in Insights.',
+      'Updates to the look and feel across the app.',
+      'Bug fixes and performance improvements throughout the app.',
+    ],
+  },
+  {
     version: '2.2',
     date: '2026-12-02',
     notes: [

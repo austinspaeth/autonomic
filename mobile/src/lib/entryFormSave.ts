@@ -52,6 +52,8 @@ export function applyFormFields(initial: Entry, fields: FieldDef[], form: FormVa
   fields.forEach((f) => {
     if (isDivider(f) || !f.key) return;
     if (f.type === 'check') r[f.key] = !!form[f.key];
+    // An unanswered severity is UNKNOWN, so it is absent, never stored blank.
+    else if (f.type === 'severity') { const v = String(form[f.key] ?? '').trim(); if (v) r[f.key] = v; else delete r[f.key]; }
     else r[f.key] = fieldStored(f.unit, String(form[f.key] ?? '').trim());
   });
   return r;

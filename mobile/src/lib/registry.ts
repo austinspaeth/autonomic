@@ -12,6 +12,7 @@ import type { Entry, FieldDef, TypeDef } from './types';
 import { orthoMaxDelta } from './scoring';
 import { undecidedLabel } from './hrvKind';
 import { fieldShown, fieldUnit, fmtDist } from './units';
+import { SEVERITY_FIELD } from './symptomSeverity';
 
 /** Blood-pressure auto-advance: a value starting with 1 (or, for systolic, 2)
  *  is a 3-digit number; anything else is complete at 2 digits. Exact match so
@@ -461,6 +462,7 @@ export const SYMPTOM_TYPES: Record<string, TypeDef> = {
   earRinging: symptom('Ear ringing'),
   sweating: symptom('Excess sweating'),
   syncope: symptom('Fainting'),
+  fall: symptom('Fall'),
   fatigue: symptom('Fatigue'),
   flushing: symptom('Flushing'),
   pressure: symptom('Head pressure'),
@@ -586,6 +588,11 @@ export function entryFields(def?: TypeDef): FieldDef[] {
     const endField: FieldDef = { type: 'time', key: 'endTime', label: 'Ended (optional)', optional: true };
     if (startAt >= 0) fields.splice(startAt + 1, 0, endField);
     else fields.push(endField);
+  }
+  if (def && def.rated && !fields.some((f) => f.key === 'severity')) {
+    const noteAt = fields.findIndex((f) => f.key === 'note' || f.type === 'textarea');
+    if (noteAt >= 0) fields.splice(noteAt, 0, SEVERITY_FIELD);
+    else fields.push(SEVERITY_FIELD);
   }
   if (!fields.some((f) => f.key === 'note')) {
     fields.push({ type: 'textarea', key: 'note', label: 'Notes', placeholder: 'Optional note' });

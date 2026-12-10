@@ -85,7 +85,7 @@ import { MMKV } from 'react-native-mmkv';
 import {
   doorCode, easternDay, featureCode, findingCode, logCode, methodCode, morningPromptCode, notifyCode, strapCardCode, reviewCardCode, heardFromCode, offerCode,
   offerFailureBody, pingUrl, planCode, platformCode, readingKindCode, reportCode, resolveCohort, shouldPingDaily,
-  surfaceCode, tierCode, type PlanCode,
+  pdfCode, surfaceCode, tierCode, type PlanCode, type ReportOrigin,
   type LogKind, type PingKind, type PotsCode, type PurchaseOutcome,
   type DoorCode, type HeardFromAnswer, type SlotCode, type SurfaceCode, type ViewCode,
 } from '../lib/ping';
@@ -697,9 +697,9 @@ export function pingPots(kind: 'stand' | 'episode'): void {
  * Per-letter cap: somebody who opens both in a day is counted for both, so each
  * letter's count is a headcount for that view.
  */
-export function pingViewOpened(view: 'insights' | 'progress' | 'pacing'): void {
+export function pingViewOpened(view: 'insights' | 'progress' | 'pacing' | 'reports'): void {
   const slot: ViewCode | undefined =
-    view === 'insights' ? 'I' : view === 'progress' ? 'P' : view === 'pacing' ? 'B' : undefined;
+    view === 'insights' ? 'I' : view === 'progress' ? 'P' : view === 'pacing' ? 'B' : view === 'reports' ? 'R' : undefined;
   pingDaily('see', slotKey(KEY_LAST_SEE, slot), slot);
 }
 
@@ -721,7 +721,7 @@ function pingPerLetter(kind: 'log' | 'use' | 'fnd' | 'rpt' | 'rdg' | 'mbp' | 'st
 
 /**
  * Something was logged by hand: a night of sleep, an activity, a med or
- * supplement, a symptom, water, a bowel movement, or a blood pressure / resting
+ * supplement, a symptom, water, salt, a bowel movement, or a blood pressure / resting
  * heart rate reading (`type` picks those two out of `'readings'`).
  *
  * Callers fire it for NEW user-entered data only. An edit, a live capture, or a
@@ -747,9 +747,16 @@ export function pingFinding(finding: 'early' | 'unconfirmed' | 'change' | 'corre
 }
 
 /** An AI report was built: `'data'` (data for prompt), `'overall'` (the full
- *  health report) or `'doctor'` (the medical summary). */
-export function pingReport(report: 'data' | 'overall' | 'doctor'): void {
-  pingPerLetter('rpt', KEY_LAST_RPT, reportCode(report));
+ *  health report) or `'doctor'` (the medical summary), from the Insights sheet
+ *  or the Report tab (`from`), which picks the letter. */
+export function pingReport(report: 'data' | 'overall' | 'doctor' | 'appointment' | 'crash' | 'impact', from: ReportOrigin = 'insights'): void {
+  pingPerLetter('rpt', KEY_LAST_RPT, reportCode(report, from));
+}
+
+/** A doctor PDF was MADE (the file exists): `A` Autonomic, `S` Stand Test,
+ *  `E` Meds & Activities, `Y` Symptom. Same route as the AI reports. */
+export function pingPdfReport(kind: 'visit' | 'stand' | 'meds' | 'symptoms'): void {
+  pingPerLetter('rpt', KEY_LAST_RPT, pdfCode(kind));
 }
 
 /**
