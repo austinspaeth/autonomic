@@ -2261,9 +2261,12 @@ old web app so old `export.json` files import directly.
   numbers `sleepGradeParts` demotes on, so the picture and the grade cannot
   tell different stories. **Nights imported before this shipped have no
   series** and fall back to the min/max tiles.
-- **Two price lists, switched by the CLOCK on Jan 1 2027** (`src/store/iap.ts`,
-  pinned by `lib/__tests__/pricing2027.test.ts`). From `PRICING_2027_START_MS`
-  (midnight US Eastern) the app sells `yearly2027` $59.99, `monthly2027` $9.99
+- **Two price lists, switched by the CLOCK on Jan 1 2027, on ANDROID ONLY**
+  (`src/store/iap.ts`, pinned by `lib/__tests__/pricing2027.test.ts`). iOS
+  never switches product: it keeps selling the 2026 ids, whose prices rise to
+  the 2027 figures on the SAME products via a price change scheduled in App
+  Store Connect, and only `fallbackPrice` knows the date there. From
+  `PRICING_2027_START_MS` (midnight US Eastern) Android sells `yearly2027` $59.99, `monthly2027` $9.99
   and the ANNUAL SALE year `yearlypromo2027` $39.99 (it replaces the 2026
   "founder" year, $35.99); the $24.99 `yearly.promo` is unchanged. Call sites
   never name a product: they ask `yearlySku()` / `monthlySku()` / `saleSku()`

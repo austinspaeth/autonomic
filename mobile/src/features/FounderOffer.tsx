@@ -8,7 +8,8 @@
  * Raised in the Journal under the Autonomic Outlook on the ONE day after a user
  * has logged five days of their own content, while the install trial is still
  * running. It sells the annual sale year, `saleSku()` in src/store/iap.ts
- * (`yearlypromo2027` from Jan 1 2027, `yearly.founder` before). That year
+ * (`yearlypromo2027` on Android from Jan 1 2027; `yearly.founder` before,
+ * and always on iOS, where its price rises on Jan 1 instead). That year
  * renews at its own price, so the discount is permanent rather than first-year
  * only, and it is the same product the annual card sells at the far
  * milestones.

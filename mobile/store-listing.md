@@ -112,10 +112,11 @@ all of them):
       Connect.** While it exists, every new yearly subscriber gets a discounted
       first year for nothing. See `STORE_SETUP.md` Part 7.
 - [ ] **Jan 1 2027 prices.** `yearly2027` ($59.99), `monthly2027` ($9.99) and
-      `yearlypromo2027` ($39.99, the annual sale) exist and are ACTIVE on both
-      stores, in the same Apple subscription group as the 2026 products, before
-      midnight US Eastern on Jan 1; the app switches to them on its own then
-      (`PRICING_2027_START_MS`). The description prices below are the 2027 ones:
+      `yearlypromo2027` ($39.99, the annual sale) exist and are ACTIVE on Play
+      before midnight US Eastern on Jan 1; the Android app switches to them on
+      its own then (`PRICING_2027_START_MS`). iOS keeps selling `yearly`,
+      `monthly` and `yearly.founder`, with a price change to $59.99 / $9.99 /
+      $39.99 scheduled for Jan 1 in App Store Connect. The description prices below are the 2027 ones:
       paste them into both consoles on Jan 1, not before.
 - [ ] Part 7's `com.autonomic.journal.yearly.founder` stays ACTIVE on both
       stores for its grandfathered subscribers (it was the 2026 sale year). Part 6's `com.autonomic.journal.yearly.promo` is no

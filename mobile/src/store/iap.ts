@@ -52,13 +52,21 @@ import { purchaseEvidence, TAP_WINDOW_MS, type PurchaseEvidence } from '../lib/s
  * TWO GENERATIONS of products, and every one of them stays in PRO_SKUS for
  * good: a subscriber is GRANDFATHERED on whatever they bought, keeps renewing
  * at that price, and must still be recognised as Pro by every later build.
- * What changes on PRICING_2027_START_MS is only what the app SELLS.
+ * What changes on PRICING_2027_START_MS is only what the app SELLS, and
+ * the new PRODUCTS are ANDROID ONLY.
  *
- *   2026 (legacy, never sold after the switch)   2027 (sold from Jan 1 2027)
+ *   2026 (legacy)                                2027 (Android, from Jan 1 2027)
  *   yearly          $49.99                       yearly2027       $59.99
  *   monthly          $7.99                       monthly2027       $9.99
  *   yearly.founder  $35.99  (the annual sale)    yearlypromo2027  $39.99
  *   yearly.promo    $24.99  -- unchanged, sold by promo codes + the cancel survey
+ *
+ * iOS NEVER SWITCHES PRODUCT. It goes on selling the 2026 ids, and their
+ * prices rise to the 2027 figures on Jan 1 through a price change scheduled
+ * in App Store Connect on the SAME products, so the store's own price is
+ * what the paywall shows and only the offline fallback has to know the date
+ * (`fallbackPrice`). On Android the 2026 ids stop being sold and their
+ * subscribers stay grandfathered at the old price.
  *
  * Same ids on both stores. Each discounted year is a SEPARATE product, not a
  * discount on the regular year, and so RENEWS at its own price ("locked in",
@@ -68,7 +76,8 @@ import { purchaseEvidence, TAP_WINDOW_MS, type PurchaseEvidence } from '../lib/s
  * could hold two at once.
  *
  * Call sites never name a generation: they ask `yearlySku()`, `monthlySku()`
- * or `saleSku()`, which answer from the clock at the moment of asking, so a
+ * or `saleSku()`, which answer from the platform and the clock at the
+ * moment of asking, so a
  * build shipped in December flips on its own at midnight and a session left
  * open across it does not go on selling a product that has been withdrawn.
  * Anything that READS an active subscription asks `isMonthlySku` rather than
@@ -92,10 +101,13 @@ export const MONTHLY_2027_SKU = 'com.autonomic.journal.monthly2027';
  */
 export const SALE_YEARLY_2027_SKU = 'com.autonomic.journal.yearlypromo2027';
 
-/** Midnight US Eastern, Jan 1 2027: when the app starts selling the 2027
- *  products. Written with an explicit offset so it is one global instant. */
+/** Midnight US Eastern, Jan 1 2027: when the 2027 prices start (new products
+ *  on Android, a price change on the same products on iOS). Written with an
+ *  explicit offset so it is one global instant. */
 export const PRICING_2027_START_MS = Date.parse('2027-01-01T00:00:00-05:00');
-const on2027 = (now = Date.now()) => now >= PRICING_2027_START_MS;
+const after2027 = (now = Date.now()) => now >= PRICING_2027_START_MS;
+/** Does this install sell the 2027 PRODUCTS? Android from Jan 1 only. */
+const on2027 = (now?: number) => Platform.OS === 'android' && after2027(now);
 
 /** The regular yearly plan the app sells right now. */
 export const yearlySku = (now?: number) => (on2027(now) ? YEARLY_2027_SKU : LEGACY_YEARLY_SKU);
@@ -119,6 +131,18 @@ export const FALLBACK_PRICE: Record<string, string> = {
   [LEGACY_YEARLY_SKU]: '$49.99', [LEGACY_MONTHLY_SKU]: '$7.99', [PROMO_YEARLY_SKU]: '$24.99',
   [LEGACY_SALE_YEARLY_SKU]: '$35.99',
 };
+
+/** What each 2026 product costs on iOS from Jan 1 2027, where the price rose
+ *  on the same product rather than moving to a new one. */
+const IOS_2027_PRICE: Record<string, string> = {
+  [LEGACY_YEARLY_SKU]: FALLBACK_PRICE[YEARLY_2027_SKU],
+  [LEGACY_MONTHLY_SKU]: FALLBACK_PRICE[MONTHLY_2027_SKU],
+  [LEGACY_SALE_YEARLY_SKU]: FALLBACK_PRICE[SALE_YEARLY_2027_SKU],
+};
+
+/** The fallback price of a product right now, on this platform. */
+export const fallbackPrice = (sku: string, now?: number): string =>
+  (Platform.OS === 'ios' && after2027(now) && IOS_2027_PRICE[sku]) || FALLBACK_PRICE[sku];
 
 /** User-facing store name for UI copy. */
 export const storeName = () => (Platform.OS === 'android' ? 'Google Play' : 'App Store');
@@ -168,10 +192,10 @@ const bestAndroidOffer = (p: ProductSubscription | undefined): AndroidOffer | un
 
 /** Localized recurring price of a plan, from whichever store returned it. */
 const recurringPrice = (p: ProductSubscription, sku: string): string => {
-  if (p.platform === 'ios') return p.displayPrice || FALLBACK_PRICE[sku];
+  if (p.platform === 'ios') return p.displayPrice || fallbackPrice(sku);
   const phases = phasesOf(bestAndroidOffer(p));
   const paid = phases.find((ph) => Number(ph.priceAmountMicros) > 0);
-  return paid?.formattedPrice || p.displayPrice || FALLBACK_PRICE[sku];
+  return paid?.formattedPrice || p.displayPrice || fallbackPrice(sku);
 };
 
 /** Does this plan carry an introductory free trial for this user? */
@@ -189,7 +213,7 @@ const normalize = (p: ProductSubscription): IapProduct => ({
 
 /** Localized recurring price of a plan (used by the paywall). */
 export const priceOf = (product: IapProduct | undefined, sku: string): string =>
-  product?.displayPrice || FALLBACK_PRICE[sku];
+  product?.displayPrice || fallbackPrice(sku);
 
 /** Does this plan carry an introductory free trial for this user? */
 export const hasTrial = (product: IapProduct | undefined): boolean => !!product?.trial;

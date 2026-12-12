@@ -15,22 +15,24 @@ places repeat that boundary (paywall, Settings, Free-vs-Pro sheet,
 | Thing | Value |
 | --- | --- |
 | Bundle ID / package | `com.autonomic.journal` |
-| Yearly SKU (from Jan 1 2027) | `com.autonomic.journal.yearly2027` — $59.99 |
-| Monthly SKU (from Jan 1 2027) | `com.autonomic.journal.monthly2027` — $9.99 |
-| Annual sale SKU (from Jan 1 2027) | `com.autonomic.journal.yearlypromo2027` — $39.99, sold only by the offer cards |
+| Yearly SKU (Android, from Jan 1 2027) | `com.autonomic.journal.yearly2027` — $59.99 |
+| Monthly SKU (Android, from Jan 1 2027) | `com.autonomic.journal.monthly2027` — $9.99 |
+| Annual sale SKU (Android, from Jan 1 2027) | `com.autonomic.journal.yearlypromo2027` — $39.99, sold only by the offer cards |
 | Promo yearly SKU | `com.autonomic.journal.yearly.promo` — $24.99, unchanged; sold only by `promo` access codes and the cancel survey (see Part 6) |
-| 2026 yearly SKU | `com.autonomic.journal.yearly` — $49.99, grandfathered, not sold after Dec 31 2026 |
-| 2026 monthly SKU | `com.autonomic.journal.monthly` — $7.99, grandfathered, not sold after Dec 31 2026 |
-| 2026 sale SKU (was "founder") | `com.autonomic.journal.yearly.founder` — $35.99, Play base plan `yearly-founder`, grandfathered (see Part 7) |
+| 2026 yearly SKU | `com.autonomic.journal.yearly` — $49.99; on Android grandfathered and not sold after Dec 31 2026; on iOS still sold, $59.99 from Jan 1 2027 (same product) |
+| 2026 monthly SKU | `com.autonomic.journal.monthly` — $7.99; on Android grandfathered and not sold after Dec 31 2026; on iOS still sold, $9.99 from Jan 1 2027 (same product) |
+| 2026 sale SKU (was "founder") | `com.autonomic.journal.yearly.founder` — $35.99, Play base plan `yearly-founder`; grandfathered on Android; on iOS still the annual sale, $39.99 from Jan 1 2027 (see Part 7) |
 | Subscription group (Apple) | one group, all seven plans |
 
 > **The Jan 1 2027 switch is in the app, not the stores.** `PRICING_2027_START_MS`
 > in `src/store/iap.ts` (midnight US Eastern) decides which generation
 > `yearlySku()` / `monthlySku()` / `saleSku()` hand out, so a build shipped in
-> December flips on its own. Every product of both generations stays in
-> `PRO_SKUS`, which is what grandfathers existing subscribers. The 2027
-> products must be live on BOTH stores before midnight, or the paywall shows
-> fallback prices with a dead buy button from Jan 1. Customer copy calls the
+> December flips on its own. **Only Android switches products.** iOS keeps
+> selling the 2026 products; their prices rise on Jan 1 through a price change
+> scheduled in App Store Connect on the same products. Every product of both
+> generations stays in `PRO_SKUS`, which is what grandfathers existing
+> subscribers. The 2027 products must be live on Play before midnight, or the
+> Android paywall shows fallback prices with a dead buy button from Jan 1. Customer copy calls the
 > discounted year the **annual sale**, never "founder" or "founding member".
 | App version | 1.9.0 (freemium) |
 | Terms | https://autonomic.care/terms-of-service/ |
