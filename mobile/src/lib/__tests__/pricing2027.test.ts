@@ -4,14 +4,16 @@
  * products, whose prices rise on the same ids. Every product either
  * generation ever sold stays Pro.
  */
-const mockPlatform = { OS: 'android' };
-jest.mock('react-native', () => ({ Platform: mockPlatform, AppState: { addEventListener: () => ({ remove() {} }) } }));
+jest.mock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove() {} }) } }));
 jest.mock('react', () => ({ useSyncExternalStore: () => undefined }));
 jest.mock('expo-iap', () => ({}), { virtual: true });
 jest.mock('../diagnostics/errorLog', () => ({ logError: () => undefined }));
 jest.mock('../../../modules/app-env', () => ({ isSideloadedAndroidBuild: () => false, isTestFlightBuild: () => false }));
 
 import * as iap from '../../store/iap';
+import { Platform } from 'react-native';
+
+const mockPlatform = Platform as { OS: string };
 
 const before = Date.parse('2026-12-31T23:59:59-05:00');
 const after = Date.parse('2027-01-01T00:00:00-05:00');
