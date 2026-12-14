@@ -385,6 +385,10 @@ export default function InsightsScreen() {
   }, [headerH]);
   useEffect(() => { scrollToCard(); }, [cardSignal, scrollToCard]);
 
+  const experimentsCard = (
+    <ExperimentsInsightsCard onLayout={(e) => { experimentsH.current = e.nativeEvent.layout.height; cardY.current.experiments = e.nativeEvent.layout.y; scrollToCard(); }} />
+  );
+
   // Looking at the screen is what makes its findings "seen": stamp them and
   // clear the tab bar's dot. Keyed on the report so a rebuild that surfaces a
   // new finding WHILE the user is here is stamped too, not left lighting the
@@ -516,10 +520,6 @@ export default function InsightsScreen() {
               the whole point of the tier. It is empty once the strict sweep has
               anything, but NOT once the change card does (see `topCard`). */}
           {revealIf('early')(<EarlySignals list={earlyAbove} detail={view.detail} />)}
-          {/* Experiments, above Biggest change in both states: each is a question
-              the user asked, and a result answers it whether or not the sweep
-              found anything else. */}
-          <ExperimentsInsightsCard onLayout={(e) => { experimentsH.current = e.nativeEvent.layout.height; cardY.current.experiments = e.nativeEvent.layout.y; scrollToCard(); }} />
           {hasFindings ? (
             <>
               {/* Each card measures ITSELF, not a wrapper: a wrapper's frame includes the
@@ -536,6 +536,9 @@ export default function InsightsScreen() {
               {view.change ? revealIf('change')(
                 <BiggestChangeCard change={view.change} series={view.detail[view.change.id] || null} onLayout={measure('change')} />,
               ) : null}
+              {/* Experiments, right below Biggest change: each is a question the
+                  user asked, answered whether or not the sweep found anything. */}
+              {experimentsCard}
               <EarlySignals list={earlyBelow} detail={view.detail} />
               {view.weeks ? <WeeksCard weeks={view.weeks} onLayout={(e) => { weeksH.current = e.nativeEvent.layout.height; }} /> : null}
               {/* Cycle-aware tracking: what each measurement does across the
@@ -575,8 +578,15 @@ export default function InsightsScreen() {
               <ConfidenceCard confidence={view.confidence} daysLogged={view.daysLogged} />
               <InsightsFooter />
             </>
-          ) : view.failed ? <InsightsFailed onRetry={retry} />
-            : <InsightsEmpty daysLogged={view.daysLogged} progress={view.progress} />}
+          ) : (
+            <>
+              {/* No findings, so no Biggest change: experiments lead instead,
+                  since their results do not depend on the sweep at all. */}
+              {experimentsCard}
+              {view.failed ? <InsightsFailed onRetry={retry} />
+                : <InsightsEmpty daysLogged={view.daysLogged} progress={view.progress} />}
+            </>
+          )}
         </>
       )}
     </Screen>

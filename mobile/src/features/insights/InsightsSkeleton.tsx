@@ -284,8 +284,8 @@ export function InsightsSkeleton({ shape }: { shape: InsightsShape }) {
   const r: RowHeights = shape.rows || ZERO_ROWS;
   return (
     <View accessibilityLabel="Working out your insights">
-      {shape.experiments ? <CardGhost title={EXPERIMENTS_TITLE} help="experiments" height={shape.experimentsHeight || 0} desc={EXPERIMENTS_DESC} /> : null}
       {shape.change ? <ChangeGhost height={h.change} /> : null}
+      {shape.experiments ? <CardGhost title={EXPERIMENTS_TITLE} help="experiments" height={shape.experimentsHeight || 0} desc={EXPERIMENTS_DESC} /> : null}
 
       {shape.weeks ? <CardGhost title={WEEKS_TITLE} help="weeks" height={shape.weeksHeight || 0} desc={WEEKS_DESC} /> : null}
       {shape.cycle ? <CardGhost title={CYCLE_TITLE} help="cycle" height={shape.cycleHeight || 0} /> : null}

@@ -1798,7 +1798,7 @@ old web app so old `export.json` files import directly.
   row (no outline, under the card's contents) switches to Insights and
   scrolls to the Experiments card (`requestInsightsCard('experiments')`, the
   pressure warning's mechanism); there is no separate past-list sheet.
-  The Insights card sits above Biggest change in both states and rides
+  The Insights card sits directly below Biggest change (and leads the screen when there are no findings) and rides
   `shape.experiments` / `experimentsHeight`. Pings: `use` X started / K kept
   testing / E ended / H past list opened, `log` X a check (never the undo),
   `fnd` X / J / Q a result opened from Insights / the Journal / the past list,
