@@ -79,9 +79,6 @@ export const ROW_TALL: ViewStyle = { flexDirection: 'row', alignItems: 'flex-sta
 export const CARD_BUTTON: ViewStyle = { alignItems: 'center', borderWidth: 1, borderRadius: radius.control, paddingVertical: 13, marginTop: 10 };
 export const CARD_BUTTON_TEXT: TextStyle = { fontSize: 14.5, fontWeight: '600' };
 
-/** The first bubble sits a little clear of the title or description above it. */
-export const ROWS_TOP = 4;
-
 /* ---------- type, all of it Progress's ---------- */
 
 /** `CardView`'s title: 15/700 uppercase, tracked out, dim. */
@@ -131,8 +128,7 @@ export const NEW_DOT = 8;
 /* ---------- gaps the skeleton has to reproduce ---------- */
 
 export const CONF_TOP = 13;      // hairline above the confidence block
-export const CONF_GAP = 8;       // "Confidence" row -> bar
-export const PAIR_GAP = 5;       // pair line -> the sheet's extra note line
+export const CONF_GAP = 8;       // pair line -> the sheet's extra note line
 export const FOOTER_TOP = 4;
 export const FOOTER_BOTTOM = 4;
 

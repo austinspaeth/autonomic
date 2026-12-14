@@ -1097,15 +1097,6 @@ export async function manageSubscription() {
   } catch { /* best effort */ }
 }
 
-export function teardownIap() {
-  purchaseSub?.remove();
-  errorSub?.remove();
-  purchaseSub = errorSub = undefined;
-  endConnection().catch(() => {});
-  started = false;
-  connected = false;
-}
-
 export function useIap(): IapState {
   return useSyncExternalStore(
     (cb) => { listeners.add(cb); return () => listeners.delete(cb); },

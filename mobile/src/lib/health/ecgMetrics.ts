@@ -46,12 +46,6 @@ export interface EcgImport {
   metrics: EcgMetrics;
 }
 
-/** Turn a raw native sample into an import record with registry-shaped fields. */
-export function toImport(s: RawEcgSample): EcgImport {
-  const metrics = computeEcgMetrics(s);
-  return { uuid: s.uuid, startISO: new Date(s.start).toISOString(), fields: metricsToFields(s, metrics), metrics };
-}
-
 /** Sampling rate: prefer the reported frequency, else infer from count / duration. */
 function sampleRate(s: RawEcgSample): number {
   const durationSec = Math.max(0.001, (s.end - s.start) / 1000);
@@ -136,40 +130,6 @@ export function computeEcgMetrics(s: RawEcgSample): EcgMetrics {
   base.qtc = iv.qtc;
 
   return base;
-}
-
-/** Map metrics onto the registry `ecg` reading fields. */
-function metricsToFields(s: RawEcgSample, m: EcgMetrics): Record<string, string | boolean> {
-  const cls = m.classification;
-  const parts: string[] = [`Apple Watch ECG: ${humanClass(cls)}`];
-  if (m.symptomsStatus === 'present') parts.push('symptoms present');
-  const est: string[] = [];
-  if (m.qrs != null || m.qtc != null || m.pr != null) est.push('QRS/QTc/PR are single-lead estimates, not clinical values.');
-  return {
-    hr: m.hr != null ? String(m.hr) : '',
-    hrv: m.sdnn != null ? String(m.sdnn) : '',
-    qrs: m.qrs != null ? String(m.qrs) : '',
-    qtc: m.qtc != null ? String(m.qtc) : '',
-    pr: m.pr != null ? String(m.pr) : '',
-    ectopic: m.ectopic > 0 ? String(m.ectopic) : '',
-    sinus: cls === 'sinusRhythm',
-    svt: false, // Apple does not classify SVT
-    otherArrhythmia: cls === 'atrialFibrillation',
-    note: parts.join('; '),
-    techReview: est.join(' '),
-  };
-}
-
-function humanClass(c: string): string {
-  switch (c) {
-    case 'sinusRhythm': return 'sinus rhythm';
-    case 'atrialFibrillation': return 'atrial fibrillation';
-    case 'inconclusiveLowHeartRate': return 'inconclusive (low HR)';
-    case 'inconclusiveHighHeartRate': return 'inconclusive (high HR)';
-    case 'inconclusivePoorReading': return 'inconclusive (poor reading)';
-    case 'inconclusiveOther': return 'inconclusive';
-    default: return 'unclassified';
-  }
 }
 
 /* ------------------------------------------------------------------ */

@@ -119,12 +119,6 @@ function recheck(): Tier {
   return current;
 }
 
-/** Force a re-derive — the annual offer card calls this the moment it stamps
- *  its window open, so Pro lights up in the same frame the card appears. */
-export function recheckTier(): Tier {
-  return recheck();
-}
-
 /** Call once at app start (after initIap). Stamps the trial window on first
  *  launch — existing installs updating to the freemium build get a fresh
  *  14 days, by design. */

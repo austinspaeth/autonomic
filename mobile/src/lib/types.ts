@@ -216,6 +216,11 @@ export interface DayRecord {
    *  Absent means nothing was logged, which is UNKNOWN rather than "no
    *  period": a phase is derived from the logged days, never stored. */
   cycle?: CycleRecord;
+  /** Experiments checked off on this day (src/lib/experiments): id -> true.
+   *  Absent means nothing was checked, which is NOT "it didn't happen": a
+   *  day with no check only counts as a without-day when the user logged
+   *  something else (lib/engaged). Kept out of the Insights sweep. */
+  experiments?: Record<string, true>;
 }
 
 /** How heavy a day's bleeding was. `spotting` is light bleeding outside a
@@ -454,6 +459,76 @@ export interface AppState {
   pressure?: PressureMap;
   /** Overnight temperature by day, for the cycle model's ovulation estimate. */
   bodyTemp?: BodyTempMap;
+  /** Experiments the user is running or has run (src/lib/experiments). Top
+   *  level: an experiment is a NAME, not a catalog type, and its checks live
+   *  on the days. */
+  experiments?: Record<string, Experiment>;
+}
+
+/* ---------- experiments (src/lib/experiments) ---------- */
+
+export type ExperimentOutcomeId = 'rmssd' | 'sleep' | 'score' | 'symptoms';
+export type ExperimentVerdict = 'positive' | 'negative' | 'none';
+/** A day inside a run: checked, a without-day (engaged, unchecked), or unknown. */
+export type ExperimentDayState = 'on' | 'off' | null;
+
+export interface ExperimentOutcome {
+  id: ExperimentOutcomeId;
+  /** Median on exposure days minus median on without days, own unit. Null
+   *  when the outcome could not be tested (too few values in a group). */
+  gap: number | null;
+  nWith: number;
+  nWithout: number;
+  p: number;
+  q: number;
+  /** Survived the per-look BH family, the visible-delta bar and the
+   *  detrended check. */
+  survives: boolean;
+  /** Rank-biserial effect, signed so + is BETTER for the person. */
+  effect: number;
+  /** 0..1, how much evidence stands behind it (drawn as bar opacity). */
+  strength: number;
+}
+
+export interface ExperimentResult {
+  verdict: ExperimentVerdict;
+  /** Survivors pointing both ways: the "none" that is an answer, not a null. */
+  mixed: boolean;
+  /** 0..3 days between a check and the day it shows. */
+  lag: number;
+  /** The look that concluded it; the run's last day. */
+  at: string;
+  startDk: string;
+  exposed: number;
+  without: number;
+  unknown: number;
+  days: number;
+  /** All four, at the reported lag, in display order. */
+  outcomes: ExperimentOutcome[];
+  /** Another logged item that sat on most exposure days. */
+  context?: { label: string; count: number; total: number; med: boolean };
+  /** The evidence chart, frozen with the verdict: morning RMSSD per day from
+   *  startDk, and each day's state ('1' on, '0' off, '.' unknown). */
+  rmssd: (number | null)[];
+  states: string;
+}
+
+export interface ExperimentRun {
+  startDk: string;
+  endDk: string;
+  result?: ExperimentResult;
+}
+
+export interface Experiment {
+  id: string;
+  /** Exactly as typed. Never put into a sentence. */
+  name: string;
+  startDk: string;
+  endDk?: string;
+  status: 'running' | 'concluded' | 'ended';
+  result?: ExperimentResult;
+  /** Earlier runs, oldest first ("Keep testing" starts a fresh one). */
+  runs?: ExperimentRun[];
 }
 
 export type ScoreCat = 'great' | 'good' | 'ok' | 'bad' | 'crash' | 'concerning' | 'warning';

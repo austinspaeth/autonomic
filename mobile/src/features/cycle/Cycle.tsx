@@ -17,7 +17,7 @@ import { CYCLE_SYMPTOMS } from '../../lib/registry';
 import { typesFor } from '../../lib/typeCatalog';
 import { hasHrvReading } from '../../lib/hrvQuality';
 import { todayKey } from '../../lib/dates';
-import { useAppState, useCycleModel } from '../../store/store';
+import { fp, useCycleModel, useStateWhen } from '../../store/store';
 import { logFlow } from '../../store/cycle';
 import { CycleRing } from './CycleRing';
 import { CycleEntrySheet } from './CycleEntry';
@@ -33,7 +33,7 @@ import { FlowGlyph } from './parts';
  */
 export function CycleSection({ dk }: { dk: string }) {
   const p = usePalette();
-  const state = useAppState();
+  const state = useStateWhen((s) => [fp(s.settings.cycle), fp(s.days[dk]?.cycle), fp(s.days[dk]?.symptoms), s.customTypes, s.hiddenTypes]);
   const model = useCycleModel();
   const { openSheet } = useSheets();
   const prompt = usePeriodPrompt(dk);
@@ -117,7 +117,7 @@ export function CycleSection({ dk }: { dk: string }) {
  */
 export function CycleOfferCard({ dk }: { dk: string }) {
   const p = usePalette();
-  const state = useAppState();
+  const state = useStateWhen((s) => [s.profile, fp(s.settings.cycle), s.days, todayKey()]);
   const { openSheet } = useSheets();
   const [gone, setGone] = useState(false);
   const due = !gone && cycleOfferDue({
@@ -160,7 +160,7 @@ export function CycleOfferCard({ dk }: { dk: string }) {
 const ANSWER = { backgroundColor: '#34343a', borderColor: '#3e3e45' };
 
 function usePeriodPrompt(dk: string): { due: boolean; sub: string } {
-  const state = useAppState();
+  const state = useStateWhen((s) => [s.days, todayKey()]);
   const model = useCycleModel();
   const sub = periodPromptLine(model, state.days, dk);
   return { due: !!sub, sub: sub || '' };

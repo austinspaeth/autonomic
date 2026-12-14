@@ -156,12 +156,6 @@ export function acReadVals(d: DayRecord, type: string, key: string, filt?: (r: E
   (d.readings || []).forEach((r) => { if (r.type !== type) return; if (!isTrustedReading(r)) return; if (filt && !filt(r)) return; const v = parseFloat(r[key] as string); if (!isNaN(v)) out.push(v); });
   return out;
 }
-export function acTotalPower(d: DayRecord, filt?: (r: Entry) => boolean): number[] {
-  return (d.readings || []).filter((r) => r.type === 'breathHrv' && isTrustedReading(r) && (!filt || filt(r))).map((r) => {
-    const p = ['vlowPower', 'lowPower', 'highPower'].map((k) => parseFloat(r[k] as string));
-    return p.every((x) => !isNaN(x)) ? p[0] + p[1] + p[2] : null;
-  }).filter((v): v is number => v != null);
-}
 
 export function makeAgg(days: DaysMap, ctx: ScoreContext) {
   const acDayScore = (d: DayRecord, dk: string) => scoreSet(d.readings || [], d, dk, days, ctx).score;

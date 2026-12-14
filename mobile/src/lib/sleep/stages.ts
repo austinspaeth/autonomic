@@ -26,6 +26,3 @@ export const fmtMin = (min: number) => {
 
 /** Minutes actually asleep in a stage breakdown (awake-in-bed excluded). */
 export const asleepMinutes = (s: SleepStages) => s.deep + s.rem + s.core;
-
-/** Minutes the breakdown covers in total, awake included. */
-export const stageTotalMinutes = (s: SleepStages) => s.deep + s.rem + s.core + s.awake;

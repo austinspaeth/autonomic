@@ -30,7 +30,6 @@ export const GARMIN_DIAG_TAG = 'garmin.noSignal';
  * `CAPTURE_EVENT_TAGS` in lib/hrv/refusal.ts is left out.
  */
 export const GARMIN_READING_TAG = 'garmin.reading';
-export const GARMIN_EVENT_TAGS: readonly string[] = [GARMIN_READING_TAG];
 
 /**
  * The message for an arrival: the watch, `ok`, how many re-arms the reading

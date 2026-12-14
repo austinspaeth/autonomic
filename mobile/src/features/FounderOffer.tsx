@@ -44,7 +44,7 @@ import { Icon } from '../components/Icon';
 import { useSheets } from '../components/Sheet';
 import { ACCENT, fonts, usePalette } from '../theme';
 import { hexA, mixHex } from '../lib/color';
-import { useAppState } from '../store/store';
+import { historyDeps, useStateWhen } from '../store/store';
 import { hasAccessGrant, useAccessGrant, useTier } from '../store/tier';
 import { saleSku, yearlySku, priceOf, subscribe, useIap } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
@@ -84,7 +84,7 @@ export function FounderOfferCard() {
   const p = usePalette();
   const { products, purchasing, error, blocked } = useIap();
   const { depth } = useSheets();
-  const state = useAppState();
+  const state = useStateWhen(historyDeps);
   const tier = useTier();
   const dk = todayKey();
 

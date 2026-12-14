@@ -232,10 +232,10 @@ export const PLAN: Record<string, string> = { Y: 'Yearly', M: 'Monthly', P: 'Pro
 /** The door a sale came through: a wall, or one of the two offer cards. */
 export const DOOR: Record<string, string> = {
   R: 'Progress range', I: 'Insights', P: 'POTS', B: 'Pacing', O: 'Outlook AI', M: 'Metric AI', N: 'AI report',
-  T: 'Report tab AI', D: 'Doctor PDF', S: 'Settings upgrade', ...DOOR_OFFER_LABEL,
+  T: 'Report tab AI', D: 'Doctor PDF', X: 'Experiment result', S: 'Settings upgrade', ...DOOR_OFFER_LABEL,
 };
 export const WALL: Record<string, string> = {
   R: 'Progress range', I: 'Insights', P: 'POTS', B: 'Pacing', O: 'Outlook AI', M: 'Metric AI', N: 'AI report',
-  T: 'Report tab AI', D: 'Doctor PDF', S: 'Settings upgrade', '?': 'Unknown',
+  T: 'Report tab AI', D: 'Doctor PDF', X: 'Experiment result', S: 'Settings upgrade', '?': 'Unknown',
 };
 

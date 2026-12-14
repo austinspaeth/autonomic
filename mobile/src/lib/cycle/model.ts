@@ -225,11 +225,6 @@ function predict(mode: CycleMode, cycles: Cycle[], stats: CycleStats, typicalLen
   return { start, early: shiftDay(start, -half), late: shiftDay(start, half), cycleLength: len, basis: 'history' };
 }
 
-/** Days until the expected start (negative once it has passed). */
-export function daysUntil(model: CycleModel): number | null {
-  return model.prediction ? dayDiff(model.today, model.prediction.start) : null;
-}
-
 /** Plain-word phase names, for the UI and the reports. */
 export const PHASE_LABEL: Record<CyclePhase, string> = {
   menstrual: 'Period',

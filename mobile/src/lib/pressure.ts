@@ -137,10 +137,5 @@ export function addPressureSample(map: PressureMap | undefined, dk: string, hour
   return next;
 }
 
-/** Days holding at least one sample, oldest first. */
-export function pressureDays(map: PressureMap | undefined): string[] {
-  return map ? Object.keys(map).filter((k) => dayPressure(map, k) != null).sort() : [];
-}
-
 /** "29.72" — inches of mercury to two places, the way US weather reports it. */
 export const fmtInHg = (hpa: number) => (hpa / HPA_PER_INHG).toFixed(2);

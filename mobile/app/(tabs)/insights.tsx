@@ -57,7 +57,7 @@ import { Screen, headerHeight } from '../../src/components/Header';
 import { Icon } from '../../src/components/Icon';
 import { useSheets } from '../../src/components/Sheet';
 import { usePalette } from '../../src/theme';
-import { useAppState } from '../../src/store/store';
+import { getState, useAppState } from '../../src/store/store';
 import { useTier } from '../../src/store/tier';
 import { usePaywall } from '../../src/features/Paywall';
 import { pingViewOpened } from '../../src/store/ping';
@@ -75,6 +75,7 @@ import type { AppState } from '../../src/lib/types';
 import { emptyReport, type InsightReport } from '../../src/lib/insights';
 import { computeInsights } from '../../src/lib/insights/cache';
 import { logError } from '../../src/lib/diagnostics/errorLog';
+import { ExperimentsInsightsCard, insightsExperiments } from '../../src/features/experiments/InsightsCard';
 import { type CardHeights, type RowHeights, type RowKey } from '../../src/lib/insights/shape';
 import { insightsShape, noteInsightsShape } from '../../src/lib/insights/shapeMemory';
 import { insightsAnchor } from '../../src/lib/insights/anchorMemory';
@@ -304,6 +305,7 @@ export default function InsightsScreen() {
   const rows = useRef<RowHeights>({ correlations: [], observations: [], noImpact: [], watch: [] });
   const weeksH = useRef(0);
   const cycleH = useRef(0);
+  const experimentsH = useRef(0);
   const measure = useCallback((key: keyof CardHeights) => (e: LayoutChangeEvent) => {
     heights.current[key] = e.nativeEvent.layout.height;
   }, []);
@@ -340,6 +342,8 @@ export default function InsightsScreen() {
           weeksHeight: weeksH.current,
           cycle: !!report.cycle && (report.cycle.kind === 'learning' || report.cycle.rows.length > 0),
           cycleHeight: cycleH.current,
+          experiments: insightsExperiments(getState().experiments).length > 0,
+          experimentsHeight: experimentsH.current,
           heights: { ...heights.current },
           rows: { correlations: copy('correlations'), observations: copy('observations'), noImpact: copy('noImpact'), watch: copy('watch') },
         });
@@ -508,6 +512,10 @@ export default function InsightsScreen() {
               the whole point of the tier. It is empty once the strict sweep has
               anything, but NOT once the change card does (see `topCard`). */}
           {revealIf('early')(<EarlySignals list={earlyAbove} detail={view.detail} />)}
+          {/* Experiments, above Biggest change in both states: each is a question
+              the user asked, and a result answers it whether or not the sweep
+              found anything else. */}
+          <ExperimentsInsightsCard onLayout={(e) => { experimentsH.current = e.nativeEvent.layout.height; }} />
           {hasFindings ? (
             <>
               {/* Each card measures ITSELF, not a wrapper: a wrapper's frame includes the

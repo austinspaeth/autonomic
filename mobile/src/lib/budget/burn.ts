@@ -755,20 +755,6 @@ export function uprightMinutes(load: DayLoad | undefined | null): { min: number;
 }
 
 /**
- * The day's total spend in effort minutes, with nothing itemised.
- *
- * This is what the personal baseline medians over 42 days, so it must be
- * cheap and must not need an envelope — which is why the credit cap here is a
- * share of the day's own GROSS spend rather than of the budget. That is also
- * the more defensible rule: lying down gives back a quarter of what the day
- * cost, and it can never manufacture room on a day that cost nothing. Rest is
- * not a currency you can bank.
- */
-export function daySpend(input: BurnInput): number {
-  return buildBurn(input).effortMin;
-}
-
-/**
  * One day's spend, memoized.
  *
  * The ceiling walks 42 days, the accuracy strip walks 42 days and recomputes a

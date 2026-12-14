@@ -187,11 +187,12 @@ window.Analytics = (function () {
     N: 'Insights AI report',
     T: 'Report tab AI report',
     D: 'Doctor PDF report',
+    X: 'Experiment result',
     S: 'Settings — went looking'
   };
-  var SURFACE_ORDER = ['R', 'I', 'P', 'B', 'O', 'M', 'N', 'T', 'D', 'S', '?'];
+  var SURFACE_ORDER = ['R', 'I', 'P', 'B', 'O', 'M', 'N', 'T', 'D', 'X', 'S', '?'];
   /* The walls, i.e. everything except the one that isn't one. */
-  var WALL_ORDER = ['R', 'I', 'P', 'B', 'O', 'M', 'N', 'T', 'D', '?'];
+  var WALL_ORDER = ['R', 'I', 'P', 'B', 'O', 'M', 'N', 'T', 'D', 'X', '?'];
 
   /* What an install could do at the instant it pinged. `?` is every ping sent
      before the tier letter shipped and is never folded into free: "we did not
@@ -215,10 +216,13 @@ window.Analytics = (function () {
   var OFFER_FAIL_NAME = { A: OFFER_NAME.A, F: OFFER_NAME.F, H: OFFER_NAME.H, P: 'Paywall' };
   var LOG_NAME = {
     S: 'Sleep', A: 'Activity', M: 'Med or supplement', Y: 'Symptom',
-    W: 'Water', N: 'Salt', B: 'Bowel movement', P: 'Blood pressure', R: 'Resting heart rate'
+    W: 'Water', N: 'Salt', B: 'Bowel movement', P: 'Blood pressure', R: 'Resting heart rate',
+    X: 'Experiment check'
   };
-  var FEATURE_NAME = { M: 'Milestones opened', P: 'Protocol saved', B: 'Pacing budget opened', U: 'Pacing budget unpaused', C: 'Cycle tracking turned on', A: 'CPAP switch turned on' };
-  var FINDING_NAME = { E: 'Early signal', U: 'Unconfirmed pattern', C: 'Biggest change', R: 'Correlation' };
+  var FEATURE_NAME = { M: 'Milestones opened', P: 'Protocol saved', B: 'Pacing budget opened', U: 'Pacing budget unpaused', C: 'Cycle tracking turned on', A: 'CPAP switch turned on',
+    X: 'Experiment started', K: 'Experiment: kept testing', E: 'Experiment ended', H: 'Past experiments opened' };
+  var FINDING_NAME = { E: 'Early signal', U: 'Unconfirmed pattern', C: 'Biggest change', R: 'Correlation',
+    X: 'Experiment result (Insights)', J: 'Experiment result (Journal)', Q: 'Experiment result (past list)' };
   /* One letter per report per tab: D H C P K I from the Insights sheet,
      X F M Q L J the same six from the Report tab, A S E Y a doctor PDF made. */
   var REPORT_NAME = {

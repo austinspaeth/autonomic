@@ -141,12 +141,6 @@ function daysBetween(a: string, b: string): number {
  */
 export type DipBasis = 'single-minimum' | 'sleeping-mean' | 'rolling-low';
 
-export const DIP_BASIS_LABEL: Record<DipBasis, string> = {
-  'single-minimum': 'Single minimum',
-  'sleeping-mean': 'Sleeping mean',
-  'rolling-low': 'Lowest 10 minutes',
-};
-
 export interface DipResult {
   /** Percent below the daytime baseline. Positive = dipped, negative = above. */
   pct: number;

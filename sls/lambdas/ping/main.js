@@ -262,6 +262,9 @@ const SURFACES = {
   T: 'reports-ai',
   // The doctor PDFs (the Autonomic Report, the Stand Test Report), Pro.
   D: 'reports-pdf',
+  // An experiment's result, opened by a free install (the Journal's "Result
+  // ready" or a past experiment). Capture stays free; this is the result.
+  X: 'experiment-result',
   S: 'settings',
 };
 
@@ -345,13 +348,19 @@ const OFFER_FAILS = { ...OFFERS, P: 'paywall' };
 const LOGS = {
   S: 'sleep', A: 'activity', M: 'med-or-supplement', Y: 'symptom',
   W: 'water', N: 'salt', B: 'bowel-movement', P: 'blood-pressure', R: 'resting-heart-rate',
+  // An experiment checked off for a day (never the undo).
+  X: 'experiment-check',
 };
 
 /** Which feature was used — the USE route. The first two are not gated, which
  *  is why they are not on SEE; `B` is the pacing budget actually opened, and is
  *  on both routes split by what the tap got (see VIEWS). `U` is the budget
  *  revealed on a day the app had paused it, read against `B`. */
-const FEATURES = { M: 'milestones-opened', P: 'protocol-saved', B: 'pacing-budget-opened', U: 'pacing-budget-unpaused', C: 'cycle-tracking-enabled', A: 'cpap-enabled' };
+const FEATURES = {
+  M: 'milestones-opened', P: 'protocol-saved', B: 'pacing-budget-opened', U: 'pacing-budget-unpaused', C: 'cycle-tracking-enabled', A: 'cpap-enabled',
+  // Experiments: started, a fresh run after a result, ended, the past list opened.
+  X: 'experiment-started', K: 'experiment-kept-testing', E: 'experiment-ended', H: 'past-experiments-opened',
+};
 
 /**
  * Which subscription product — the SUB / RST / LAP routes, one alphabet across
@@ -361,7 +370,12 @@ const FEATURES = { M: 'milestones-opened', P: 'protocol-saved', B: 'pacing-budge
 const PLANS = { Y: 'yearly', M: 'monthly', P: 'promo-yearly', F: 'founder-yearly' };
 
 /** Which Insights finding was opened into its deep dive — the FND route. */
-const FINDINGS = { E: 'early-signal', U: 'unconfirmed-pattern', C: 'biggest-change', R: 'correlation' };
+const FINDINGS = {
+  E: 'early-signal', U: 'unconfirmed-pattern', C: 'biggest-change', R: 'correlation',
+  // An experiment's result opened, by WHERE: the Insights card, the Journal's
+  // "Result ready", or the past experiments list.
+  X: 'experiment-insights', J: 'experiment-journal', Q: 'experiment-past',
+};
 
 /** Which AI report was built — the RPT route. Each report has one letter for
  *  the Insights sheet and one for the Report tab (lib/ping.ts `reportCode`). */

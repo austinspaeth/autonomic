@@ -15,7 +15,7 @@ import type { HelpContent } from '../help';
 import { LOW_BELOW_HPA } from '../pressure';
 import { fmtPressureGap } from '../units';
 
-export const INSIGHTS_HELP: Record<'change' | 'correlations' | 'early' | 'observations' | 'noImpact' | 'watch' | 'confidence' | 'pressure' | 'weeks' | 'cycle', HelpContent> = {
+export const INSIGHTS_HELP: Record<'change' | 'correlations' | 'early' | 'observations' | 'noImpact' | 'watch' | 'confidence' | 'pressure' | 'weeks' | 'cycle' | 'experiments', HelpContent> = {
   cycle: {
     what: 'Your finished cycles, split in two: the luteal side (from ovulation to your period) against the follicular side (from your period to ovulation). Each row is the gap between the two in that measurement\'s own units, so "-9 ms" means your luteal mornings typically ran 9 ms lower.',
     why: 'Hormones shift HRV, heart rate and symptoms across a cycle, and knowing your own pattern is what lets Autonomic compare each day with the same point in your past cycles. It describes where your numbers sat, not what caused them, and it is not medical advice.',
@@ -43,6 +43,10 @@ export const INSIGHTS_HELP: Record<'change' | 'correlations' | 'early' | 'observ
     what: 'Smaller patterns and gaps that are not correlations: a time of day that reads better, a weekday that reliably goes badly, or a reading you used to take and have not lately.',
     why: 'Some of the most useful things in a journal are not two columns moving together. A gap here often explains why another section is empty, and a timing pattern can make every other number on this screen sharper for free.',
     learnMore: '/insights/basics/how-to-measure-hrv-accurately-at-home/',
+  },
+  experiments: {
+    what: 'Something you named and checked off in your Journal on the days it happened. Each one is compared against the days it did not happen, on your morning RMSSD, your sleep, your day score and your symptoms, the same day and up to three days later. Days you logged nothing at all are left out rather than counted as days without it.',
+    why: 'It is a way to ask your own log a specific question. A result describes what your numbers looked like on those days, not what caused them: other things change on the same days. It is not medical advice, and never a reason to change a medication on its own.',
   },
   noImpact: {
     what: 'Meds and supplements you have taken for at least three weeks, with enough days off them to compare, where nothing the app tracks moved either way. Only things tested against several metrics qualify.',

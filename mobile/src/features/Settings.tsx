@@ -488,7 +488,7 @@ function SubscriptionSheet({ controls }: { controls: SheetControls }) {
       ? 'You have full access from an access code. Nothing to pay and nothing to cancel.'
     : tier === 'trial'
       ? 'You have full access while your trial lasts. After it ends you keep journaling and unlimited HRV and POTS capture free forever; Pro unlocks your pacing budget and the deep-analysis tools.'
-      : `You're on the free plan. Journaling, HRV and POTS captures stay free forever. Upgrade for your daily pacing budget, full history, Insights, POTS results and AI reports, or restore a previous purchase from ${storeName()}.`;
+      : `You're on the free plan. Journaling, HRV and POTS captures stay free forever. Upgrade for your daily pacing budget, full history, Insights, POTS results, experiment results and AI reports, or restore a previous purchase from ${storeName()}.`;
   return (
     <View>
       <Text style={{ fontSize: 21, fontWeight: '700', color: p.text, marginBottom: 14 }}>Subscription</Text>

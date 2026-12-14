@@ -14,7 +14,7 @@
  * so the per-mutation stringify stays O(journal-without-waveforms) — small —
  * no matter how many live sessions accumulate.
  */
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import { AppState as RNAppState } from 'react-native';
 import { MMKV } from 'react-native-mmkv';
 import { keyOf, todayKey } from '../lib/dates';
@@ -1115,12 +1115,65 @@ export function subscribeStore(cb: () => void): () => void {
 }
 
 /* ---------- React binding ---------- */
+/** Module-level so its identity is stable: an inline closure made every
+ *  subscriber unsubscribe and resubscribe on every render. */
+function subscribeListener(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+}
+
 export function useStore<T>(selector: (snap: { state: AppState; v: number }) => T): T {
-  return useSyncExternalStore(
-    (cb) => { listeners.add(cb); return () => listeners.delete(cb); },
-    () => selector(cachedSnapshot),
-    () => selector(cachedSnapshot),
-  );
+  const get = () => selector(cachedSnapshot);
+  return useSyncExternalStore(subscribeListener, get, get);
+}
+
+/**
+ * The live state, re-rendering ONLY when one of the values `deps` names has
+ * changed (each compared with Object.is). This is how a component that reads
+ * a slice of the journal avoids re-rendering on every save in the app.
+ *
+ * What a dep may be, because mutations happen IN PLACE (`ensureDay` hands back
+ * the stored record and the caller edits it):
+ *   - a reference that is REPLACED on change: `s.days` (re-wrapped by
+ *     `save()` on any day write), `s.profile` (the profile sheet writes a new
+ *     one), `s.pressure` (`addPressureSample` returns a new map) and the type
+ *     maps `typeCatalog` replaces wholesale (`s.customTypes`,
+ *     `s.hiddenTypes`). NOT `s.settings`: its writers assign fields in place;
+ *   - a PRIMITIVE read out of a slice (`s.days[dk]?.food?.water`);
+ *   - a FINGERPRINT of a slice that is mutated in place, `fp(...)`. Never the
+ *     slice object itself: `s.days[dk]` is the same object before and after
+ *     an entry is pushed into it, so a dep on it would never see the change.
+ *
+ * Name every input the render reads. A missing dep is a section that does not
+ * update, which is worse than the re-render this saves.
+ */
+export function useStateWhen(deps: (s: AppState) => readonly unknown[]): AppState {
+  const memo = useRef<{ deps: readonly unknown[]; token: object } | null>(null);
+  const get = () => {
+    const next = deps(cachedSnapshot.state);
+    const prev = memo.current;
+    if (prev && prev.deps.length === next.length && prev.deps.every((v, i) => Object.is(v, next[i]))) return prev.token;
+    memo.current = { deps: next, token: {} };
+    return memo.current.token;
+  };
+  useSyncExternalStore(subscribeListener, get, get);
+  return cachedSnapshot.state;
+}
+
+/** The deps of a component that reads across the whole history (the score,
+ *  the detectors, milestones, the offer and review gates): any day, the
+ *  profile, the type catalog, settings, and the date, since "today" turns over
+ *  at midnight with nothing saved. What it skips is every save that touches
+ *  none of those, which on a Journal left open is most of them. */
+export function historyDeps(s: AppState): unknown[] {
+  return [s.days, s.profile, s.customTypes, s.hiddenTypes, fp(s.settings), todayKey()];
+}
+
+/** A dep for `useStateWhen` standing for a slice that is mutated in place: its
+ *  JSON, which changes whenever anything inside it does. Only for small slices
+ *  (one day's entries, a settings block), never the whole journal. */
+export function fp(value: unknown): string {
+  return value === undefined ? '' : JSON.stringify(value);
 }
 
 /** The cycle model in force, re-rendering when it is rebuilt. Null with

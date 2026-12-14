@@ -19,7 +19,7 @@
  * stays free of even the date helpers' module graph, and jest exercises it
  * directly.
  */
-import { CPAP_INTERRUPTED_AWAKE_MIN, scoreSet, sleepGradeParts, sleepHours, sleepInterruption, SLEEP_HR_HIGH, SLEEP_HR_LOW_1, SLEEP_HR_LOW_2, resolveProtocol } from '../scoring/day';
+import { CPAP_INTERRUPTED_AWAKE_MIN, scoreSet, sleepGradeParts, sleepInterruption, SLEEP_HR_HIGH, SLEEP_HR_LOW_1, SLEEP_HR_LOW_2, resolveProtocol } from '../scoring/day';
 import type { DaysMap } from '../scoring/day';
 import type { ScoreContext } from '../scoring';
 import { trustedReadings } from '../hrvQuality';
@@ -437,7 +437,3 @@ function countRestingReadings(days: DaysMap, dk: string, addDays: AddDays): numb
   }
   return n;
 }
-
-/** Whether the Journal's "Last night" card should open a report. Today it is
- *  simply "a night was recorded" — the report degrades to the verdict alone. */
-export const hasSleepReport = (days: DaysMap, dk: string): boolean => sleepHours(days, dk) != null;

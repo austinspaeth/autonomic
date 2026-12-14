@@ -20,7 +20,7 @@ import { orthoDeltaCat, orthoMaxDelta, rowScoreCategory, SCORE_COLORS, GRADE_LAB
 import { SALT_UNIT, fmtSalt, fmtWater, getUnits, saltNum, waterNum } from '../lib/units';
 import { sleepGrade, sleepHours, sleepInterruption, stagesForWindow, saltGoalMg, waterGoalL, type DaysMap } from '../lib/scoring/day';
 import type { SleepRecord, SleepStages } from '../lib/types';
-import { ensureDay, getSleepSeries, getState, getWaveform, save, storeSleepSeries, useAppState, useStore } from '../store/store';
+import { ensureDay, fp, getSleepSeries, getState, getWaveform, save, storeSleepSeries, useStateWhen, useStore, useUnits } from '../store/store';
 import { setJournalSectionY } from '../store/nav';
 import { pingLogged } from '../store/ping';
 import type { OpenSheet } from './forms';
@@ -35,99 +35,139 @@ import { SleepReportSheet } from './SleepReport';
 import { useEntryForms } from './forms';
 import { useDrawers } from './drawers';
 import { CycleOfferCard, CycleSection } from './cycle/Cycle';
+import { ExperimentsSection, StartExperimentLink } from './experiments/JournalCard';
 
+/**
+ * The parent subscribes to NOTHING: each card below reads the store itself,
+ * through `useStateWhen` with only the slice it draws, so a glass of water
+ * re-renders the Hydration card and not the eleven others. A card added here
+ * must do the same, or it re-renders on every save in the app.
+ */
 export function JournalSections({ dk }: { dk: string }) {
-  const p = usePalette();
-  const state = useAppState();
-  const d = state.days[dk];
-  const ctx = profileCtx(state.profile);
   const forms = useEntryForms(dk);
   const drawers = useDrawers(dk);
-  const day = d || { readings: [], activities: [], meds: [], symptoms: [], sleep: { bed: '', wake: '' }, food: { water: 0, meals: [], triggers: {} }, digestion: { movements: [] } };
   return (
     <>
+      {/* Experiments first: the one thing on this screen that is ticked rather
+          than typed, and it exists only once somebody started one. */}
+      <ExperimentsSection dk={dk} />
       {/* Cycle, right above Sleep: the one-time offer until it is answered,
           then the Cycle card while tracking is on. */}
       <CycleOfferCard dk={dk} />
       <CycleSection dk={dk} />
       <SleepSection dk={dk} />
-      {/* Readings */}
-      <Card>
-        <SectionHeader title="Readings" />
-        <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
-          {/* Imported HRV samples too short to trust are never listed — they'd
-              be tappable fiction and they'd skew every average (hrvQuality.ts). */}
-          {[...trustedReadings(day.readings)].sort((a, b) => ((a.time as string) || '').localeCompare((b.time as string) || '')).map((r) => {
-            const def = READING_TYPES[r.type];
-            if (!def) return null;
-            // Episodes grade on the max delta seen across the captured curve
-            // (a ≥30 bpm drop below baseline flags the blue warning zone).
-            const curve = r.type === 'orthostatic' ? getWaveform(String(r.id))?.sampledHr : undefined;
-            const cat = r.type === 'orthostatic' ? orthoDeltaCat(orthoMaxDelta(r, curve)) : rowScoreCategory(r, ctx);
-            return <Row key={r.id} icon={def.icon as never} title={readingLabel(r)} right={<View style={{ flexDirection: 'row', alignItems: 'center' }}>{/* A reading kept after the app flagged it: the gold alert mark, so the
-                  caveat is visible in the list and not only inside the entry.
-                  It rides the value slot rather than the title, which keeps
-                  `Row`'s string API alone. */}
-              {r.degraded ? <View style={{ marginRight: 6 }}><Icon name="alert" size={14} color={CAUTION_GOLD} /></View> : null}<RowValue text={readingRowValue(r, curve)} cat={cat} />{r.time ? <Pill text={fmtTime12(r.time)} /> : null}</View>} onPress={() => forms.openReadingSummary(r)} />;
-          })}
-          <View style={{ gap: 8, marginTop: 6 }}>
-            {/* Live HRV capture only makes sense on today — a live reading
-                belongs to the day it happens, never a back-dated one. */}
-            {dk === todayKey() ? (
-              <Pressable onPress={forms.captureHrv} style={({ pressed }) => [{ flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accent, borderRadius: radius.control, paddingVertical: 13 }, pressed && { opacity: 0.7 }]}>
-                <Icon name="activity" size={18} color="#fff" />
-                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>Capture training HRV</Text>
-              </Pressable>
-            ) : null}
-            <AddDashButton onPress={forms.pickReading} label="+ Add reading" />
-          </View>
-        </View>
-      </Card>
-      {/* Activities */}
-      <Card onLayout={(e) => setJournalSectionY('activities', e.nativeEvent.layout.y)}>
-        <SectionHeader title="Activities" />
-        <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
-          {[...(day.activities || [])].sort((a, b) => ((a.time as string) || '').localeCompare((b.time as string) || '')).map((a) => {
-            const def = typesFor(state, 'activities')[a.type];
-            if (!def) return null;
-            const headline = def.summary ? def.summary(a) : summarizeFields(def, a);
-            return <Row key={a.id} icon={def.icon as never} title={def.label} right={<View style={{ flexDirection: 'row', alignItems: 'center' }}>{headline ? <Text style={{ color: p.text, fontWeight: '600' }}>{headline}</Text> : null}{a.time ? <Pill text={fmtTime12(a.time)} /> : null}</View>} onPress={() => forms.openActivity(a)} />;
-          })}
-          <View style={{ marginTop: 6 }}><AddDashButton onPress={forms.pickActivity} label="+ Add activity" /></View>
-        </View>
-      </Card>
+      <ReadingsCard dk={dk} forms={forms} />
+      <ActivitiesCard dk={dk} forms={forms} />
       {/* Meds */}
-      <LoggedSection title="Medications & Supplements" dk={dk} arr="meds" typeMap={typesFor(state, 'meds')} onAdd={forms.pickMed} addLabel="+ Add medication" onOpen={forms.openMed} showPeriod />
+      <LoggedSection title="Medications & Supplements" dk={dk} arr="meds" onAdd={forms.pickMed} addLabel="+ Add medication" onOpen={forms.openMed} showPeriod />
       {/* Symptoms */}
-      <LoggedSection title="Symptoms" dk={dk} arr="symptoms" typeMap={typesFor(state, 'symptoms')} onAdd={forms.pickSymptom} addLabel="+ Add symptom" onOpen={forms.openSymptom} showValue showTime />
+      <LoggedSection title="Symptoms" dk={dk} arr="symptoms" onAdd={forms.pickSymptom} addLabel="+ Add symptom" onOpen={forms.openSymptom} showValue showTime />
       {/* Triggers */}
       <TriggerSection dk={dk} onAdd={drawers.triggers} onOpen={drawers.triggerGroup} />
       {/* Hydration */}
-      <HydrationSection water={+(day.food?.water || 0)} onPress={drawers.water} />
+      <HydrationSection dk={dk} onPress={drawers.water} />
       {/* Salt */}
-      <SaltSection salt={+(day.food?.salt || 0)} onPress={drawers.salt} />
-      {/* Digestion */}
-      <Card>
-        <SectionHeader title="Bowel Movements" />
-        <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
-          {[...(day.digestion?.movements || [])].sort((a, b) => (a.time || '').localeCompare(b.time || '')).map((m) => (
-            <Row key={m.id} icon="poop" title={bmLabel(m)} right={m.time ? <Pill text={fmtTime12(m.time)} /> : undefined} onPress={() => drawers.bowel(m)} />
-          ))}
-          <View style={{ marginTop: 6 }}><AddDashButton onPress={() => drawers.bowel(null)} label="+ Add bowel movement" /></View>
-        </View>
-      </Card>
+      <SaltSection dk={dk} onPress={drawers.salt} />
+      <BowelCard dk={dk} drawers={drawers} />
       {/* Notes */}
       <NotesSection dk={dk} />
+      {/* The way into the first experiment, today only, until one exists. */}
+      <StartExperimentLink dk={dk} />
     </>
+  );
+}
+
+type Forms = ReturnType<typeof useEntryForms>;
+type Drawers = ReturnType<typeof useDrawers>;
+const sortByTime = <T extends { time?: unknown }>(xs: readonly T[]): T[] =>
+  [...xs].sort((a, b) => (String(a.time || '')).localeCompare(String(b.time || '')));
+
+function ReadingsCard({ dk, forms }: { dk: string; forms: Forms }) {
+  const p = usePalette();
+  // The profile grades each row (age, sex, pacemaker); the date decides
+  // whether live capture is offered, and it changes at midnight with nothing
+  // else saved, so it is a dep too.
+  const state = useStateWhen((s) => [fp(s.days[dk]?.readings), fp(s.profile), s.settings.units, todayKey()]);
+  const ctx = profileCtx(state.profile);
+  const readings = state.days[dk]?.readings || [];
+  return (
+    <Card>
+      <SectionHeader title="Readings" />
+      <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+        {/* Imported HRV samples too short to trust are never listed — they'd
+            be tappable fiction and they'd skew every average (hrvQuality.ts). */}
+        {[...trustedReadings(readings)].sort((a, b) => ((a.time as string) || '').localeCompare((b.time as string) || '')).map((r) => {
+          const def = READING_TYPES[r.type];
+          if (!def) return null;
+          // Episodes grade on the max delta seen across the captured curve
+          // (a ≥30 bpm drop below baseline flags the blue warning zone).
+          const curve = r.type === 'orthostatic' ? getWaveform(String(r.id))?.sampledHr : undefined;
+          const cat = r.type === 'orthostatic' ? orthoDeltaCat(orthoMaxDelta(r, curve)) : rowScoreCategory(r, ctx);
+          return <Row key={r.id} icon={def.icon as never} title={readingLabel(r)} right={<View style={{ flexDirection: 'row', alignItems: 'center' }}>{/* A reading kept after the app flagged it: the gold alert mark, so the
+                caveat is visible in the list and not only inside the entry.
+                It rides the value slot rather than the title, which keeps
+                `Row`'s string API alone. */}
+            {r.degraded ? <View style={{ marginRight: 6 }}><Icon name="alert" size={14} color={CAUTION_GOLD} /></View> : null}<RowValue text={readingRowValue(r, curve)} cat={cat} />{r.time ? <Pill text={fmtTime12(r.time)} /> : null}</View>} onPress={() => forms.openReadingSummary(r)} />;
+        })}
+        <View style={{ gap: 8, marginTop: 6 }}>
+          {/* Live HRV capture only makes sense on today — a live reading
+              belongs to the day it happens, never a back-dated one. */}
+          {dk === todayKey() ? (
+            <Pressable onPress={forms.captureHrv} style={({ pressed }) => [{ flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accent, borderRadius: radius.control, paddingVertical: 13 }, pressed && { opacity: 0.7 }]}>
+              <Icon name="activity" size={18} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>Capture training HRV</Text>
+            </Pressable>
+          ) : null}
+          <AddDashButton onPress={forms.pickReading} label="+ Add reading" />
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+function ActivitiesCard({ dk, forms }: { dk: string; forms: Forms }) {
+  const p = usePalette();
+  // Units: a summary line carries distance and pace.
+  const state = useStateWhen((s) => [fp(s.days[dk]?.activities), s.customTypes, s.hiddenTypes, s.settings.units]);
+  const types = typesFor(state, 'activities');
+  return (
+    <Card onLayout={(e) => setJournalSectionY('activities', e.nativeEvent.layout.y)}>
+      <SectionHeader title="Activities" />
+      <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+        {sortByTime(state.days[dk]?.activities || []).map((a) => {
+          const def = types[a.type];
+          if (!def) return null;
+          const headline = def.summary ? def.summary(a) : summarizeFields(def, a);
+          return <Row key={a.id} icon={def.icon as never} title={def.label} right={<View style={{ flexDirection: 'row', alignItems: 'center' }}>{headline ? <Text style={{ color: p.text, fontWeight: '600' }}>{headline}</Text> : null}{a.time ? <Pill text={fmtTime12(a.time)} /> : null}</View>} onPress={() => forms.openActivity(a)} />;
+        })}
+        <View style={{ marginTop: 6 }}><AddDashButton onPress={forms.pickActivity} label="+ Add activity" /></View>
+      </View>
+    </Card>
+  );
+}
+
+function BowelCard({ dk, drawers }: { dk: string; drawers: Drawers }) {
+  const movements = useStateWhen((s) => [fp(s.days[dk]?.digestion?.movements)]).days[dk]?.digestion?.movements || [];
+  return (
+    <Card>
+      <SectionHeader title="Bowel Movements" />
+      <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+        {sortByTime(movements).map((m) => (
+          <Row key={m.id} icon="poop" title={bmLabel(m)} right={m.time ? <Pill text={fmtTime12(m.time)} /> : undefined} onPress={() => drawers.bowel(m)} />
+        ))}
+        <View style={{ marginTop: 6 }}><AddDashButton onPress={() => drawers.bowel(null)} label="+ Add bowel movement" /></View>
+      </View>
+    </Card>
   );
 }
 
 /** Water logged vs the daily goal (clean-day protocol amount, else 2.5 L).
  *  Tapping anywhere opens the water drawer. */
-function HydrationSection({ water, onPress }: { water: number; onPress: () => void }) {
+function HydrationSection({ dk, onPress }: { dk: string; onPress: () => void }) {
   const p = usePalette();
-  const state = useAppState();
-  const goal = waterGoalL(state.settings.protocol);
+  useUnits(); // the amount and goal are drawn in the user's units
+  const water = useStore((s) => +(s.state.days[dk]?.food?.water || 0));
+  const goal = useStore((s) => waterGoalL(s.state.settings.protocol));
   const pct = Math.min(1, water / goal);
   return (
     <Card>
@@ -155,8 +195,10 @@ function HydrationSection({ water, onPress }: { water: number; onPress: () => vo
 
 /** Salt logged vs the daily goal, Hydration's twin in white and milligrams
  *  (whatever the units setting). Tapping anywhere opens the salt drawer. */
-function SaltSection({ salt, onPress }: { salt: number; onPress: () => void }) {
+function SaltSection({ dk, onPress }: { dk: string; onPress: () => void }) {
   const p = usePalette();
+  useUnits();
+  const salt = useStore((s) => +(s.state.days[dk]?.food?.salt || 0));
   const goal = useStore((s) => saltGoalMg(s.state.settings.protocol));
   const pct = Math.min(1, salt / goal);
   return (
@@ -259,7 +301,7 @@ export function openSleepAdd(openSheet: OpenSheet, dk: string, canHealth = healt
 
 function SleepSection({ dk }: { dk: string }) {
   const p = usePalette();
-  const state = useAppState();
+  const state = useStateWhen((s) => [fp(s.days[dk]?.sleep), todayKey()]);
   const { openSheet } = useSheets();
   const sleep = state.days[dk]?.sleep || { bed: '', wake: '' };
   const hasData = !!(sleep.bed && sleep.wake);
@@ -383,7 +425,10 @@ function sleepNote(days: DaysMap, dk: string, hrs: number | null, interrupted: b
  *  pencil is the ONLY route to the editor for a night with data. */
 function SleepGrade({ dk, sleep }: { dk: string; sleep: { bed: string; wake: string; quality?: string; hrLow?: string | number; hrHigh?: string | number; stages?: SleepStages } }) {
   const p = usePalette();
-  const state = useAppState();
+  // The grade and its note compare this night with others (the usual
+  // overnight low), so any day write is a reason to look again; the profile
+  // carries the CPAP and pacemaker switches the grade reads.
+  const state = useStateWhen((s) => [s.days, fp(s.profile)]);
   const { openSheet } = useSheets();
   const openEdit = () => openSheet((c) => <SleepEditSheet dk={dk} controls={c} />, { fitContent: true });
   const openReport = () => openSheet(() => <SleepReportSheet dk={dk} />, { action: { icon: 'edit', onPress: openEdit } });
@@ -507,7 +552,7 @@ function SleepEditFields({ dk, sleep }: { dk: string; sleep: SleepShape }) {
  *  on change, so Done only dismisses. */
 function SleepEditSheet({ dk, controls, add }: { dk: string; controls: SheetControls; add?: boolean }) {
   const p = usePalette();
-  const state = useAppState();
+  const state = useStateWhen((s) => [fp(s.days[dk]?.sleep)]);
   const sleep = state.days[dk]?.sleep || { bed: '', wake: '' };
   return (
     <View>
@@ -527,13 +572,14 @@ function SleepEditSheet({ dk, controls, add }: { dk: string; controls: SheetCont
   );
 }
 
-function LoggedSection({ title, dk, arr, typeMap, onAdd, addLabel, onOpen, showValue, showTime, showPeriod }: {
-  title: string; dk: string; arr: 'meds' | 'symptoms'; typeMap: Record<string, { label: string; icon: string; summary?: (r: never) => string }>;
+function LoggedSection({ title, dk, arr, onAdd, addLabel, onOpen, showValue, showTime, showPeriod }: {
+  title: string; dk: string; arr: 'meds' | 'symptoms';
   onAdd: () => void; addLabel: string; onOpen: (r: never) => void; showValue?: boolean; showTime?: boolean; showPeriod?: boolean;
 }) {
-  const state = useAppState();
+  const state = useStateWhen((s) => [fp(s.days[dk]?.[arr]), s.customTypes, s.hiddenTypes]);
+  const typeMap = typesFor(state, arr);
   const p = usePalette();
-  const list = [...(state.days[dk]?.[arr] || [])].sort((a, b) => ((a.time as string) || '').localeCompare((b.time as string) || ''));
+  const list = sortByTime(state.days[dk]?.[arr] || []);
   return (
     <Card>
       <SectionHeader title={title} />
@@ -568,7 +614,7 @@ function LoggedSection({ title, dk, arr, typeMap, onAdd, addLabel, onOpen, showV
  *  plain row with its own remove. */
 function TriggerSection({ dk, onAdd, onOpen }: { dk: string; onAdd: () => void; onOpen: (logId: string, count: number) => void }) {
   const p = usePalette();
-  const state = useAppState();
+  const state = useStateWhen((s) => [fp(s.days[dk]?.food?.triggers), fp(s.days[dk]?.food?.triggerLogs), s.customTypes, s.hiddenTypes]);
   const trigTypes = typesFor(state, 'triggers');
   const food = state.days[dk]?.food;
   const groups = sortedTriggerLogs(food)

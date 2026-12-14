@@ -45,7 +45,8 @@
         { label: 'Blood pressure and resting heart rate', free: true, pro: true },
         { label: 'Apple Health and Health Connect', detail: 'Sleep, workouts, heart rate and steps come in on their own', free: true, pro: true },
         { label: 'Cycle tracking and forecasts', free: true, pro: true },
-        { label: 'Your own activities, meds, symptoms and triggers', free: true, pro: true }
+        { label: 'Your own activities, meds, symptoms and triggers', free: true, pro: true },
+        { label: 'Experiments', detail: 'Name something, check it off on the days it happens', free: true, pro: true }
       ]
     },
     {
@@ -57,6 +58,7 @@
         { label: 'Daily pacing budget', detail: 'With alerts, home screen widgets and your Apple Watch', free: false, pro: true },
         { label: 'Insights', detail: 'What lines up with your better days, including the weather', free: false, pro: true },
         { label: 'POTS stand test and episode results', free: false, pro: true },
+        { label: 'Experiment results', detail: 'Whether it tends to help or hurt, from your own log', free: false, pro: true },
         { label: 'How your cycle moves your numbers', free: false, pro: true },
         { label: 'Full history of every metric', free: false, pro: true },
         { label: 'AI reports for you and your doctor', free: false, pro: true }
@@ -72,7 +74,7 @@
   ];
 
   const faq = [
-    { q: 'Is Autonomic really free?', a: `Yes. The journal is free forever, with no account and no ads, and that includes unlimited HRV readings, every POTS stand test and episode capture, your daily Autonomic Outlook, crash warnings, cycle tracking, backups and export. Autonomic Pro (${monthly} a month or ${yearly} a year) adds the deeper answers: the pacing budget, Insights, your full history, stand test results and AI reports.` },
+    { q: 'Is Autonomic really free?', a: `Yes. The journal is free forever, with no account and no ads, and that includes unlimited HRV readings, every POTS stand test and episode capture, your daily Autonomic Outlook, crash warnings, cycle tracking, backups and export. Autonomic Pro (${monthly} a month or ${yearly} a year) adds the deeper answers: the pacing budget, Insights, your full history, stand test results, experiment results and AI reports.` },
     { q: 'Do I need a card to try Pro?', a: `No. Every install opens with ${pricing.trialDays} days of Pro on its own, with no card and no account. You only go through the App Store or Google Play if you decide to subscribe.` },
     { q: `What happens when the ${pricing.trialDays} days of Pro end?`, a: 'You move to the free plan and nothing is deleted. Your journal, readings and stand tests stay on your phone, the free features keep working, and the Pro views wait for you if you subscribe later.' },
     { q: 'How do I cancel?', a: 'Pro is a subscription through the App Store or Google Play, so you cancel it in your store’s subscription settings, like any other app. There is no Autonomic account to close, and Pro stays on until the end of the period you paid for.' },
@@ -92,7 +94,7 @@
       downloadUrl: [appStoreUrl, playStoreUrl],
       offers: [
         { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: pricing.currency, description: 'The journal, unlimited HRV readings, POTS stand test capture, the daily Autonomic Outlook, backups and export. Free forever.' },
-        { '@type': 'Offer', name: 'Autonomic Pro, monthly', price: pricing.monthly.toFixed(2), priceCurrency: pricing.currency, description: `Pacing budget, Insights, full history, POTS results and AI reports. ${pricing.trialDays} days free on every install.` },
+        { '@type': 'Offer', name: 'Autonomic Pro, monthly', price: pricing.monthly.toFixed(2), priceCurrency: pricing.currency, description: `Pacing budget, Insights, full history, POTS results, experiment results and AI reports. ${pricing.trialDays} days free on every install.` },
         { '@type': 'Offer', name: 'Autonomic Pro, yearly', price: pricing.yearly.toFixed(2), priceCurrency: pricing.currency, description: `Everything in Pro, billed yearly. ${pricing.trialDays} days free on every install.` }
       ]
     }

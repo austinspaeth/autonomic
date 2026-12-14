@@ -19,82 +19,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { radius, usePalette } from '../theme';
-import { useAppState } from '../store/store';
+import { historyDeps, useStateWhen } from '../store/store';
 import { resolveProtocol } from '../lib/scoring/day';
 import { findTrend, trendGate, type TrendMetricId } from '../lib/trends';
 import { noteTrendShown, trendMemory } from '../lib/trends/memory';
 import { profileCtx } from '../lib/scoring';
 
-/** Which Progress section each metric was computed from (category ids in
- *  src/lib/analysis/categories.ts), so a tap lands on that chart rather than the
- *  top of the page. Outlook renders first and untitled, so the score-derived
- *  metrics correctly land at the top.
- *
- *  The Trend card below no longer navigates; the one consumer today is Insights'
- *  Trend Watch, whose rows route through this over the wider WATCH_PRIORITY set.
- *  It still covers every metric, which is also what a future per-metric
- *  destination for this card would build on. */
-/**
- * The CARD inside that section, by title, so a claim lands on its own chart.
- *
- * A section is several charts long: 'hrv' opens on Power distribution and
- * 'outlook' on the score gauge, so "RMSSD" and "Clean days" both landed the
- * reader on a different metric from the one they tapped. Titles rather than ids
- * because that is what the cards have — `AnalysisCard.title` for a built card,
- * the metric's own label inside `HrvProgress` — and both are matched exactly.
- * A metric with no entry (or whose card this range has no data for) still lands
- * on its section.
- */
-export const METRIC_CARD: Partial<Record<TrendMetricId, string>> = {
-  badDays: 'Clean Days',
-  cleanDays: 'Clean Days',
-  rmssd: 'RMSSD',
-  sdnn: 'SDNN',
-  pnn50: 'pNN50',
-  totalPower: 'Power distribution',
-  lfPeak: 'LF peak',
-  restingHr: 'Resting Heart Rate',
-  sys: 'Blood Pressure',
-  dia: 'Blood Pressure',
-  orthoDelta: 'POTS Episodes',
-  sleepConsistency: 'Duration',
-  sleepDuration: 'Duration',
-  sleepingHr: 'Sleeping HR',
-  waterIntake: 'Hydration',
-  saltIntake: 'Salt',
-  bmCount: 'Bowel movements',
-  stoolForm: 'Bowel movements',
-  // No symptomLoad: Progress has no symptom chart, and its `triggers` section
-  // charts trigger EXPOSURE counts — a different quantity. It lands on the
-  // section, which is the nearest true thing.
-};
-
-export const METRIC_SECTION: Record<TrendMetricId, string> = {
-  score: 'outlook',
-  badDays: 'outlook',
-  cleanDays: 'outlook',
-  rmssd: 'hrv',
-  sdnn: 'hrv',
-  pnn50: 'hrv',
-  totalPower: 'hrv',
-  lfPeak: 'hrv',
-  restingHr: 'vitals',
-  sys: 'vitals',
-  dia: 'vitals',
-  orthoDelta: 'pots',
-  sleepConsistency: 'sleep',
-  sleepDuration: 'sleep',
-  sleepingHr: 'sleep',
-  waterIntake: 'triggers',
-  saltIntake: 'triggers',
-  symptomLoad: 'triggers',
-  bmCount: 'gut',
-  stoolForm: 'gut',
-};
-
 export function TrendCard({ dk }: { dk: string }) {
   const p = usePalette();
-  const state = useAppState();
+  const state = useStateWhen(historyDeps);
 
   // Pacing memory is component state, not a bare read: claiming a finding below
   // has to re-render this card onto the pinned branch, or it would keep

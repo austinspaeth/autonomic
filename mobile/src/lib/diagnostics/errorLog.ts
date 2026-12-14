@@ -136,11 +136,6 @@ export function getErrorLog(): LoggedError[] {
   try { return [...load()]; } catch { return []; }
 }
 
-export function clearErrorLog(): void {
-  mem = [];
-  try { store()?.delete(KEY); } catch { /* in-memory only */ }
-}
-
 /* ---------- global hook ---------- */
 
 let installed = false;

@@ -696,6 +696,3 @@ function listOf(items: string[]): string {
   if (items.length < 2) return items[0] || '';
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
-
-/** Outcome ids a change may be reported for, exported for the tests. */
-export const CHANGE_OUTCOMES: TrendMetricId[] = CORRELATION_OUTCOMES;

@@ -25,6 +25,10 @@ import type {
   DayLoad,
   DayRecord,
   Entry,
+  Experiment,
+  ExperimentOutcome,
+  ExperimentResult,
+  ExperimentRun,
   FoodRecord,
   Meal,
   Movement,
@@ -301,6 +305,100 @@ function cleanBodyTemp(v: unknown): BodyTempMap | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/* ---------- experiments ---------- */
+
+const EXP_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const EXP_OUTCOMES = ['rmssd', 'sleep', 'score', 'symptoms'] as const;
+const EXP_NAME_MAX = 60;
+const finite = (x: unknown): x is number => typeof x === 'number' && isFinite(x);
+
+/** A frozen result, rebuilt field by field. A result this build cannot read
+ *  is dropped whole: an experiment without one reads as unconcluded, which is
+ *  never a claim, where a half-read verdict would be one. */
+function cleanExperimentResult(v: unknown): ExperimentResult | undefined {
+  if (!isPlainObject(v)) return undefined;
+  if (!['positive', 'negative', 'none'].includes(v.verdict as string)) return undefined;
+  if (typeof v.at !== 'string' || !DATE_KEY_RE.test(v.at) || typeof v.startDk !== 'string' || !DATE_KEY_RE.test(v.startDk)) return undefined;
+  if (!finite(v.lag) || v.lag < 0 || v.lag > 3) return undefined;
+  if (!Array.isArray(v.outcomes) || typeof v.states !== 'string' || !/^[01.]*$/.test(v.states) || !Array.isArray(v.rmssd)) return undefined;
+  const outcomes: ExperimentOutcome[] = [];
+  for (const o of v.outcomes) {
+    if (!isPlainObject(o) || !EXP_OUTCOMES.includes(o.id as never)) return undefined;
+    outcomes.push({
+      id: o.id as ExperimentOutcome['id'],
+      gap: finite(o.gap) ? o.gap : null,
+      nWith: finite(o.nWith) ? o.nWith : 0,
+      nWithout: finite(o.nWithout) ? o.nWithout : 0,
+      p: finite(o.p) ? o.p : 1,
+      q: finite(o.q) ? o.q : 1,
+      survives: o.survives === true,
+      effect: finite(o.effect) ? o.effect : 0,
+      strength: finite(o.strength) ? Math.max(0, Math.min(1, o.strength)) : 0,
+    });
+  }
+  const out: ExperimentResult = {
+    verdict: v.verdict as ExperimentResult['verdict'],
+    mixed: v.mixed === true,
+    lag: Math.round(v.lag),
+    at: v.at,
+    startDk: v.startDk,
+    exposed: finite(v.exposed) ? v.exposed : 0,
+    without: finite(v.without) ? v.without : 0,
+    unknown: finite(v.unknown) ? v.unknown : 0,
+    days: finite(v.days) ? v.days : v.states.length,
+    outcomes,
+    rmssd: v.rmssd.map((x) => (finite(x) ? x : null)),
+    states: v.states,
+  };
+  const c = v.context;
+  if (isPlainObject(c) && typeof c.label === 'string' && c.label && finite(c.count) && finite(c.total)) {
+    out.context = { label: c.label, count: c.count, total: c.total, med: c.med === true };
+  }
+  return out;
+}
+
+/** The experiments map. An experiment is a name and a start; anything else is
+ *  optional and rebuilt field by field, so a field this build does not know
+ *  is dropped rather than carried as junk. */
+function cleanExperiments(v: unknown): Record<string, Experiment> | undefined {
+  if (!isPlainObject(v)) return undefined;
+  const out: Record<string, Experiment> = {};
+  for (const [id, e] of Object.entries(v)) {
+    if (!EXP_ID_RE.test(id) || !isPlainObject(e)) continue;
+    const name = typeof e.name === 'string' ? e.name.trim().slice(0, EXP_NAME_MAX) : '';
+    if (!name || typeof e.startDk !== 'string' || !DATE_KEY_RE.test(e.startDk)) continue;
+    const status = (['running', 'concluded', 'ended'] as const).includes(e.status as never) ? e.status as Experiment['status'] : 'running';
+    const exp: Experiment = { id, name, startDk: e.startDk, status };
+    if (typeof e.endDk === 'string' && DATE_KEY_RE.test(e.endDk)) exp.endDk = e.endDk;
+    const result = cleanExperimentResult(e.result);
+    if (result) exp.result = result;
+    // A concluded experiment whose result did not survive has nothing to show:
+    // it goes back to collecting rather than claiming a finished run.
+    if (exp.status === 'concluded' && !exp.result) { exp.status = 'running'; delete exp.endDk; }
+    if (Array.isArray(e.runs)) {
+      const runs: ExperimentRun[] = [];
+      for (const r of e.runs) {
+        if (!isPlainObject(r) || typeof r.startDk !== 'string' || !DATE_KEY_RE.test(r.startDk) || typeof r.endDk !== 'string' || !DATE_KEY_RE.test(r.endDk)) continue;
+        const rr: ExperimentRun = { startDk: r.startDk, endDk: r.endDk };
+        const res = cleanExperimentResult(r.result);
+        if (res) rr.result = res;
+        runs.push(rr);
+      }
+      if (runs.length) exp.runs = runs;
+    }
+    out[id] = exp;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A day's checks: only `true` against an experiment that still exists. */
+function cleanDayExperiments(v: unknown, known: Record<string, Experiment> | undefined): Record<string, true> | undefined {
+  if (!isPlainObject(v) || !known) return undefined;
+  const out: Record<string, true> = {};
+  for (const [id, on] of Object.entries(v)) if (on === true && Object.prototype.hasOwnProperty.call(known, id)) out[id] = true;
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** A structurally-broken protocol crashes clean-day scoring; if any section is
  *  off-shape, drop the whole thing so the app falls back to its default. */
 function cleanProtocol(v: unknown): Protocol | undefined {
@@ -469,6 +567,7 @@ export function migrate(s: unknown): AppState {
 
   const pressure = cleanPressure(src.pressure);
   const bodyTemp = cleanBodyTemp(src.bodyTemp);
+  const experiments = cleanExperiments(src.experiments);
   const out: AppState = {
     version: SCHEMA_VERSION,
     settings,
@@ -500,6 +599,7 @@ export function migrate(s: unknown): AppState {
     days: {},
     ...(pressure ? { pressure } : {}),
     ...(bodyTemp ? { bodyTemp } : {}),
+    ...(experiments ? { experiments } : {}),
   };
 
   // Retire catalog references to the removed upper/lower split. Hidden types
@@ -537,6 +637,7 @@ export function migrate(s: unknown): AppState {
     }
     const load = cleanLoad(d.load);
     const cycle = cleanCycle(d.cycle);
+    const checks = cleanDayExperiments(d.experiments, experiments);
     out.days[k] = {
       sleep,
       readings: cleanEntries(d.readings),
@@ -548,6 +649,7 @@ export function migrate(s: unknown): AppState {
       ...(typeof d.notes === 'string' && d.notes ? { notes: d.notes } : {}),
       ...(load ? { load } : {}),
       ...(cycle ? { cycle } : {}),
+      ...(checks ? { experiments: checks } : {}),
     };
   });
   out.meta.sleepReframed = true;

@@ -8,14 +8,14 @@ import { Card, Segmented } from '../components/ui';
 import { useSheets } from '../components/Sheet';
 import { radius, usePalette } from '../theme';
 import { fmtNum, fmtShort, todayKey } from '../lib/dates';
-import { useAppState } from '../store/store';
+import { historyDeps, useStateWhen } from '../store/store';
 import { pingFeature } from '../store/ping';
 import { buildMilestoneDays, buildMilestoneGroups } from '../lib/analysis/milestones';
 import { resolveProtocol } from '../lib/scoring/day';
 import { profileCtx } from '../lib/scoring';
 
 export function useMilestones() {
-  const state = useAppState();
+  const state = useStateWhen(historyDeps);
   const { days, customTypes } = state;
   const profile = state.profile;
   const { protocol, protocolSetOn } = state.settings;

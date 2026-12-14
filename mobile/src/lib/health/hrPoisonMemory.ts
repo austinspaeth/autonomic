@@ -239,8 +239,3 @@ export function takeHrPoisonRehearsal(): boolean {
 export function hrPoisonDump(): string {
   try { return hrPoisonRow(poisoned()); } catch { return 'unreadable'; }
 }
-
-/** Test seam. */
-export function resetHrPoisonCache(): void {
-  mem = null; previous = undefined; active = []; rehearsed = false;
-}

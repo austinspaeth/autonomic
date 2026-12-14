@@ -2,7 +2,7 @@
   "expo": {
     "name": "Autonomic",
     "slug": "autonomic",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "scheme": "autonomic",
     "orientation": "portrait",
     "icon": "./assets/autonomic-icon.png",
@@ -149,6 +149,7 @@
       "expo-asset",
       "expo-font",
       "./plugins/withR8Memory",
+      "./plugins/withNoFrescoCodecs",
       "./plugins/withPodDeploymentFloor",
       "react-native-health-connect",
       [

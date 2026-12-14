@@ -14,7 +14,7 @@ import { chipLabel } from '../../lib/cycle/copy';
 import { PHASE_LABEL, phaseColumns } from '../../lib/cycle';
 import { USUAL_DAYS, cycleMetricValue, phaseDetail, type CycleRowId } from '../../lib/insights/cycle';
 import { profileCtx } from '../../lib/scoring';
-import { useAppState, useCycleModel } from '../../store/store';
+import { useCycleModel, useStateWhen } from '../../store/store';
 import { CycleRing } from './CycleRing';
 
 const COPY: Record<CycleRowId, { label: string; unit: string; dp: number }> = {
@@ -35,7 +35,7 @@ export function CyclePhaseNote({ dk, metric, current, style }: {
   style?: object;
 }) {
   const p = usePalette();
-  const state = useAppState();
+  const state = useStateWhen((s) => [s.days, s.profile]);
   const model = useCycleModel();
   const c = COPY[metric];
   const detail = useMemo(() => {
@@ -84,7 +84,7 @@ export function CyclePhaseNote({ dk, metric, current, style }: {
  */
 export function CyclePhaseTable({ metric, title }: { metric: CycleRowId; title: string }) {
   const p = usePalette();
-  const state = useAppState();
+  const state = useStateWhen((s) => [s.days, s.profile]);
   const model = useCycleModel();
   const c = COPY[metric];
   const cols = useMemo(

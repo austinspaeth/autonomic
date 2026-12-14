@@ -502,7 +502,7 @@ old web app so old `export.json` files import directly.
   `isTrustedReading` / `trustedReadings` drop `imported` HRV entries whose
   `durationSec` (stamped with real RR coverage at import) is under
   `IMPORTED_HRV_MIN_SEC`, in the Journal list, `scoreSet` / `blueZone` /
-  `metricHistory`, `acReadVals` / `acTotalPower` (so all of Analysis, Progress and
+  `metricHistory`, `acReadVals` (so all of Analysis, Progress and
   the widgets), milestones and the Insights prompts. Readings captured in-app are
   never filtered, however short. Journals imported by older builds are repaired on
   load by `stampImportedHrvCoverage` (store `loadState`), which stamps coverage
@@ -1315,7 +1315,7 @@ old web app so old `export.json` files import directly.
   captures, on the watch and on a strap**. Pro: Progress
   week/month/year (free clips at the 14-day Day view), full historical metric
   analysis, the whole Insights tab, **reading a POTS RESULT**, the AI report
-  cards and **making a doctor PDF** (both reports on the Reports tab). The watch used to lock its POTS Test and POTS Episode rows on
+  cards, **making a doctor PDF** (both reports on the Reports tab) and **reading an experiment result**. The watch used to lock its POTS Test and POTS Episode rows on
   `relay.pro` and the picker locked the in-app stand test; neither gates
   anything now (the flag is still mirrored). A stand test and an episode happen
   at a moment that cannot be rescheduled around a subscription, and a device
@@ -1753,6 +1753,53 @@ old web app so old `export.json` files import directly.
   Its rows are one sunk table, not bubbles (bubbles open things). Skeleton
   height rides `shape.weeks` / `weeksHeight`, optional so an older stored shape
   still parses.
+- **An EXPERIMENT is a name the user checks off on the days it happens, and
+  the engine finds the rest** (`src/lib/experiments/`, pure + tested;
+  `store/experiments.ts`; `features/experiments/`). `state.experiments` is top
+  level (a NAME, never a catalog type) and the checks live on the day as
+  `days[dk].experiments: { [id]: true }`, written through `mutate` /
+  `ensureDay`; both have cleaners in `migrate.ts` (a check for a deleted
+  experiment is dropped there too), and the checks are kept OUT of the
+  Insights sweep (a test pins `buildFactors` blind to them). **A day without a
+  check is a without-day ONLY when it is engaged** (`isEngagedDay`, the
+  `isTrackedDay` rule); anything else is "not logged", never "it didn't
+  happen", and a check alone does not make a day engaged. **The DELAY is found,
+  not asked**: four fixed outcomes (first trusted baseline RMSSD via
+  `firstBaselineRmssd`, sleep via `sleepGradeParts`, `dayScore`, symptom count,
+  0 only on an engaged day) at lags 0-3, all 16 tests in ONE BH family, rank
+  statistics, medians, `hasVisibleDelta`, and the detrended re-test on a run of
+  `DETREND_MIN_SPAN` days. At lag k an outcome day t is EXPOSED when t-k was
+  checked and WITHOUT only when every day t-k..t is a known without-day, so
+  yesterday's check never sits in today's without group. **Looks are FIXED
+  checkpoints** (6th/10th/15th/20th exposure + `MAX_LAG`, and day 60), at most
+  `MAX_LOOKS`, each at `LOOK_Q` = 0.10/5, replayed from the journal so a
+  relaunch adds no look. MEASURED: 6 of 300 noise journals concluded positive
+  or negative, and an 8 ms next-day RMSSD drop on a 6 ms spread was found 66 in
+  100; a 15-day cap at 0.01 found it 30 in 100, and 0.05 put noise past 1 in
+  30. Move those together and re-measure. **The verdict is a WEIGHTED BALANCE**
+  (RMSSD 3, symptoms 2, day score 1, sleep 1: the score already contains HRV
+  and sleep): weight × signed effect × evidence strength, a survivor required,
+  `LEAN_SHARE` (2/3) of the absolute total to call a side, a split is "No clear
+  impact" (mixed), and a null is called only at a FINAL look. Once concluded
+  the result is FROZEN on the experiment, chart columns included, and
+  collection stops; "Keep testing" starts a fresh run and keeps the old one in
+  `runs`. **Copy never touches the name**: it is a title and nothing else, and
+  every sentence is a template from `lib/experiments/copy.ts` built only from
+  outcomes, delay and counts (a test walks every combination); the context note
+  names another item by its `typesFor` label and adds the medication sentence
+  for a med. Max `MAX_RUNNING` (3) at once, said in the start sheet with the
+  button disabled. Capture is FREE (start, check, end, past list); READING a
+  result is Pro (`openExperiment` raises a `fitContent` lock card on the free
+  tier, `pay` letter `X`), and results are computed for everyone so an upgrade
+  shows them at once. The Journal card sits first in `JournalSections` and only
+  exists once an experiment does (today's Journal ends with a quiet "Start an
+  experiment" until then); it also settles experiments, deferred and debounced.
+  The Insights card sits above Biggest change in both states and rides
+  `shape.experiments` / `experimentsHeight`. Pings: `use` X started / K kept
+  testing / E ended / H past list opened, `log` X a check (never the undo),
+  `fnd` X / J / Q a result opened from Insights / the Journal / the past list,
+  `pay` X. **The lambda must be deployed before a build carrying them ships.**
+  JS only.
 - **The weak tier answers TWO different empty screens** (`Correlation.tier`).
   `'early'` is the original: a journal too YOUNG for the main sweep, relaxed coverage
   floors, "Early signals". `'unconfirmed'` is the new one: a long, well-logged

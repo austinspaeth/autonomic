@@ -32,7 +32,7 @@ import { useToast } from '../components/Toast';
 import { radius, usePalette } from '../theme';
 import { hexA } from '../lib/color';
 import { todayKey } from '../lib/dates';
-import { useAppState } from '../store/store';
+import { historyDeps, useStateWhen } from '../store/store';
 import { NOTE_SUBJECT, reviewCardDue, reviewCardLive, reviewUrlFor } from '../lib/review/card';
 import {
   FORCE_REVIEW_CARD, beginFailureWatch, noteReviewCardAnswered, noteReviewCardShown,
@@ -55,7 +55,7 @@ const STAR_GOLD = '#e3a51c';
 export function ReviewRequestCard({ dk }: { dk: string }) {
   const p = usePalette();
   const toast = useToast();
-  const state = useAppState();
+  const state = useStateWhen(historyDeps);
   const forced = __DEV__ && FORCE_REVIEW_CARD;
   // A card already raised renders from its own memory and asks nothing further
   // — see `standing` in ../lib/review/card. `answered` hides it for the rest of

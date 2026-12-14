@@ -63,6 +63,3 @@ export function markDeclinedKeys(keys: string[]): void {
   mem = next.length > MAX_KEYS ? next.slice(next.length - MAX_KEYS) : next;
   try { store()?.set(KEY_DECLINED, JSON.stringify(mem)); } catch { /* in-memory only this session */ }
 }
-
-/** Test seam. */
-export function resetDeclinedCache(): void { mem = null; }

@@ -736,13 +736,13 @@ export function pingLogged(kind: LogKind, type?: string): void {
 /** A feature was used: `'milestones'` (the sheet opened), `'protocol'` (the
  *  clean-day protocol saved) or `'pacing'` (the budget sheet opened by somebody
  *  who can read it — the locked half of that same tap is `pingViewOpened`). */
-export function pingFeature(feature: 'milestones' | 'protocol' | 'pacing' | 'unpause' | 'cycle' | 'cpap'): void {
+export function pingFeature(feature: 'milestones' | 'protocol' | 'pacing' | 'unpause' | 'cycle' | 'cpap' | 'experiment-start' | 'experiment-keep' | 'experiment-end' | 'experiment-past'): void {
   pingPerLetter('use', KEY_LAST_USE, featureCode(feature));
 }
 
 /** An Insights finding was opened into its deep-dive card. Fired from the
  *  sheet itself, so every row that opens one is covered. */
-export function pingFinding(finding: 'early' | 'unconfirmed' | 'change' | 'correlation'): void {
+export function pingFinding(finding: 'early' | 'unconfirmed' | 'change' | 'correlation' | 'experiment-insights' | 'experiment-journal' | 'experiment-past'): void {
   pingPerLetter('fnd', KEY_LAST_FND, findingCode(finding));
 }
 

@@ -377,7 +377,7 @@ WHAT'S FREE, WHAT'S PRO
 
 Free forever: unlimited live HRV captures, cycle tracking, POTS stand tests and episodes, journaling, manual readings, your daily score and outlook, the Apple Watch HR monitor, 14 days of charts and full export.
 
-Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, cycle impact charts, Insights, POTS results and AI doctor reports. It is $9.99/month or $59.99/year, billed to your Apple ID and renewing automatically until cancelled. Cancel anytime in your App Store settings.
+Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, cycle impact charts, Insights, POTS results, experiment results and AI doctor reports. It is $9.99/month or $59.99/year, billed to your Apple ID and renewing automatically until cancelled. Cancel anytime in your App Store settings.
 
 Terms of Use: https://autonomic.care/terms-of-service/
 Privacy Policy: https://autonomic.care/privacy-policy/
@@ -567,7 +567,7 @@ WHAT'S FREE, WHAT'S PRO
 
 Free forever: unlimited live HRV captures, cycle tracking, POTS stand tests and episodes from a chest strap, journaling, manual readings, your daily Autonomic Score and outlook, 14 days of progress charts, and backup and export.
 
-Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, cycle impact charts, Insights, POTS results and AI doctor reports. It is $9.99 per month or $59.99 per year, billed through Google Play. Subscriptions renew automatically until cancelled; manage or cancel anytime in Google Play > Subscriptions.
+Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, cycle impact charts, Insights, POTS results, experiment results and AI doctor reports. It is $9.99 per month or $59.99 per year, billed through Google Play. Subscriptions renew automatically until cancelled; manage or cancel anytime in Google Play > Subscriptions.
 
 IMPORTANT: Autonomic is a personal journal and education tool, not a medical device. It does not diagnose or treat any disease. Always discuss protocol or medication changes with your doctor.
 
@@ -720,7 +720,7 @@ WHAT'S FREE, WHAT'S PRO
 
 Free forever: unlimited live HRV captures, PoTS stand tests and episodes, journaling, manual readings, your daily score and outlook, the Apple Watch HR monitor, 14 days of charts and full export.
 
-Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, Insights, PoTS results and AI doctor reports. It is £X.XX/month or £X.XX/year, billed to your Apple ID and renewing automatically until cancelled. Cancel anytime in your App Store settings.
+Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, Insights, PoTS results, experiment results and AI doctor reports. It is £X.XX/month or £X.XX/year, billed to your Apple ID and renewing automatically until cancelled. Cancel anytime in your App Store settings.
 
 Terms of Use: https://autonomic.care/terms-of-service/
 Privacy Policy: https://autonomic.care/privacy-policy/
@@ -805,7 +805,7 @@ WHAT'S FREE, WHAT'S PRO
 
 Free forever: unlimited live HRV captures, PoTS stand tests and episodes from a chest strap, journaling, manual readings, your daily Autonomic Score and outlook, 14 days of progress charts, and backup and export.
 
-Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, Insights, PoTS results and AI doctor reports. It is £X.XX per month or £X.XX per year, billed through Google Play. Subscriptions renew automatically until cancelled; manage or cancel anytime in Google Play > Subscriptions.
+Autonomic Pro adds the pacing budget, week / month / year progress, full historical analysis, Insights, PoTS results, experiment results and AI doctor reports. It is £X.XX per month or £X.XX per year, billed through Google Play. Subscriptions renew automatically until cancelled; manage or cancel anytime in Google Play > Subscriptions.
 
 
 IMPORTANT: Autonomic is a personal journal and education tool, not a medical device. It does not diagnose or treat any disease. Always discuss protocol or medication changes with your GP or specialist.

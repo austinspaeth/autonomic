@@ -114,22 +114,6 @@ export function timeToFloor(hr: readonly HrPoint[]): number | null {
   return Math.max(0, Math.round(best.t - hr[0].t));
 }
 
-/**
- * A centred moving average over the curve, for the line drawn through the
- * per-sample scatter. Window is in samples, not seconds, because sample
- * cadence varies by source and the line is a reading aid, not a statistic.
- */
-export function smoothHr(hr: readonly HrPoint[], window = 15): HrPoint[] {
-  if (hr.length < 3) return [...hr];
-  const half = Math.max(1, Math.floor(window / 2));
-  return hr.map((q, i) => {
-    const from = Math.max(0, i - half), to = Math.min(hr.length - 1, i + half);
-    let sum = 0;
-    for (let j = from; j <= to; j++) sum += hr[j].bpm;
-    return { t: q.t, bpm: sum / (to - from + 1) };
-  });
-}
-
 /** Prior nights needed before a "typical low" is claimed. */
 export const TYPICAL_LOW_MIN_NIGHTS = 3;
 /** How many prior nights it looks back over. */
@@ -186,12 +170,6 @@ export function wakeStats(spans: readonly StageSpan[] | null | undefined): WakeS
     longestMin: Math.round(longest / 60),
     blocks: awake,
   };
-}
-
-/** Total length of the night the spans describe, in seconds. */
-export function spansDuration(spans: readonly StageSpan[] | null | undefined): number {
-  if (!spans || !spans.length) return 0;
-  return spans.reduce((m, s) => Math.max(m, s.s + s.d), 0);
 }
 
 /* ---------- respiratory rate ---------- */

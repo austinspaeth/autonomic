@@ -62,12 +62,6 @@ export function useNotificationPermission(): { status: NotificationPermission | 
 }
 
 export const REMINDER_TITLE = 'Daily reminder';
-/** Wizard card while it's still off: an invitation, not a label. Once it's on,
- *  the card states the fact (REMINDER_TITLE + the time) instead. */
-export const REMINDER_SETUP_TITLE = 'Set up daily reminder';
-/** Kept to a single line — the wizard card is tight, and the full reasoning
- *  lives in PICKER_NOTE once they open the picker. */
-export const REMINDER_BLURB = 'Same time daily, accurate baseline.';
 
 /** Reminder state + the shared check/uncheck flow. */
 export function useReminderToggle() {

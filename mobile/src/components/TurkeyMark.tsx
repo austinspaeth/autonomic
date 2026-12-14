@@ -19,9 +19,6 @@ import React from 'react';
 import Svg, { G, Path } from 'react-native-svg';
 
 const VB = { x: -5, y: 10, w: 1091, h: 741 };
-
-/** Width this mark needs at a given height. */
-export const turkeyMarkWidth = (height: number): number => (height * VB.w) / VB.h;
 /** Height that fits a given width, so it can drop into the brand mark's slot. */
 export const turkeyMarkHeight = (width: number): number => (width * VB.h) / VB.w;
 

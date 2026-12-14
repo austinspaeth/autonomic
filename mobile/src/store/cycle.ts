@@ -10,7 +10,7 @@
  * tracking is turned on, which carries no phase, no flow and no mode.
  */
 import { AppState as RNAppState, Platform } from 'react-native';
-import type { CycleFlow, CycleMode, CycleSettings } from '../lib/types';
+import type { CycleFlow, CycleMode } from '../lib/types';
 import { addDays, todayKey } from '../lib/dates';
 import { health } from '../lib/health';
 import { getDeclinedKeys, markDeclinedKeys } from '../lib/health/declined';
@@ -28,10 +28,6 @@ export const CYCLE_HISTORY_DAYS = 365;
 /** What a foreground sync re-reads: long enough to catch a period logged in
  *  another app after the fact, short enough to be cheap on every open. */
 const SYNC_DAYS = 45;
-
-export function cycleSettings(): CycleSettings | undefined {
-  return getState().settings.cycle;
-}
 
 export const cycleEnabled = (): boolean => !!getState().settings.cycle?.enabled;
 

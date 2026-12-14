@@ -5,7 +5,7 @@ import { defaultState } from '../../migrate';
 import { addDays, todayKey } from '../../dates';
 import type { AppState, Entry } from '../../types';
 import { buildReportModel, estimateHeight, fitToPage, md, pageBody, REPORT_DAYS, type ReportModel } from '../model';
-import { renderReportHtml, withZoom } from '../html';
+import { FONTS_SLOT, fontFaceCss, renderReportHtml, withFonts, withZoom } from '../html';
 
 const END = todayKey();
 
@@ -229,5 +229,24 @@ describe('Autonomic Report page', () => {
 
   it('formats dates in fixed English', () => {
     expect(md('2026-10-14')).toBe('Oct 14');
+  });
+});
+
+describe('report fonts', () => {
+  it('leaves one slot for the fonts, which the shell fills from the assets', () => {
+    const html = renderReportHtml(build(richState()));
+    expect(html.split(FONTS_SLOT).length).toBe(2);
+    const filled = withFonts(html, fontFaceCss('TUFO', 'SU5D'));
+    expect(filled).not.toContain(FONTS_SLOT);
+    expect(filled).toContain("font-family:'Manrope'");
+    expect(filled).toContain('base64,TUFO');
+    expect(filled).toContain('base64,SU5D');
+  });
+
+  it('ships both faces as woff2 assets', () => {
+    for (const f of ['Manrope.woff2', 'Inconsolata.woff2']) {
+      const bytes = fs.readFileSync(path.join(__dirname, '../../../../assets/report', f));
+      expect(bytes.subarray(0, 4).toString('latin1')).toBe('wOF2');
+    }
   });
 });

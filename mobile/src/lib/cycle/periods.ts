@@ -25,9 +25,6 @@ import type { CycleFlow, DayRecord } from '../types';
 export const PERIOD_GAP_DAYS = 1;
 export const MIN_CYCLE_DAYS = 15;
 export const MAX_CYCLE_DAYS = 60;
-/** A period longer than this is still a period, but worth naming (a prolonged
- *  period is one of the things a doctor asks about). */
-export const LONG_PERIOD_DAYS = 8;
 
 export interface Period {
   /** First day of flow (cycle day 1). */

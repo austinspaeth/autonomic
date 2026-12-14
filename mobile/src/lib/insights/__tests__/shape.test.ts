@@ -27,6 +27,8 @@ const shape = (over: Partial<InsightsShape> = {}): InsightsShape => ({
   weeksHeight: 0,
   cycle: false,
   cycleHeight: 0,
+  experiments: false,
+  experimentsHeight: 0,
   heights: { change: 300, correlations: 420, observations: 260, noImpact: 0, watch: 240 },
   rows: { correlations: [74, 74, 74, 74], observations: [96, 118, 96], noImpact: [], watch: [58, 58] },
   ...over,
@@ -175,6 +177,24 @@ describe('the weeks card', () => {
   it('is part of what makes two shapes the same', () => {
     expect(sameShape(shape(), shape({ weeks: true, weeksHeight: 480 }))).toBe(false);
     expect(sameShape(shape({ weeks: true, weeksHeight: 480 }), shape({ weeks: true, weeksHeight: 480.3 }))).toBe(true);
+  });
+});
+
+describe('the experiments card', () => {
+  it('reads a shape stored before the card existed as not having one', () => {
+    const { experiments: _e, experimentsHeight: _h, ...old } = shape();
+    const out = normalizeShape(old)!;
+    expect(out.experiments).toBe(false);
+    expect(out.experimentsHeight).toBe(0);
+  });
+
+  it('is part of what makes two shapes the same', () => {
+    expect(sameShape(shape(), shape({ experiments: true, experimentsHeight: 300 }))).toBe(false);
+    expect(sameShape(shape({ experiments: true, experimentsHeight: 300 }), shape({ experiments: true, experimentsHeight: 300.4 }))).toBe(true);
+  });
+
+  it('clamps a stored height', () => {
+    expect(normalizeShape({ ...shape(), experiments: true, experimentsHeight: 99999 })!.experimentsHeight).toBe(900);
   });
 });
 

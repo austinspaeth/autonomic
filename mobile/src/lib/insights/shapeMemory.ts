@@ -48,6 +48,3 @@ export function noteInsightsShape(shape: InsightsShape): void {
   mem = shape;
   try { store()?.set(KEY, JSON.stringify(shape)); } catch { /* a mis-sized skeleton is not worth a crash */ }
 }
-
-/** Drop the in-memory copy. For tests. */
-export function resetInsightsShape(): void { mem = undefined; kv = undefined; }

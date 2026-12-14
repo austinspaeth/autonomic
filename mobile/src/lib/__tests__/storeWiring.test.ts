@@ -78,6 +78,14 @@ jest.mock('expo-file-system', () => ({
 }), { virtual: true });
 
 jest.mock('expo-constants', () => ({ default: { expoConfig: { version: '2.0.1' } } }), { virtual: true });
+
+// Just enough React for `useStateWhen`: one component's ref and the
+// subscription React would hold. No other hook runs in this file.
+const mockReact: { ref: { current: unknown } | null; sub: ((cb: () => void) => () => void) | null; get: (() => unknown) | null } = { ref: null, sub: null, get: null };
+jest.mock('react', () => ({
+  useRef: (init: unknown) => (mockReact.ref ??= { current: init }),
+  useSyncExternalStore: (sub: (cb: () => void) => () => void, get: () => unknown) => { mockReact.sub = sub; mockReact.get = get; return get(); },
+}));
 jest.mock('../diagnostics/errorLog', () => ({ logError: (tag: string) => { mockErrors.push(tag); } }));
 
 const KEY = 'autonomic.journal.v1';
@@ -380,5 +388,44 @@ describe('the sliced snapshot', () => {
       pause: async () => { if (first) { first = false; s.clearAllData(); } },
     });
     expect(text).toBeNull();
+  });
+});
+
+describe('useStateWhen', () => {
+  type State = ReturnType<Store['getState']>;
+  /** Mount one component on `deps` and count the re-renders React would make:
+   *  one per store change whose snapshot is not the one it last rendered. */
+  function watch(s: Store, deps: (st: State) => readonly unknown[]): () => number {
+    mockReact.ref = null;
+    s.useStateWhen(deps);
+    const get = mockReact.get!;
+    let last = get();
+    let renders = 0;
+    mockReact.sub!(() => { const next = get(); if (!Object.is(next, last)) { last = next; renders++; } });
+    return () => renders;
+  }
+
+  it('re-renders a card only when the slice it names changes', () => {
+    existingInstall();
+    const s = launch();
+    const dk = '2026-01-03';
+    const water = watch(s, (st) => [st.days[dk]?.food?.water]);
+    const readings = watch(s, (st) => [s.fp(st.days[dk]?.readings)]);
+    const history = watch(s, s.historyDeps);
+
+    s.ensureDay(dk).food.water = 1; s.save();
+    expect([water(), readings(), history()]).toEqual([1, 0, 1]);
+
+    // Mutated IN PLACE: the fingerprint is what sees it.
+    s.upsertEntry(dk, 'readings', { id: 'r1', type: 'restingHr', time: '08:00', note: '' } as never);
+    expect([water(), readings(), history()]).toEqual([1, 1, 2]);
+
+    // A settings field assigned in place reaches the history deps only.
+    s.getState().settings.units = 'metric'; s.save();
+    expect([water(), readings(), history()]).toEqual([1, 1, 3]);
+
+    // A save that changed nothing any of them reads re-renders none of them.
+    s.save();
+    expect([water(), readings(), history()]).toEqual([1, 1, 3]);
   });
 });

@@ -22,7 +22,7 @@ import { getState, getWaveform } from './store';
 import { pingPdfReport } from './ping';
 import { getCycleModel } from '../lib/cycle/ambient';
 import { REPORT_DAYS, buildReportModel } from '../lib/report/model';
-import { renderReportHtml } from '../lib/report/html';
+import { fontFaceCss, renderReportHtml, withFonts } from '../lib/report/html';
 import { buildStandReportModel, standTests } from '../lib/report/stand';
 import { renderStandReportHtml } from '../lib/report/standHtml';
 import { buildMedsReportModel } from '../lib/report/meds';
@@ -216,13 +216,45 @@ export function startReport(kind: ReportKind = 'visit'): void {
   }, 60);
 }
 
+/** The two report faces as @font-face rules, read from their .woff2 assets
+ *  the first time a report is made and kept for the session. Read here, never
+ *  at module scope: the launch bundle carries only the asset references. The
+ *  page is printed offline by the OS print engine, which cannot reach the
+ *  app's assets, so the bytes still travel inside the page as base64. A font
+ *  that cannot be read FAILS the report rather than printing without it, since
+ *  a fallback face reflows every column the layout was measured for. */
+let fontCss: Promise<string> | null = null;
+function reportFontCss(): Promise<string> {
+  if (!fontCss) {
+    fontCss = (async () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { Asset } = require('expo-asset') as typeof import('expo-asset');
+      const read = async (mod: number) => {
+        const asset = await Asset.fromModule(mod).downloadAsync();
+        const uri = asset.localUri ?? asset.uri;
+        return FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+      };
+      const [manrope, inconsolata] = await Promise.all([
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        read(require('../../assets/report/Manrope.woff2')),
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        read(require('../../assets/report/Inconsolata.woff2')),
+      ]);
+      return fontFaceCss(manrope, inconsolata);
+    })();
+    // A failed read is not remembered: the next tap tries again.
+    fontCss.catch((e) => { fontCss = null; logError('report.fonts', e); });
+  }
+  return fontCss;
+}
+
 async function generate(kind: ReportKind): Promise<ReportFile> {
   // Loaded here, not at module scope: a binary built before expo-print was
   // added (an OTA reaching an older build) must fail this tap, not the launch.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const Print = require('expo-print') as typeof import('expo-print');
   const dk = todayKey();
-  const html = buildReportHtml(kind, dk);
+  const html = withFonts(buildReportHtml(kind, dk), await reportFontCss());
   // US Letter at 72 points per inch. The page sets its own margins (@page is
   // margin 0), so the engine adds none.
   const printed = await Print.printToFileAsync({

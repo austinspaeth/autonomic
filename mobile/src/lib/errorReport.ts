@@ -72,10 +72,6 @@ export const FAULT_BASE = 'https://api.autonomic.care/fault';
  *  length from is the part that must not be sent. */
 export const MAX_FAULT_MSG = 140;
 
-/** Hard cap on a tag. Tags are ours and dotted (`store.persist`), so this is a
- *  sanity bound rather than a real limit. */
-export const MAX_FAULT_TAG = 40;
-
 /** Signatures whose install-day is remembered per day. Bounded because it is a
  *  string in the flags MMKV; a phone hitting more distinct failures than this
  *  in one day has one problem, not thirty. */

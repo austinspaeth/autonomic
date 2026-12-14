@@ -26,6 +26,7 @@
  * from `SAMPLE` in ./style, which `TextGhost` measures off invisible copies of real
  * strings and which ../../lib/insights/__tests__/skeleton.test.ts guards.
  */
+import { EXPERIMENTS_DESC, EXPERIMENTS_TITLE } from '../experiments/copy';
 import React from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -283,6 +284,7 @@ export function InsightsSkeleton({ shape }: { shape: InsightsShape }) {
   const r: RowHeights = shape.rows || ZERO_ROWS;
   return (
     <View accessibilityLabel="Working out your insights">
+      {shape.experiments ? <CardGhost title={EXPERIMENTS_TITLE} help="experiments" height={shape.experimentsHeight || 0} desc={EXPERIMENTS_DESC} /> : null}
       {shape.change ? <ChangeGhost height={h.change} /> : null}
 
       {shape.weeks ? <CardGhost title={WEEKS_TITLE} help="weeks" height={shape.weeksHeight || 0} desc={WEEKS_DESC} /> : null}

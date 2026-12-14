@@ -191,6 +191,7 @@ export type PaywallSource =
   | 'insights-ai'   // the Insights AI report
   | 'reports-ai'    // the same AI reports, from the Report tab
   | 'reports-pdf'   // a doctor PDF: the Autonomic Report, the Stand Test Report
+  | 'experiments'   // an experiment's result (capture is free on every tier)
   | 'settings'      // the Upgrade button in Settings — the one that isn't a wall
   | 'plan-bar';     // the plan status tab hanging under the nav bar — not a wall either
 
@@ -349,6 +350,7 @@ const hexA = (hex: string, a: number) => {
 const SHARED_ROWS: string[] = [
   'Unlimited live HRV capture, from a chest strap or your camera',
   'Journaling: sleep, meds, symptoms, triggers, hydration',
+  'Experiments: start one and check it off as you go',
   'Manual readings: BP, resting heart rate, episodes',
   'Daily autonomic score & outlook',
   'Cycle tracking, with scores that account for your cycle',
@@ -365,6 +367,7 @@ const PRO_ROWS: { label: string; freeText?: string; proText?: string }[] = [
   { label: 'Full historical metric analysis' },
   { label: 'How your cycle moves your numbers' },
   { label: 'POTS test & episode results' },
+  { label: 'Experiment results' },
   { label: 'Doctor reports, made on your phone' },
   { label: 'AI insight prompts' },
 ];

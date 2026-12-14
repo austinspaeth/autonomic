@@ -121,14 +121,6 @@ export const fmtDateFull = (k: string) => {
   return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 };
 
-/** Human-readable timestamp (menu footer). */
-export const fmtStamp = (iso?: string | null) => {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '-';
-  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-};
-
 /** Actual age in years from a YYYY-MM-DD birthday. */
 export function ageFromBirthday(bday?: string, asOf?: Date): number | null {
   if (!bday) return null;

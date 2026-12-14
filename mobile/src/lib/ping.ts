@@ -177,7 +177,7 @@ export function methodCode(source: string | undefined): MethodCode | undefined {
  * it, and a conversion rate that mixes the two is telling you about the wrong
  * population.
  */
-export type SurfaceCode = 'R' | 'I' | 'P' | 'B' | 'O' | 'M' | 'N' | 'T' | 'D' | 'S';
+export type SurfaceCode = 'R' | 'I' | 'P' | 'B' | 'O' | 'M' | 'N' | 'T' | 'D' | 'X' | 'S';
 
 /** Map a `usePaywall()` call site's name onto its marker. */
 export function surfaceCode(surface: string | undefined): SurfaceCode | undefined {
@@ -192,6 +192,8 @@ export function surfaceCode(surface: string | undefined): SurfaceCode | undefine
   if (surface === 'insights-ai') return 'N';
   if (surface === 'reports-ai') return 'T';
   if (surface === 'reports-pdf') return 'D';
+  // An experiment's result, from the Journal or the past list. Capture is free.
+  if (surface === 'experiments') return 'X';
   if (surface === 'settings') return 'S';
   // The plan status tab under the nav bar is also somebody going looking rather
   // than walking into a lock, so it shares S until it earns a letter of its own
@@ -312,10 +314,10 @@ export function offerCode(offer: string | undefined): OfferCode | undefined {
  * letterless (`logCode` returns undefined and nothing is sent): HRV already has
  * the capture routes, and a POTS capture has `pot`.
  */
-export type LogCode = 'S' | 'A' | 'M' | 'Y' | 'W' | 'N' | 'B' | 'P' | 'R';
+export type LogCode = 'S' | 'A' | 'M' | 'Y' | 'W' | 'N' | 'B' | 'P' | 'R' | 'X';
 
 /** The journal's own names for what can be logged. */
-export type LogKind = 'sleep' | 'activities' | 'meds' | 'symptoms' | 'water' | 'salt' | 'bowel' | 'readings';
+export type LogKind = 'sleep' | 'activities' | 'meds' | 'symptoms' | 'water' | 'salt' | 'bowel' | 'readings' | 'experiment';
 
 /** Map a logged entry onto its marker. `type` matters only for readings. */
 export function logCode(kind: LogKind | string | undefined, type?: string): LogCode | undefined {
@@ -326,6 +328,8 @@ export function logCode(kind: LogKind | string | undefined, type?: string): LogC
   if (kind === 'water') return 'W';
   if (kind === 'salt') return 'N';
   if (kind === 'bowel') return 'B';
+  // An experiment checked off for a day. The name never travels: one letter.
+  if (kind === 'experiment') return 'X';
   if (kind === 'readings') {
     if (type === 'bp') return 'P';
     if (type === 'restingHr') return 'R';
@@ -365,7 +369,13 @@ export function logCode(kind: LogKind | string | undefined, type?: string): LogC
  * save turns it on (never on a save that leaves it on). A headcount of people
  * it was built for, and like `C` nothing else about them goes on the wire.
  */
-export type FeatureCode = 'M' | 'P' | 'B' | 'U' | 'C' | 'A';
+/**
+ * The four Experiments letters: `X` one started, `K` "Keep testing" (a fresh
+ * run after a result), `E` one ended, `H` the past experiments list opened.
+ * None of them carries anything about WHAT was tested: the name never leaves
+ * the phone.
+ */
+export type FeatureCode = 'M' | 'P' | 'B' | 'U' | 'C' | 'A' | 'X' | 'K' | 'E' | 'H';
 
 export function featureCode(feature: string | undefined): FeatureCode | undefined {
   if (feature === 'milestones') return 'M';
@@ -374,6 +384,10 @@ export function featureCode(feature: string | undefined): FeatureCode | undefine
   if (feature === 'unpause') return 'U';
   if (feature === 'cycle') return 'C';
   if (feature === 'cpap') return 'A';
+  if (feature === 'experiment-start') return 'X';
+  if (feature === 'experiment-keep') return 'K';
+  if (feature === 'experiment-end') return 'E';
+  if (feature === 'experiment-past') return 'H';
   return undefined;
 }
 
@@ -387,13 +401,18 @@ export function featureCode(feature: string | undefined): FeatureCode | undefine
  * days and the other of evidence, and whether either gets opened is a
  * different question about a different reader.
  */
-export type FindingCode = 'E' | 'U' | 'C' | 'R';
+/** An experiment's result opened, by WHERE it was opened: `X` the Insights
+ *  card, `J` the Journal's "Result ready", `Q` the past experiments list. */
+export type FindingCode = 'E' | 'U' | 'C' | 'R' | 'X' | 'J' | 'Q';
 
 export function findingCode(finding: string | undefined): FindingCode | undefined {
   if (finding === 'early') return 'E';
   if (finding === 'unconfirmed') return 'U';
   if (finding === 'change') return 'C';
   if (finding === 'correlation') return 'R';
+  if (finding === 'experiment-insights') return 'X';
+  if (finding === 'experiment-journal') return 'J';
+  if (finding === 'experiment-past') return 'Q';
   return undefined;
 }
 

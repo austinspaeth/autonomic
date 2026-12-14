@@ -43,6 +43,11 @@ export interface InsightsShape {
   /** The "Your cycle" card, the same optional pair as `weeks`. */
   cycle?: boolean;
   cycleHeight?: number;
+  /** The Experiments card (src/features/experiments): rendered or not, and how
+   *  tall. The same optional pair; its rows are not counted separately, since
+   *  the card is pinned whole to its measured height. */
+  experiments?: boolean;
+  experimentsHeight?: number;
   /**
    * What each card actually MEASURED last time it rendered.
    *
@@ -133,6 +138,8 @@ export function normalizeShape(raw: unknown): InsightsShape | null {
     weeksHeight: clamp(o.weeksHeight, MAX_CARD_H),
     cycle: !!o.cycle,
     cycleHeight: clamp(o.cycleHeight, MAX_CARD_H),
+    experiments: !!o.experiments,
+    experimentsHeight: clamp(o.experimentsHeight, MAX_CARD_H),
     heights: {
       change: clamp(h.change, MAX_CARD_H),
       correlations: clamp(h.correlations, MAX_CARD_H),
@@ -161,6 +168,7 @@ export const sameShape = (a: InsightsShape, b: InsightsShape) =>
   && a.observations === b.observations && a.noImpact === b.noImpact && a.watch === b.watch
   && !!a.weeks === !!b.weeks && Math.round(a.weeksHeight || 0) === Math.round(b.weeksHeight || 0)
   && !!a.cycle === !!b.cycle && Math.round(a.cycleHeight || 0) === Math.round(b.cycleHeight || 0)
+  && !!a.experiments === !!b.experiments && Math.round(a.experimentsHeight || 0) === Math.round(b.experimentsHeight || 0)
   && HEIGHT_KEYS.every((k) => Math.round(a.heights[k]) === Math.round(b.heights[k]))
   && ROW_KEYS.every((k) => sameRows(a.rows[k], b.rows[k]));
 

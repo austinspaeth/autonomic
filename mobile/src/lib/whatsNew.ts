@@ -50,6 +50,13 @@ export function fmtReleaseDate(iso: string): string {
 
 export const RELEASES: Release[] = [
   {
+    version: '2.4',
+    date: '2026-12-13',
+    notes: [
+      'A smaller app that runs faster, with smoother scrolling and logging in your Journal.',
+    ],
+  },
+  {
     version: '2.3',
     date: '2026-12-09',
     notes: [

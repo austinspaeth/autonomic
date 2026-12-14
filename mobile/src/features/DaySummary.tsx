@@ -52,7 +52,7 @@ import { PromptSheet } from './PromptSheet';
 import { addDays, todayKey } from '../lib/dates';
 import { hexA, mixHex } from '../lib/color';
 import { LEVEL_DELTA, scoreTrend, type ScoreTrend } from '../lib/scoring/scoreTrend';
-import { getState, useAppState, useCycleModel, useStore } from '../store/store';
+import { getState, historyDeps, useAppState, useCycleModel, useStateWhen, useStore } from '../store/store';
 import { requestInsightsCard, setJournalSectionY } from '../store/nav';
 import { router } from 'expo-router';
 import { readPressure } from '../lib/pressure';
@@ -243,7 +243,9 @@ function GradientBorderCard({ color, trigger, corner = 'topLeft', glow: wash, fl
 
 export function DaySummary({ dk }: { dk: string }) {
   const { openSheet } = useSheets();
-  const state = useAppState();
+  // Pressure is the low-pressure note's input; everything else the Outlook
+  // reads is in historyDeps.
+  const state = useStateWhen((s) => [...historyDeps(s), s.pressure]);
   const profile = state.profile;
   const ctx = useMemo(() => profileCtx(profile), [profile]);
   // scoreSet makes several passes over the day's readings; memoize so renders
@@ -327,8 +329,10 @@ export function DaySummary({ dk }: { dk: string }) {
       standTestAsked: standAsked,
       ...pauseOpts(dk),
     }),
+    // buildBudget reads the days and the activity types and nothing else in
+    // state. Keyed on `state` itself it rebuilt the budget on every save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, dk, ctx, now, isToday, downturn, strain, stepsMiss, pauseVersion, standAsked],
+    [state.days, state.customTypes, state.hiddenTypes, dk, ctx, now, isToday, downturn, strain, stepsMiss, pauseVersion, standAsked],
   );
   // The run valve counts days the budget was actually PAUSED ON SCREEN, so it
   // is recorded here rather than inside the engine, which is pure and is also
@@ -1091,7 +1095,7 @@ function StreakCard({ dk }: { dk: string }) {
   const p = usePalette();
   const { openSheet } = useSheets();
   const [expanded, setExpanded] = useState(false);
-  const state = useAppState();
+  const state = useStateWhen(historyDeps);
 
   // Nothing may open this card but its own header. The Protocol widget's deep
   // link used to arrive with a signal that expanded it; that is gone, and the

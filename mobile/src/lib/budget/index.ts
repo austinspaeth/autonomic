@@ -58,9 +58,6 @@ export type BudgetState =
   /** A finished day, past it. */
   | 'final-over';
 
-/** Live states carry a pace line and a Todo. Finished ones carry neither. */
-export const isFinal = (s: BudgetState) => s === 'final-under' || s === 'final-over' || s === 'unknown';
-
 /**
  * Did the app see enough of this day to say what it cost?
  *
