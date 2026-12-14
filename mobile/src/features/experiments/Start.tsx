@@ -18,9 +18,8 @@ import { MAX_RUNNING, runningCount } from '../../lib/experiments';
 import { NAME_MAX, startExperiment } from '../../store/experiments';
 import { useStore } from '../../store/store';
 
-const SENTENCE = { fontSize: 23, fontWeight: '800' as const, letterSpacing: -0.3, lineHeight: 34 };
-const PLACEHOLDER = 'something';
-const MIN_W = 120;
+const SENTENCE = { fontSize: 20, fontWeight: '800' as const, letterSpacing: -0.2, lineHeight: 30 };
+const MIN_W = 110;
 
 export function StartExperimentSheet({ controls }: { controls: SheetControls }) {
   const p = usePalette();
@@ -40,7 +39,7 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
     <View>
       <Text style={{ color: p.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.2, paddingRight: 60 }}>Start an experiment</Text>
       <Text style={{ color: p.textDim, fontSize: 14.5, lineHeight: 21, marginTop: 8 }}>
-        {'Check it off in your Journal on the days it happens, and we’ll show you whether it tends to help or hurt how you feel.'}
+        {'Check it off in your Journal on the days it happens, and we’ll show you whether it tends to help or hurt how you feel, including a crash up to three days later.'}
       </Text>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 6, marginTop: 24, marginBottom: 26 }}>
@@ -52,13 +51,11 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
             onLayout={(e) => setW(Math.max(MIN_W, Math.ceil(e.nativeEvent.layout.width) + 4))}
             numberOfLines={1}
           >
-            {name || PLACEHOLDER}
+            {name || ' '}
           </Text>
           <TextInput
             value={name}
             onChangeText={setName}
-            placeholder={PLACEHOLDER}
-            placeholderTextColor={p.textDim}
             maxLength={NAME_MAX}
             autoFocus
             returnKeyType="done"
