@@ -42,6 +42,8 @@ const SETTLE_DEBOUNCE_MS = 1500;
  *  Insights unseen dot, the Beta pill), so it can never read as a grade. */
 const TAG = GRADE_COLORS.warning;
 const TAG_INK = '#1e1235';
+/** The `Checkbox`'s own size (components/ui). */
+const CHECK_H = 24;
 
 /** Progress up to today, cheap: day states only, no scoring. */
 /** Has this experiment EVER been checked off, in any run? Read from the
@@ -59,9 +61,12 @@ function everChecked(days: AppState['days'], e: Experiment): boolean {
  */
 function AskTag({ past }: { past: boolean }) {
   return (
-    <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', marginRight: 6 }}>
-      <View style={{ backgroundColor: TAG, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 }}>
-        <Text style={{ color: TAG_INK, fontSize: 12.5, fontWeight: '700' }}>{past ? 'Did this occur that day?' : 'Did this occur today?'}</Text>
+    // Floats LEFT of the checkbox and takes no layout space at all: it can
+    // neither make the row taller nor push the name onto a second line. On a
+    // long name it sits over the end of it, which is the cost of that rule.
+    <View pointerEvents="none" style={{ position: 'absolute', right: CHECK_H + 6, top: 0, height: CHECK_H, flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ backgroundColor: TAG, borderRadius: 7, paddingHorizontal: 8, height: 22, justifyContent: 'center' }}>
+        <Text numberOfLines={1} style={{ color: TAG_INK, fontSize: 12, lineHeight: 15, fontWeight: '700', includeFontPadding: false }}>{past ? 'Did this occur that day?' : 'Did this occur today?'}</Text>
       </View>
       {/* The tail: a true triangle (a zero-size box whose left border is the
           only coloured side), long and pointed at the checkbox. */}
@@ -118,16 +123,22 @@ export function ExperimentsSection({ dk }: { dk: string }) {
     return () => { clearTimeout(t); task?.cancel(); };
   }, [isToday, list, state.days]);
 
+  // The ask tag goes on the FIRST row that still needs it and no other: one
+  // is enough to teach the gesture.
+  const askId = list.find((x) => x.status !== 'concluded' && canCheck(x, dk) && !state.days[dk]?.experiments?.[x.id] && !everChecked(state.days, x))?.id;
+
   return (
     <Card>
       <SectionHeader title="Experiments" />
       <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+        {/* The ask tag, on the FIRST row that still needs it and no other:
+            one is enough to teach the gesture. */}
         {list.map((e, i) => {
           const concluded = e.status === 'concluded';
           const checkable = canCheck(e, dk);
           const on = !!state.days[dk]?.experiments?.[e.id];
           const status = journalStatus({ concluded, exposed: 0, without: 0, backdated: past && on ? fmtShort(dk) : null });
-          const ask = checkable && !on && !concluded && !everChecked(state.days, e);
+          const ask = askId === e.id;
           return (
             <Row
               key={e.id}
