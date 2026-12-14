@@ -66,7 +66,7 @@ function AskTag({ past }: { past: boolean }) {
     // long name it sits over the end of it, which is the cost of that rule.
     <View pointerEvents="none" style={{ position: 'absolute', right: CHECK_H + 6, top: 0, height: CHECK_H, flexDirection: 'row', alignItems: 'center' }}>
       <View style={{ backgroundColor: TAG, borderRadius: 7, paddingHorizontal: 8, height: 22, justifyContent: 'center' }}>
-        <Text numberOfLines={1} style={{ color: TAG_INK, fontSize: 12, lineHeight: 15, fontWeight: '700', includeFontPadding: false }}>{past ? 'Did this occur that day?' : 'Did this occur today?'}</Text>
+        <Text numberOfLines={1} style={{ color: TAG_INK, fontSize: 12, lineHeight: 15, fontWeight: '700', includeFontPadding: false }}>{past ? 'Occurred that day?' : 'Occurred today?'}</Text>
       </View>
       {/* The tail: a true triangle (a zero-size box whose left border is the
           only coloured side), long and pointed at the checkbox. */}
