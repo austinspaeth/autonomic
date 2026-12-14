@@ -114,6 +114,23 @@ export const runningCount = (exps: Record<string, Experiment> | undefined): numb
 export const activeExperiments = (exps: Record<string, Experiment> | undefined): Experiment[] =>
   Object.values(exps || {}).filter((e) => e.status !== 'ended').sort((a, b) => a.startDk.localeCompare(b.startDk) || a.id.localeCompare(b.id));
 
+/**
+ * Which experiments a Journal day lists, in order.
+ *
+ * Never on a day before the current run began: the row would be a box with
+ * nothing to check. A finished one stays (with "Result ready") until its
+ * result is opened, and stays on THAT day, but is gone from every day after:
+ * its question is answered, and it lives on in Insights. Ended ones never
+ * show.
+ */
+export function journalExperiments(exps: Record<string, Experiment> | undefined, dk: string): Experiment[] {
+  return activeExperiments(exps).filter((e) => {
+    if (dk < e.startDk) return false;
+    if (e.status === 'concluded' && e.resultSeenDk && dk > e.resultSeenDk) return false;
+    return true;
+  });
+}
+
 /** Every run with a result, newest run last, for Insights and the past list. */
 export function resultsOf(e: Experiment): ExperimentResult[] {
   const out = (e.runs || []).map((r) => r.result).filter((r): r is ExperimentResult => !!r);

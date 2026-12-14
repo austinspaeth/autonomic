@@ -527,6 +527,10 @@ export interface Experiment {
   endDk?: string;
   status: 'running' | 'concluded' | 'ended';
   result?: ExperimentResult;
+  /** The day its finished result was first OPENED. The Journal row stands
+   *  until then, and is gone from every later day (lib/experiments
+   *  `journalExperiments`). Cleared by "Keep testing", which starts fresh. */
+  resultSeenDk?: string;
   /** Earlier runs, oldest first ("Keep testing" starts a fresh one). */
   runs?: ExperimentRun[];
 }

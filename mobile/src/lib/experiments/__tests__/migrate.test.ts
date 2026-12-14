@@ -19,7 +19,7 @@ describe('migrate: experiments', () => {
     const r = { ...result(), context: { label: 'Ibuprofen', count: 7, total: 11, med: true } };
     const src = {
       experiments: {
-        a: { id: 'a', name: '  Pizza  ', startDk: '2026-01-01', status: 'concluded', endDk: '2026-02-20', result: r, runs: [{ startDk: '2025-11-01', endDk: '2025-12-01', result: r }] },
+        a: { id: 'a', name: '  Pizza  ', startDk: '2026-01-01', status: 'concluded', endDk: '2026-02-20', resultSeenDk: '2026-02-21', result: r, runs: [{ startDk: '2025-11-01', endDk: '2025-12-01', result: r }] },
         b: { id: 'b', name: 'Hot shower', startDk: '2026-02-01', status: 'running' },
       },
       days: { '2026-02-02': { experiments: { a: true, b: true, gone: true, c: 'yes' } } },
@@ -29,6 +29,8 @@ describe('migrate: experiments', () => {
     expect(out.experiments?.a.result).toEqual(r);
     expect(out.experiments?.a.runs?.[0].result).toEqual(r);
     expect(out.experiments?.b.status).toBe('running');
+    expect(out.experiments?.a.resultSeenDk).toBe('2026-02-21');
+    expect(out.experiments?.b.resultSeenDk).toBeUndefined();
     // A check for an experiment that no longer exists is dropped.
     expect(out.days['2026-02-02'].experiments).toEqual({ a: true, b: true });
     // Idempotent.

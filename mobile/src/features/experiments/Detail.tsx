@@ -36,7 +36,7 @@ import {
 import type { Experiment, ExperimentOutcome } from '../../lib/types';
 import { getState, useStateWhen } from '../../store/store';
 import { pingFinding } from '../../store/ping';
-import { addExperimentAsTrigger, deleteExperiment, endExperiment, isTriggerNamed, keepTesting, NAME_MAX, renameExperiment } from '../../store/experiments';
+import { addExperimentAsTrigger, deleteExperiment, markResultSeen, endExperiment, isTriggerNamed, keepTesting, NAME_MAX, renameExperiment } from '../../store/experiments';
 
 export const GOOD_GREEN = GRADE_COLORS.good;
 export const BAD_RED = GRADE_COLORS.crash;
@@ -202,6 +202,8 @@ export function ExperimentSheet({ id, from, controls }: { id: string; from: Open
   // A result being read is the "fnd" event; a run still collecting is not one.
   useEffect(() => {
     if (getState().experiments?.[id]?.result) pingFinding(`experiment-${from}`);
+    // Seeing the result is what lets the Journal row go (from tomorrow on).
+    markResultSeen(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

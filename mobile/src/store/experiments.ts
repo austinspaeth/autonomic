@@ -43,6 +43,14 @@ export function startExperiment(raw: string): { ok: true; id: string } | { ok: f
 
 /** Can this experiment be checked on `dk`? Only while it is collecting, and
  *  only inside its run (never before it started, never in the future). */
+/** Stamp the day a finished result was first opened (see `resultSeenDk`).
+ *  Once only: a later look must not bring the row back for another day. */
+export function markResultSeen(id: string) {
+  const e = getState().experiments?.[id];
+  if (!e || e.status !== 'concluded' || !e.result || e.resultSeenDk) return;
+  mutate((s) => put(s, { ...e, resultSeenDk: todayKey() }));
+}
+
 export function canCheck(e: Experiment, dk: string): boolean {
   return e.status === 'running' && dk >= e.startDk && dk <= todayKey();
 }

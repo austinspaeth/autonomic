@@ -82,3 +82,29 @@ describe('kept out of the Insights sweep', () => {
     expect(ids(state)).toEqual(ids(without));
   });
 });
+
+describe('journalExperiments: which rows a Journal day lists', () => {
+  const { journalExperiments } = jest.requireActual('../journal');
+  const mk = (o: Partial<Experiment>): Experiment => ({ id: 'a', name: 'x', startDk: '2026-12-05', status: 'running', ...o } as Experiment);
+  const ids = (exps: Record<string, Experiment>, dk: string) => journalExperiments(exps, dk).map((e: Experiment) => e.id);
+
+  it('never on a day before it was added', () => {
+    const exps = { a: mk({}) };
+    expect(ids(exps, '2026-12-04')).toEqual([]);
+    expect(ids(exps, '2026-12-05')).toEqual(['a']);
+    expect(ids(exps, '2026-12-09')).toEqual(['a']);
+  });
+
+  it('a finished one stays until its result is opened, then only up to that day', () => {
+    const done = mk({ status: 'concluded', result: {} as Experiment['result'] });
+    expect(ids({ a: done }, '2026-12-20')).toEqual(['a']);
+    const seen = { ...done, resultSeenDk: '2026-12-12' };
+    expect(ids({ a: seen }, '2026-12-12')).toEqual(['a']);
+    expect(ids({ a: seen }, '2026-12-10')).toEqual(['a']);
+    expect(ids({ a: seen }, '2026-12-13')).toEqual([]);
+  });
+
+  it('an ended one never shows', () => {
+    expect(ids({ a: mk({ status: 'ended', endDk: '2026-12-08' }) }, '2026-12-07')).toEqual([]);
+  });
+});

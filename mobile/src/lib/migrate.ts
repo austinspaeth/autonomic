@@ -370,6 +370,7 @@ function cleanExperiments(v: unknown): Record<string, Experiment> | undefined {
     const status = (['running', 'concluded', 'ended'] as const).includes(e.status as never) ? e.status as Experiment['status'] : 'running';
     const exp: Experiment = { id, name, startDk: e.startDk, status };
     if (typeof e.endDk === 'string' && DATE_KEY_RE.test(e.endDk)) exp.endDk = e.endDk;
+    if (typeof e.resultSeenDk === 'string' && DATE_KEY_RE.test(e.resultSeenDk)) exp.resultSeenDk = e.resultSeenDk;
     const result = cleanExperimentResult(e.result);
     if (result) exp.result = result;
     // A concluded experiment whose result did not survive has nothing to show:

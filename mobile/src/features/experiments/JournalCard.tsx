@@ -28,7 +28,7 @@ import { router } from 'expo-router';
 import { requestInsightsCard } from '../../store/nav';
 import { fmtShort, isPastDay, todayKey } from '../../lib/dates';
 import { runAfterInteractions } from '../../lib/defer';
-import { activeExperiments, displayName, journalStatus, keysBetween } from '../../lib/experiments';
+import { displayName, journalExperiments, journalStatus, keysBetween } from '../../lib/experiments';
 import type { AppState, Experiment } from '../../lib/types';
 import { useStateWhen } from '../../store/store';
 import { pingFeature } from '../../store/ping';
@@ -110,7 +110,9 @@ export function ExperimentsSection({ dk }: { dk: string }) {
   const { openSheet } = useSheets();
   const state = useStateWhen((s) => [s.experiments, s.days]);
   const all = state.experiments;
-  const list = useMemo(() => activeExperiments(all), [all]);
+  // Only from the day each was added, and a finished one only until its
+  // result has been opened (lib/experiments `journalExperiments`).
+  const list = useMemo(() => journalExperiments(all, dk), [all, dk]);
   const hasInsights = useMemo(() => insightsExperiments(all).length > 0, [all]);
   const isToday = dk === todayKey();
   const past = isPastDay(dk);
