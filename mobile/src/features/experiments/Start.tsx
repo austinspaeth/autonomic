@@ -65,6 +65,7 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
             onChangeText={setName}
             maxLength={NAME_MAX}
             autoFocus
+            autoCapitalize="none"
             returnKeyType="done"
             onSubmitEditing={start}
             accessibilityLabel="What do you want to test?"
