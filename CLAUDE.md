@@ -2195,13 +2195,19 @@ old web app so old `export.json` files import directly.
   `lib/pots/standHrv.ts` (pure + tested) derives beat times (running sum of the
   intervals aligned to the LEAST-delayed packet, since delay is never negative),
   seams (a lateness that PERSISTS is lost beats, one late packet is a stalled
-  phone), per-step and rolling-60s HRV, and quality. `lib/pots/standExport.ts`
-  builds the JSON (`autonomic.standtest/1`): app version + platform, a
-  placeholder subject id (one fixed UUID for everyone, never per install),
-  steps planned against actual, events, quality, and HR / RR / HRV series
-  stamped as both offset and epoch ms. Unknown is null, never 0: a test from
-  before this has `series.rr: null`. **The shape is a contract with a partner**:
-  bump the schema on any rename, removal or unit change. The button
+  phone), per-step and rolling-60s HRV, and quality.
+  `lib/pots/standExport.ts` builds the JSON in the PARTNER'S schema
+  (`autonomic.mbl.standtest/1`, a draft 2020-12 JSON Schema they supplied):
+  `test_id` is a UUID DERIVED from the entry id (stable, never random),
+  `phases` are supine_rest / stand_transition / standing (only those reached),
+  each with HR, RMSSD and the Kubios-style `sns_index` / `pns_index` from
+  `timeDomainSegments` (norms exported as `PNS_SNS_NORMS`, spelled out in
+  `index_definition`). Beyond the schema (allowed): `events`,
+  `blood_pressure` and `series` (HR, every RR interval, rolling HRV), stamped
+  as offset and epoch ms. The schema REQUIRES the beat-quality numbers, so a
+  strap test with no beat log returns null and shows no button rather than
+  claiming zeros. **The shape is the partner's**: change a field only when
+  their schema does. The button
   (`features/pots/StandExport.tsx`, under the result card and the journal's
   reading sheet) is HIDDEN unless "Show stand test export" is on in the support
   dump (`store/partnerExport.ts`, flags MMKV). Strap tests only. JS only.
