@@ -900,12 +900,16 @@ aws ssm put-parameter --region us-west-2 --name /autonomic/stripe --type SecureS
    `https://api.autonomic.care/pay/webhook` with the events
    `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
    Its signing secret is the `webhookSecret` above.
-3. The code email is sent from `CODE_FROM_EMAIL` (set `AUTONOMIC_CODE_FROM_EMAIL`
-   in the deploy environment, e.g. `codes@autonomic.care`). It must be a
-   verified SES identity in us-west-2, and while the SES account is in the
-   sandbox it can only send to verified recipients, so request production
-   access. Unset, no email is sent (logged) and the success page still shows
-   the code.
+3. The code email is sent from `CODE_FROM_EMAIL`, which defaults to
+   `donotreply@autonomic.care` (override with `AUTONOMIC_CODE_FROM_EMAIL`).
+   The `autonomic.care` domain is a verified SES identity in us-west-2 (Easy
+   DKIM, three `_domainkey` CNAMEs in the Route 53 zone) and the account has
+   production access. Set to empty, no email is sent (logged) and the success
+   page still shows the code.
+
+Done on 2026-12-13: `/autonomic/stripe` holds a RESTRICTED live key ("Autonomic
+Pro codes", Checkout Sessions + Webhook Endpoints write only) and the signing
+secret of webhook `we_1UmP1h7rJLkrqis0VkBcYfGv`.
 
 ## Deploying
 

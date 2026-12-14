@@ -339,6 +339,12 @@ functions:
       - httpApi:
           method: GET
           path: /ping/rvc/{cohort}
+      # ...and the note somebody wrote on that card instead of a review. NOT a
+      # counter: a POST with the typed text, read back only through the
+      # authenticated /master API (REVIEW_NOTES). See lambdas/ping/reviewNote.js.
+      - httpApi:
+          method: POST
+          path: /ping/rvt/{cohort}
       # "How did you hear about Autonomic?" (S shown / F Facebook / A App
       # Store or Google Play, by platform / G Google Search / T TikTok /
       # D doctor or clinic / R from a friend / O other / X closed without an answer). Raised once
@@ -442,9 +448,10 @@ functions:
           path: /pay/webhook
     environment:
       STRIPE_PARAM: ${self:custom.stripeParam}
-      # A verified SES identity. Empty is safe: no email, logged, and the
-      # success page still shows the code.
-      CODE_FROM_EMAIL: ${env:AUTONOMIC_CODE_FROM_EMAIL, ''}
+      # A verified SES identity: the autonomic.care DOMAIN is verified in
+      # us-west-2 (Easy DKIM, CNAMEs in Route 53), which covers this address.
+      # Empty is safe: no email, logged, and the success page still shows it.
+      CODE_FROM_EMAIL: ${env:AUTONOMIC_CODE_FROM_EMAIL, 'donotreply@autonomic.care'}
 
 resources:
   Resources:

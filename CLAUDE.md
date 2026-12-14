@@ -1241,9 +1241,14 @@ old web app so old `export.json` files import directly.
   `cardMemory.ts` (flags MMKV) behind `features/ReviewRequestCard.tsx`, rendered
   in the Journal directly ABOVE Milestones, on today only. It is Austin's own
   note in the first person over two doors — the store's review composer
-  (`?action=write-review` on iOS, the Play listing elsewhere) and a `mailto:` to
-  `SUPPORT_EMAIL` — and the ✕ and both buttons are the SAME answer: asked once,
-  never again. `reviewCardAnswered()` silences `maybeAskForReview`, and an
+  (`?action=write-review` on iOS, the Play listing elsewhere) and an in-app
+  NOTE card (`ReviewNoteCard`, `fitContent`: a multiline field, Send, and a
+  "Want a reply? Email me instead" mailto to `SUPPORT_EMAIL`). The note goes as
+  `POST /ping/rvt/{code}` with `{ text }` (`postReviewNote`;
+  `sls/lambdas/ping/reviewNote.js`, line breaks kept, addresses replaced,
+  `PK REVIEWNOTE`) and is read back ONLY through the authenticated `/master`
+  API (`REVIEW_NOTES`), listed under the review lines in both dashboards. The
+  ✕ and both buttons are the SAME answer: asked once, never again. `reviewCardAnswered()` silences `maybeAskForReview`, and an
   install the OS prompt already spent never meets the card, so one install is
   asked once by one of them. **That race only works if the OS prompt yields
   while the card is still WAITING to be allowed to go, and for 1.39-1.40 it did
@@ -2542,6 +2547,12 @@ old web app so old `export.json` files import directly.
   the head cannot be extended — `[A-Z]?[A-Z]?` cannot tell a missing sensor from
   a tier letter in the sensor's place — so a new field costs a letter and breaks
   nothing, and a build sending no tokens is byte-identical to the old format.
+  **The version carries the OTA iteration as a FOURTH part**
+  (`buildVersion` in `lib/otaRevision.ts`: `2.3.0.2` is the ∞2 update on
+  2.3.0, `2.3.0.0` the store build's own code or an unnumbered update), on the
+  pings and on `/fault` alike, so the dashboards' build splits say whether a
+  fix has reached people. A lambda older than this drops a four-part version
+  (the count still lands, versionless), so deploy it first.
   Both are stamped inside `send()` rather than by each caller, which is the only
   reason "every ping carries them" is a fact about the app and not a convention
   four call sites must remember. **The lambda must be deployed before a build
@@ -3352,7 +3363,8 @@ old web app so old `export.json` files import directly.
   `{ days }` answer, so an older build redeems one unchanged. Out of uses or
   past its end it answers "used". Stripe keys live in the SSM SecureString
   `/autonomic/stripe` (unset = checkout answers 503), the sender in
-  `CODE_FROM_EMAIL` (unset = no email; the success page still shows the
+  `CODE_FROM_EMAIL` (`donotreply@autonomic.care`, a domain verified in SES
+  us-west-2; empty = no email, and the success page still shows the
   code). Both dashboards list paid codes with buyer email, plan, amount, uses
   and expiry. See `sls/README.md`.
 - **Units are a DISPLAY preference; the journal never changes unit.**
