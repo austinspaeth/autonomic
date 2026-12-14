@@ -35,7 +35,7 @@ export function useMilestones() {
 /** Compact card for the journal view; taps open the full tracker in a sheet.
  * When milestones were unlocked on `dk`, a divider + list of them appears below.
  * It hands the user no checklist: milestones are achievements, not chores. */
-export function MilestoneProgressCard({ dk, compact }: { dk?: string; compact?: boolean }) {
+export function MilestoneProgressCard({ dk }: { dk?: string }) {
   const p = usePalette();
   const { openSheet } = useSheets();
   const { groups, done, total, pct } = useMilestones();
@@ -43,22 +43,8 @@ export function MilestoneProgressCard({ dk, compact }: { dk?: string; compact?: 
   return (
     <Pressable
       onPress={() => openSheet(() => <MilestonesSheet />)}
-      style={[{ borderWidth: 1, borderColor: p.border, borderRadius: radius.card, backgroundColor: p.surface, marginBottom: 12, padding: 15 }, compact && { flex: 1 }]}
+      style={{ borderWidth: 1, borderColor: p.border, borderRadius: radius.card, backgroundColor: p.surface, marginBottom: 12, padding: 15 }}
     >
-      {compact ? (
-        // Half-width (beside the clean-day card): the icon on top, the words
-        // and the bar under it.
-        <View>
-          <View style={{ width: 42, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(224,49,39,0.12)' }}>
-            <Icon name="star" size={21} color={p.accent} />
-          </View>
-          <Text style={{ fontSize: 15, color: p.text, fontWeight: '700', marginTop: 12 }}>Milestones</Text>
-          <Text style={{ fontSize: 13, color: p.textDim, marginTop: 2 }}>{`${done} of ${total} achieved`}</Text>
-          <View style={{ height: 4, borderRadius: 999, backgroundColor: p.surface2, overflow: 'hidden', marginTop: 10 }}>
-            <View style={{ height: '100%', width: `${pct}%`, backgroundColor: p.accent }} />
-          </View>
-        </View>
-      ) : (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 13 }}>
         <View style={{ width: 42, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(224,49,39,0.12)' }}>
           <Icon name="star" size={21} color={p.accent} />
@@ -72,7 +58,6 @@ export function MilestoneProgressCard({ dk, compact }: { dk?: string; compact?: 
         </View>
         <Icon name="chevronRight" size={18} color={p.textDim} />
       </View>
-      )}
       {achievedToday.length ? (
         <>
           <View style={{ height: 1, backgroundColor: p.border, marginTop: 15 }} />

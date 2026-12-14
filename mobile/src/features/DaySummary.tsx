@@ -399,23 +399,8 @@ export function DaySummary({ dk }: { dk: string }) {
           Milestones. It owns every rule about when it may appear
           (../lib/review/card) and it is asked exactly once. */}
       <ReviewRequestCard dk={dk} />
-      {SIDE_BY_SIDE ? (
-        // Each column is its own equal box (basis 0, no min width), so the
-        // cards' contents can never make one column wider than the other.
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'stretch' }}>
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }}>
-            <MilestoneProgressCard dk={dk} compact />
-          </View>
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }}>
-            <StreakCard dk={dk} compact />
-          </View>
-        </View>
-      ) : (
-        <>
-          <MilestoneProgressCard dk={dk} />
-          <StreakCard dk={dk} />
-        </>
-      )}
+      <MilestoneProgressCard dk={dk} />
+      <StreakCard dk={dk} />
     </View>
   );
 }
@@ -1106,11 +1091,7 @@ function Flag({ color, text }: { color: string; text: string }) {
   );
 }
 
-/** TEMPORARY trial: Milestones and the clean-day card as two columns, each in
- *  its compact layout. false restores the two full-width cards. */
-const SIDE_BY_SIDE = true;
-
-function StreakCard({ dk, compact }: { dk: string; compact?: boolean }) {
+function StreakCard({ dk }: { dk: string }) {
   const p = usePalette();
   const { openSheet } = useSheets();
   const [expanded, setExpanded] = useState(false);
@@ -1156,29 +1137,10 @@ function StreakCard({ dk, compact }: { dk: string; compact?: boolean }) {
   return (
     <View
       onLayout={(e: LayoutChangeEvent) => setJournalSectionY('protocol', e.nativeEvent.layout.y)}
-      style={[{ borderWidth: 1, borderColor: p.border, borderRadius: radius.card, backgroundColor: p.surface, marginBottom: 12, overflow: 'hidden' }, compact && { flex: 1 }]}
+      style={{ borderWidth: 1, borderColor: p.border, borderRadius: radius.card, backgroundColor: p.surface, marginBottom: 12, overflow: 'hidden' }}
     >
       <Pressable onPress={() => setExpanded((v) => !v)} style={{ padding: 15 }}>
-        {compact ? (
-          // Half-width: the icon on top, the count and the line under it.
-          <View>
-            <View style={{ width: 42, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: si.current > 0 ? 'rgba(249,115,22,0.14)' : p.surface2 }}>
-              <Icon name={icon} size={21} color={si.current > 0 ? '#f97316' : p.textDim} />
-            </View>
-            <Text style={{ fontSize: 15, color: p.text, marginTop: 12 }}>
-              <Text style={{ fontWeight: '800' }}>{si.current} </Text>
-              {`clean day${si.current === 1 ? '' : 's'}`}
-            </Text>
-            <Text style={{ fontSize: 13, color: p.textDim, marginTop: 2, lineHeight: 17 }}>{sub}</Text>
-            {/* How much of the day's protocol is done: the Milestones card's bar,
-                in white, so the pair reads as one row. */}
-            {criteria.length ? (
-              <View style={{ height: 4, borderRadius: 999, backgroundColor: p.surface2, overflow: 'hidden', marginTop: 10 }}>
-                <View style={{ height: '100%', width: `${Math.round((criteria.filter((x) => x.pass && !x.pending).length / criteria.length) * 100)}%`, backgroundColor: p.text }} />
-              </View>
-            ) : null}
-          </View>
-        ) : (
+        {/* Header row: always vertically centered, so the chevron never shifts. */}
         <View style={{ flexDirection: 'row', gap: 13, alignItems: 'center' }}>
           <View style={{ width: 42, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: si.current > 0 ? 'rgba(249,115,22,0.14)' : p.surface2 }}>
             <Icon name={icon} size={21} color={si.current > 0 ? '#f97316' : p.textDim} />
@@ -1195,7 +1157,6 @@ function StreakCard({ dk, compact }: { dk: string; compact?: boolean }) {
             <Icon name="chevron" size={18} color={p.textDim} />
           </Animated.View>
         </View>
-        )}
         <Animated.View style={[{ overflow: 'hidden' }, bodyStyle]}>
           <View onLayout={onContentLayout} style={[measureStyle, { paddingTop: 12 }]}>
             <Text style={{ fontSize: 11, color: p.textDim, fontVariant: ['tabular-nums'] }}>{stats.join(' · ')}</Text>
