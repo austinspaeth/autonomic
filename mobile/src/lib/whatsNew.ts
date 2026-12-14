@@ -53,7 +53,7 @@ export const RELEASES: Release[] = [
     version: '2.4',
     date: '2026-12-13',
     notes: [
-      'Experiments: track something you do, like coffee or a late dinner, by checking it off on the days it happens. Over time we\u2019ll show you whether it tends to help or hurt how you feel.',
+      'NEW Experiments: track something you do, like coffee or a late dinner, by checking it off on the days it happens. Over time we\u2019ll show you whether it tends to help or hurt how you feel.',
       'A smaller app that runs faster, with smoother scrolling and logging in your Journal.',
     ],
   },
