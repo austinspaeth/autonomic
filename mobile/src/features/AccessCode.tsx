@@ -19,11 +19,10 @@ import { Text, TextInput, View } from 'react-native';
 import { Button } from '../components/ui';
 import { type SheetControls } from '../components/Sheet';
 import { radius, usePalette } from '../theme';
-import { StoreError, StoreOkNotice } from './Paywall';
+import { openProWebPage, StoreError, StoreOkNotice } from './StoreNotices';
 import { redeemAccessCode, type RedeemResult } from '../store/accessCode';
 import { CODE_MAX, grantAddedText, isPlausibleCode } from '../lib/accessCode';
-import { getTrialDaysLeft } from '../store/tier';
-import { PROMO_YEARLY_SKU, priceOf, subscribe, useIap } from '../store/iap';
+import { PROMO_YEARLY_SKU, subscribe, useIap, useBillingUnavailable, useConfirmedPrices } from '../store/iap';
 
 const FAILURE: Record<Exclude<RedeemResult['status'], 'ok' | 'offer'>, string> = {
   used: 'This code has already been used.',
@@ -36,12 +35,16 @@ export function AccessCodeSheet({ controls }: { controls: SheetControls }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RedeemResult | null>(null);
-  const { products, purchasing, error, blocked, isPro, activeSku } = useIap();
+  const { purchasing, error, blocked, isPro, activeSku } = useIap();
+  // A promo code is a discounted STORE subscription. With no store to sell
+  // through it shows no price and points at the web upgrade instead.
+  const webOnly = useBillingUnavailable();
   const valid = isPlausibleCode(code);
   const offer = result?.status === 'offer';
   const bought = offer && isPro && activeSku === PROMO_YEARLY_SKU;
   const done = result?.status === 'ok' || bought;
-  const price = priceOf(products.find((x) => x.productId === PROMO_YEARLY_SKU), PROMO_YEARLY_SKU);
+  // Only a price the store has confirmed (none while it settles).
+  const price = useConfirmedPrices([PROMO_YEARLY_SKU])?.[0];
 
   const submit = async () => {
     if (!valid || busy || done || offer) return;
@@ -56,7 +59,7 @@ export function AccessCodeSheet({ controls }: { controls: SheetControls }) {
     <View>
       <Text style={{ fontSize: 21, fontWeight: '700', color: p.text, marginBottom: 8 }}>Enter a code</Text>
       <Text style={{ color: p.textDim, fontSize: 14, lineHeight: 21, marginBottom: 16 }}>
-        If you were given an access code, enter it here to unlock full access.
+        If you have an access code, enter it here to unlock full access.
       </Text>
 
       <TextInput
@@ -85,14 +88,18 @@ export function AccessCodeSheet({ controls }: { controls: SheetControls }) {
         <View style={{ marginBottom: 12 }}><StoreError text={FAILURE[result.status]} /></View>
       ) : null}
       {result?.status === 'ok' ? (
-        <View style={{ marginBottom: 12 }}><StoreOkNotice text={grantAddedText(result.days, getTrialDaysLeft())} /></View>
+        <View style={{ marginBottom: 12 }}><StoreOkNotice text={grantAddedText()} /></View>
       ) : null}
       {offer && !bought ? (
         <Text style={{ color: p.text, fontSize: 14, lineHeight: 21, marginBottom: 14 }}>
-          {`This code unlocks Pro for ${price} a year. That price stays the same for as long as you stay subscribed.`}
+          {webOnly
+            ? 'This code is for a store subscription, and the store can’t sell on this device right now. You can still get Pro on our website.'
+            : price
+              ? `This code unlocks Pro for ${price} a year. That price stays the same for as long as you stay subscribed.`
+              : 'This code unlocks a yearly Pro plan. Its price stays the same for as long as you stay subscribed.'}
         </Text>
       ) : null}
-      {offer && !bought && (error || blocked) ? (
+      {offer && !bought && !webOnly && (error || blocked) ? (
         <View style={{ marginBottom: 12 }}><StoreError text={(error || blocked) as string} /></View>
       ) : null}
       {bought ? (
@@ -101,8 +108,10 @@ export function AccessCodeSheet({ controls }: { controls: SheetControls }) {
 
       {done
         ? <Button title="Done" variant="primary" onPress={controls.close} />
+        : offer && webOnly
+          ? <Button title="Get Pro on the website" variant="primary" onPress={openProWebPage} />
         : offer
-          ? <Button title={purchasing ? 'Starting…' : `Subscribe for ${price}/year`} variant="primary" disabled={purchasing} onPress={() => { void subscribe(PROMO_YEARLY_SKU); }} />
+          ? <Button title={purchasing ? 'Starting…' : (price ? `Subscribe for ${price}/year` : 'Subscribe')} variant="primary" disabled={purchasing} onPress={() => { void subscribe(PROMO_YEARLY_SKU); }} />
           : <Button title={busy ? 'Checking…' : 'Apply code'} variant="primary" disabled={!valid || busy} onPress={() => { void submit(); }} />}
       <View style={{ height: 20 }} />
     </View>

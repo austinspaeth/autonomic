@@ -1618,7 +1618,12 @@ const handleCode = async (event) => {
   if (!r) return json(400, { ok: false });
   const res = await redeemCode(ddb, TABLE, r, install, Date.now());
   if (res.status === 'ok') {
-    return json(200, res.offer ? { ok: true, offer: res.offer } : { ok: true, days: res.days });
+    if (res.offer) return json(200, { ok: true, offer: res.offer });
+    // A paid code also says how many redemptions it has left; older builds
+    // read `days` alone and ignore the rest.
+    return json(200, res.usesLeft === undefined
+      ? { ok: true, days: res.days }
+      : { ok: true, days: res.days, usesLeft: res.usesLeft });
   }
   // A code is single-use: 409 is "that one is spent", 404 "there is no such code".
   return res.status === 'used' ? json(409, { ok: false, used: true }) : json(404, { ok: false });

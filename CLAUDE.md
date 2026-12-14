@@ -2337,6 +2337,26 @@ old web app so old `export.json` files import directly.
   the discounted year the "annual sale", never "founder"; code identifiers,
   flags keys and the ping letter `F` keep the old name so nothing resets.
   `planCode` maps each 2027 product onto the letter of the plan it replaces.
+- **When the store cannot sell, nothing shows a price and Pro is bought on
+  the web.** `billingUnavailable` (`lib/billingUnavailable.ts`, pure + tested)
+  is: IAP `ready`, not Pro, not bypassed, and either `blocked` or no products
+  once the launch attempts have finished (`initDone` in `store/iap.ts`, so a
+  cold start still retrying never counts). It is reactive: products arriving
+  later (paywall open, "Try the store again", foreground) flip it back.
+  `useBillingUnavailable()` is the hook, `billingUnavailableNow()` the
+  registered getter for `src/lib` readers that must not import the store. While
+  it holds, the paywall and the Free vs Pro card show the benefits and
+  `WebUpgrade`: "Upgrade to Pro" opens https://autonomic.care/pro/ (a one-time
+  Pro code, nothing renews), "Have a code?" stacks `AccessCodeSheet`, and a
+  small link retries the store. The paywall ping is unchanged. The three offer
+  cards are DEFERRED, never spent (no memory stamped, no shared clock;
+  `canRaiseOffer`), and `holidayOwnsSlot` answers false so the review card can
+  still show. **A price is only ever one the store CONFIRMED**
+  (`useConfirmedPrices`): no screen paints `fallbackPrice` on its own, so the
+  plan rows, lock cards, plan tab and code/cancel cards show no price until the
+  products load, and an offer card does not render at all until every price it
+  shows is in (the pop-in is accepted). Dev preview: `FORCE_BILLING_UNAVAILABLE`
+  in `store/iap.ts` with `FORCE_TIER = 'free'`; both off in committed code.
 - **The half-off annual offer is the one offer that isn't a rotating surface,
   and it is a NOTE rather than a pitch.** `src/lib/upsell/annual.ts` (pure +
   tested) + `annualMemory.ts` (flags MMKV): at 50 / 90 / 365 **calendar
@@ -3286,14 +3306,16 @@ old web app so old `export.json` files import directly.
   the tier reads `'trial'` until it passes: nothing else in the app had to learn
   a new tier. While a grant is what holds access open (`hasAccessGrant` /
   `useAccessGrant`) the app does not sell: the founder offer defers
-  (`codeAccess`), the plan tab under the nav bar is hidden, and the Subscription
-  sheet says "Full access" rather than "Free trial". 999 days is the dashboard's
-  "forever", and anyone with more than 180 days of code access LEFT is SHOWN as
-  Pro (`showsAsPro` / `PRO_LABEL_DAYS` in `lib/accessCode.ts`: green "Pro" on the Settings row and in the sheet, no
-  Upgrade button, no day count). Display only: the tier underneath is still
+  (`codeAccess`), the plan tab under the nav bar is hidden, and ANY active
+  code is SHOWN as Pro, whatever it is worth: green "Pro" on the Settings row
+  and in the Subscription sheet, no Upgrade button, no countdown, no trial
+  wording, "Code accepted. You have Pro." on redemption, and one quiet "Pro
+  until <date>" line (`grantUntilText` in `lib/accessCode.ts`; none for a 999-day
+  "forever" code). It used to take 180 days LEFT, which showed a paid one-month
+  code as a "Free trial". Display only: the tier underneath is still
   `'trial'`, so the pings and anything asking "did this install pay" are
-  unchanged. **A code works ONCE,
-  and that is the SERVER's rule**: the first redemption stamps the row in one
+  unchanged. **A `days` code works ONCE (a `paid` code is the exception,
+  below), and that is the SERVER's rule**: the first redemption stamps the row in one
   conditional write and every later attempt, from any phone, is answered "used",
   so a reinstall or a new phone needs a new code. `accessCodesUsed` on the phone
   only saves the request when a spent code is re-typed. With no install
@@ -3314,6 +3336,25 @@ old web app so old `export.json` files import directly.
   so a cancelled store sheet leaves it good. A days code can never be spent that
   way and a check can never spend a promo row (both are conditions on the
   write). JS only, so it ships OTA, but the lambda must be deployed first.
+  **The third kind is `paid`: a code BOUGHT on the website** (autonomic.care/pro/,
+  `landing/src/routes/(site)/pro/`, plans in `landing/src/lib/proCodes.ts`:
+  1 month $10 / 30 days, 3 months $25 / 90, 1 year $60 / 365, one Stripe
+  Checkout payment, nothing renews). It exists for people whose store cannot
+  sell (see the billing-unavailable bullet), whose paywall opens that page.
+  The `pay` function (`sls/lambdas/pay/`) creates the Checkout session, and
+  either the Stripe webhook or the success page's poll (`GET /pay/code`)
+  FULFILS it, once per session (a conditional `PAYSESSION` row is the single
+  winner), creating the `CODE` row and emailing it through SES. A paid code is
+  redeemable up to `maxUses` (5) times, for a reinstall or a new phone; its
+  clock starts at the FIRST redemption (`expiresAt`, an ISO string because
+  `expiresAt` is the table's TTL attribute and a number would delete the row),
+  and every redemption grants only the whole days LEFT, through the same
+  `{ days }` answer, so an older build redeems one unchanged. Out of uses or
+  past its end it answers "used". Stripe keys live in the SSM SecureString
+  `/autonomic/stripe` (unset = checkout answers 503), the sender in
+  `CODE_FROM_EMAIL` (unset = no email; the success page still shows the
+  code). Both dashboards list paid codes with buyer email, plan, amount, uses
+  and expiry. See `sls/README.md`.
 - **Units are a DISPLAY preference; the journal never changes unit.**
   `settings.units` (Profile sheet, Imperial by default, never guessed from the
   region) is read through `src/lib/units.ts`. Stored values stay what they

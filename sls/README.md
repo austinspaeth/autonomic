@@ -868,6 +868,45 @@ rather than hand-rolled on `node:crypto` because ECDH + HKDF + AES-128-GCM
 written from the spec fails *silently* when it is wrong: Apple returns the same
 201 for a payload it cannot decrypt as for one it can.
 
+## Pro codes bought with Stripe (`pay`)
+
+`lambdas/pay/` sells a ONE-TIME Pro code on https://autonomic.care/pro/ for
+people whose phone cannot buy in the App Store or Google Play. Nothing renews.
+Plans: `m1` 1 month $10 (30 days), `m3` 3 months $25 (90), `y1` 1 year $60
+(365), in `lambdas/pay/plans.js`.
+
+- `POST /pay/checkout` `{ plan, email }` makes a Stripe Checkout Session and
+  answers its `url`. 503 `not configured` until the parameter below exists.
+- `GET /pay/code?session_id=cs_...` answers the code once paid (202 while not;
+  404 unknown), fulfilling the session itself if the webhook has not landed.
+- `POST /pay/webhook` is Stripe's, signature checked over the raw body.
+
+Fulfilment is idempotent (`PK PAYSESSION`, `SK <session id>` is claimed with a
+conditional put), creates one `PK CODE` row of kind `paid` and sends one email.
+A paid code can be redeemed up to 5 times on the existing `/ping/cde` route;
+its clock starts at the first redemption and each one grants the days LEFT.
+See the header of `lambdas/ping/codes.js`.
+
+### Turning it on
+
+```bash
+# 1. The Stripe keys, as ONE SecureString read at run time (no redeploy needed;
+#    a missing parameter is re-checked once a minute).
+aws ssm put-parameter --region us-west-2 --name /autonomic/stripe --type SecureString \
+  --value '{"secretKey":"sk_live_...","webhookSecret":"whsec_..."}'
+```
+
+2. In the Stripe dashboard, add a webhook endpoint
+   `https://api.autonomic.care/pay/webhook` with the events
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+   Its signing secret is the `webhookSecret` above.
+3. The code email is sent from `CODE_FROM_EMAIL` (set `AUTONOMIC_CODE_FROM_EMAIL`
+   in the deploy environment, e.g. `codes@autonomic.care`). It must be a
+   verified SES identity in us-west-2, and while the SES account is in the
+   sandbox it can only send to verified recipients, so request production
+   access. Unset, no email is sent (logged) and the success page still shows
+   the code.
+
 ## Deploying
 
 Runs automatically from CodePipeline on push to `main` (see `../buildspec.yml`);

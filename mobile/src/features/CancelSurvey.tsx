@@ -27,7 +27,7 @@ import { CANCEL_REASONS, cancelBody, reportsDevice, type CancelReason } from '..
 import { appInfo, platformInfo } from '../lib/diagnostics/env';
 import { getErrorLog } from '../lib/diagnostics/errorLog';
 import { DEFAULT_REMINDER_TIME, enableReminder } from '../lib/reminders';
-import { manageSubscription, PROMO_YEARLY_SKU, priceOf, storeName, subscribe, useIap } from '../store/iap';
+import { manageSubscription, PROMO_YEARLY_SKU, storeName, subscribe, useConfirmedPrices, useIap } from '../store/iap';
 import { pingCancel, postCancelFeedback } from '../store/ping';
 import { useStore } from '../store/store';
 import { getTier } from '../store/tier';
@@ -190,22 +190,23 @@ function FollowUp({ reason, controls }: { reason: CancelReason; controls: SheetC
 /** Too expensive: the promo year, then the store note and an email for help. */
 function ExpensiveOffer() {
   const p = usePalette();
-  const { products, purchasing, error, isPro, activeSku } = useIap();
-  const price = priceOf(products.find((x) => x.productId === PROMO_YEARLY_SKU), PROMO_YEARLY_SKU);
+  const { purchasing, error, isPro, activeSku } = useIap();
+  // Only a price the store has confirmed; generic copy until it does.
+  const price = useConfirmedPrices([PROMO_YEARLY_SKU])?.[0] ?? '';
   const switched = isPro && activeSku === PROMO_YEARLY_SKU;
   // "about $2/mo": the store's own yearly price over twelve, rounded to whole
   // units, in the store's currency shape. Left off when the price won't parse.
-  const amount = priceAmount(price);
+  const amount = price ? priceAmount(price) : null;
   const monthly = amount ? perMonth(price, false)?.replace(/\d+(?:[.,]\d+)?/, String(Math.max(1, Math.round(amount / 12)))) ?? null : null;
   return (
     <View>
-      <Text style={{ fontSize: 20, fontWeight: '700', color: p.text, marginBottom: 6, paddingRight: 48 }}>Would {price}/yr help?</Text>
+      <Text style={{ fontSize: 20, fontWeight: '700', color: p.text, marginBottom: 6, paddingRight: 48 }}>{price ? `Would ${price}/yr help?` : 'Would a lower yearly price help?'}</Text>
       <Text style={{ fontSize: 14, color: p.textDim, lineHeight: 20, marginBottom: 16 }}>
-        {monthly ? `Keep everything in Pro for about ${monthly}/mo.` : `Keep everything in Pro for ${price} a year.`}
+        {monthly ? `Keep everything in Pro for about ${monthly}/mo.` : price ? `Keep everything in Pro for ${price} a year.` : 'Keep everything in Pro for less, billed yearly.'}
       </Text>
-      {switched ? <StoreOkNotice text={`You're on the ${price} yearly plan.`} /> : (
+      {switched ? <StoreOkNotice text={price ? `You're on the ${price} yearly plan.` : "You're on the new yearly plan."} /> : (
         <Button
-          title={purchasing ? 'Starting…' : `Switch to ${price}/year`}
+          title={purchasing ? 'Starting…' : price ? `Switch to ${price}/year` : 'Switch to yearly'}
           variant="primary"
           disabled={purchasing}
           onPress={() => { pingCancel('promo'); void subscribe(PROMO_YEARLY_SKU); }}

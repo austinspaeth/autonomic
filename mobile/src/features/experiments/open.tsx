@@ -18,7 +18,7 @@ import { usePalette } from '../../theme';
 import { getTier, useTier } from '../../store/tier';
 import { getState } from '../../store/store';
 import { displayName } from '../../lib/experiments';
-import { monthlySku, priceOf, useIap, yearlySku } from '../../store/iap';
+import { monthlySku, yearlySku, useConfirmedPrices } from '../../store/iap';
 import { usePaywall } from '../Paywall';
 import { DeleteExperimentSheet, ExperimentSheet, RenameSheet, type OpenedFrom } from './Detail';
 
@@ -42,7 +42,10 @@ export function openExperiment(openSheet: OpenSheet, id: string, from: OpenedFro
 
 function ExperimentLockedCard({ id, controls, from, openSheet }: { id: string; controls: SheetControls; from: OpenedFrom; openSheet: OpenSheet }) {
   const p = usePalette();
-  const { products } = useIap();
+  // Only prices the store has CONFIRMED, and none at all with no store to sell
+  // through (the button still raises the paywall, which then routes to the web
+  // upgrade). A fallback price could be one nobody can buy at.
+  const prices = useConfirmedPrices([monthlySku(), yearlySku()]);
   const tier = useTier();
   const openPaywall = usePaywall('experiments');
   const name = displayName(getState().experiments?.[id]?.name || '');
@@ -54,8 +57,7 @@ function ExperimentLockedCard({ id, controls, from, openSheet }: { id: string; c
     r.controls.close();
     openExperiment(r.openSheet, r.id, r.from);
   }, [tier]);
-  const mPrice = priceOf(products.find((s) => s.productId === monthlySku()), monthlySku());
-  const yPrice = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
+  const [mPrice, yPrice] = prices ?? ['', ''];
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
@@ -70,7 +72,9 @@ function ExperimentLockedCard({ id, controls, from, openSheet }: { id: string; c
       <View style={{ flexDirection: 'row' }}>
         <Button title="Upgrade to Pro" variant="primary" onPress={openPaywall} />
       </View>
-      <Text style={{ color: p.textDim, fontSize: 12, textAlign: 'center', marginTop: 12 }}>{`${mPrice}/mo · ${yPrice}/yr · cancel anytime`}</Text>
+      {!prices ? null : (
+        <Text style={{ color: p.textDim, fontSize: 12, textAlign: 'center', marginTop: 12 }}>{`${mPrice}/mo · ${yPrice}/yr · cancel anytime`}</Text>
+      )}
     </View>
   );
 }

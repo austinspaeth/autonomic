@@ -35,6 +35,7 @@ export async function GET() {
     { loc: `${BASE}/conditions/`, lastmod: SOURCES_REVIEWED, priority: '0.8' },
     ...CONDITIONS.map((c) => ({ loc: `${BASE}${c.href}`, lastmod: SOURCES_REVIEWED, priority: '0.9' })),
     { loc: `${BASE}/pricing/`, priority: '0.8' },
+    { loc: `${BASE}/pro/`, priority: '0.5' },
     { loc: `${BASE}/compare/`, lastmod: CHECKED, priority: '0.8' },
     ...RIVALS.map((r) => ({ loc: `${BASE}/compare/${r.slug}/`, lastmod: CHECKED, priority: '0.8' })),
     { loc: `${BASE}/story/`, priority: '0.5' },

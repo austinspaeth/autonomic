@@ -19,7 +19,7 @@
  * Native module — requires a dev/EAS build, not Expo Go, and a rebuild after
  * install (the runtime fingerprint changes; this can't ship as an OTA update).
  */
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
 import {
   initConnection, endConnection, fetchProducts, getAvailablePurchases,
@@ -33,6 +33,7 @@ import { appleNetworkFailure } from '../lib/appleNetwork';
 import { blockedMessage, classifyPlayCode, inappVerdict } from '../lib/billingCodes';
 import { logError } from '../lib/diagnostics/errorLog';
 import { describeError } from '../lib/diagnostics/format';
+import { billingUnavailable, offerCanRaise, registerBillingUnavailable, type BillingInput } from '../lib/billingUnavailable';
 import type { PurchaseOutcome } from '../lib/ping';
 import { purchaseEvidence, TAP_WINDOW_MS, type PurchaseEvidence } from '../lib/subscriberPing';
 
@@ -281,6 +282,12 @@ export const paywallBypassed = () => shouldBypassPaywall();
  *  rebuild. Leave false in committed code. */
 const PREVIEW_PAYWALL = false;
 
+/** TEMP (dev only): force "billing unavailable" (no prices or discounts
+ *  anywhere, upgrade goes to the web page), ignoring the dev bypass. Pair with
+ *  FORCE_TIER = 'free' (src/store/tier.ts) to reach the locked surfaces.
+ *  Leave false in committed code. */
+const FORCE_BILLING_UNAVAILABLE = false;
+
 /** The Play purchase token behind `activeSku`, kept beside it (never in the
  *  observable state, never sent anywhere) for a plan change. */
 let activeToken: string | undefined;
@@ -309,6 +316,10 @@ type IapState = {
    *  cleared by trying again, and it is known BEFORE the tap. Every buy button
    *  reads it and offers the remedy in place of a button that cannot work. */
   blocked?: string;
+  /** The launch's product attempts have all finished (or there were none to
+   *  make). Until then "no products" is a cold start still retrying, not a
+   *  store that cannot sell; `billingUnavailable` waits for it. */
+  initDone?: boolean;
 };
 let state: IapState = { ready: false, isPro: false, products: [], purchasing: false };
 const listeners = new Set<() => void>();
@@ -641,9 +652,9 @@ async function loadProducts(): Promise<IapProduct[]> {
 export async function initIap() {
   if (started) return;
   started = true;
-  if (__DEV__ && PREVIEW_PAYWALL) { set({ ready: true, isPro: false, products: [] }); return; }
+  if (__DEV__ && PREVIEW_PAYWALL) { set({ ready: true, isPro: false, products: [], initDone: true }); return; }
   if ((Platform.OS !== 'ios' && Platform.OS !== 'android') || shouldBypassPaywall()) {
-    set({ ready: true, isPro: true });
+    set({ ready: true, isPro: true, initDone: true });
     return;
   }
   // Play Billing is frequently not up yet at cold start ("Billing client not
@@ -670,6 +681,7 @@ export async function initIap() {
       set({ ready: true });
     }
   }
+  set({ initDone: true });
   // The billing connection also dies while the app is backgrounded. Re-heal on
   // the way back in, rather than at the moment the user taps buy.
   try {
@@ -1103,6 +1115,70 @@ export function useIap(): IapState {
     () => state,
     () => state,
   );
+}
+
+/**
+ * Can this install NOT buy through the store right now? Then no price or
+ * discount may be shown anywhere and upgrading opens PRO_WEB_URL
+ * (src/lib/billingUnavailable.ts holds the rule). Reactive: products loading
+ * later flips it back.
+ */
+const billingInput = (s: IapState): BillingInput => ({
+  ready: s.ready,
+  isPro: s.isPro,
+  bypassed: shouldBypassPaywall(),
+  blocked: s.blocked,
+  productCount: s.products.length,
+  initDone: !!s.initDone,
+});
+
+export const isBillingUnavailable = (s: IapState = state): boolean =>
+  (__DEV__ && FORCE_BILLING_UNAVAILABLE) || billingUnavailable(billingInput(s));
+
+// holidayOwnsSlot (src/lib/upsell/holidayMemory) asks this without importing
+// the store: a hidden holiday card must not hold the slot it cannot use.
+registerBillingUnavailable(() => isBillingUnavailable(state));
+
+/** May an offer card be RAISED now (src/lib/billingUnavailable.ts)? A card
+ *  that may not is DEFERRED: no memory stamped, no shared clock taken. */
+export const canRaiseOffer = (s: IapState = state): boolean =>
+  !(__DEV__ && FORCE_BILLING_UNAVAILABLE) && offerCanRaise(billingInput(s));
+
+const useIapSelect = (pick: (s: IapState) => boolean): boolean => useSyncExternalStore(
+  (cb) => { listeners.add(cb); return () => listeners.delete(cb); },
+  () => pick(state),
+  () => pick(state),
+);
+
+export const useBillingUnavailable = (): boolean => useIapSelect(isBillingUnavailable);
+export const useCanRaiseOffer = (): boolean => useIapSelect(canRaiseOffer);
+
+/**
+ * Prices the STORE has confirmed, in the order asked, or null unless every one
+ * of them came back from the store (and billing is available). Nothing that
+ * shows a price may paint `fallbackPrice` on its own: on a phone that turns
+ * out to have no store, a fallback is a price nobody can buy at, so a price
+ * line waits for the products (and an offer card waits to render at all).
+ */
+export const confirmedPrices = (s: IapState, skus: string[]): string[] | null => {
+  if (isBillingUnavailable(s)) return null;
+  const out: string[] = [];
+  for (const sku of skus) {
+    const prod = s.products.find((x) => x.productId === sku);
+    if (!prod?.displayPrice) return null;
+    out.push(prod.displayPrice);
+  }
+  return out;
+};
+
+/** `confirmedPrices` as a hook. The key keeps the snapshot stable. */
+export function useConfirmedPrices(skus: string[]): string[] | null {
+  const key = useSyncExternalStore(
+    (cb) => { listeners.add(cb); return () => listeners.delete(cb); },
+    () => confirmedPrices(state, skus)?.join('\u0000') ?? '',
+    () => confirmedPrices(state, skus)?.join('\u0000') ?? '',
+  );
+  return useMemo(() => (key ? key.split('\u0000') : null), [key]);
 }
 
 /** Non-React access for the watch entitlement relay (src/lib/watch). */

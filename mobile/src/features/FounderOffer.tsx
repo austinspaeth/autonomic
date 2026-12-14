@@ -37,7 +37,7 @@
  * All the decisions live in src/lib/upsell/founder.ts (pure, tested); this file
  * asks once per mount, stamps the day it claimed, and renders it.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Icon } from '../components/Icon';
@@ -46,7 +46,7 @@ import { ACCENT, fonts, usePalette } from '../theme';
 import { hexA, mixHex } from '../lib/color';
 import { historyDeps, useStateWhen } from '../store/store';
 import { hasAccessGrant, useAccessGrant, useTier } from '../store/tier';
-import { saleSku, yearlySku, priceOf, subscribe, useIap } from '../store/iap';
+import { saleSku, yearlySku, subscribe, useIap, useBillingUnavailable, useCanRaiseOffer, useConfirmedPrices } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
 import { resolveProtocol } from '../lib/scoring/day';
@@ -82,7 +82,16 @@ const UNLOCKS = [
 
 export function FounderOfferCard() {
   const p = usePalette();
-  const { products, purchasing, error, blocked } = useIap();
+  const { purchasing, error, blocked } = useIap();
+  // No store to sell through: the day is not claimed (deferred, nothing
+  // stamped, the shared clock untouched) and a day already claimed is simply
+  // not drawn. No price or discount may show to somebody who cannot buy at it.
+  const webOnly = useBillingUnavailable();
+  const canRaise = useCanRaiseOffer();
+  // Never paint a price the store has not confirmed: the card waits for the
+  // products (a pop-in is accepted) rather than drawing fallback prices on a
+  // phone that may turn out to have no store at all.
+  const priced = useConfirmedPrices([saleSku(), yearlySku()]);
   const { depth } = useSheets();
   const state = useStateWhen(historyDeps);
   const tier = useTier();
@@ -154,15 +163,16 @@ export function FounderOfferCard() {
       if (downturn) v = ask(true);
     }
     if (!v.ok) return;
+    if (v.claim && !canRaise) return;
     settled.current = true;
     if (v.claim) { noteFounderShown(dk); noteOfferShown('founder'); }
     setLive(true);
-  }, [tier, depth, state, dk, dismissed, annualOfferLive, holidayLive]);
+  }, [tier, depth, state, dk, dismissed, annualOfferLive, holidayLive, canRaise]);
 
   // Shown: this card lives for a single day, so the day it claims is the day
   // this fires. Capped per Eastern day in the store, which for this card means
   // once in its whole life.
-  useEffect(() => { if (live && tier !== 'pro' && !annualOfferLive && !holidayLive) pingOfferShown('founder'); }, [live, tier, annualOfferLive, holidayLive]);
+  useEffect(() => { if (live && tier !== 'pro' && !annualOfferLive && !holidayLive && !webOnly) pingOfferShown('founder'); }, [live, tier, annualOfferLive, holidayLive, webOnly]);
 
   const end = () => {
     noteFounderDismissed();
@@ -173,14 +183,13 @@ export function FounderOfferCard() {
     setLive(false);
   };
 
-  const full = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
-  const sale = products.find((s) => s.productId === saleSku());
+  const full = priced?.[1] ?? '';
   // The sale year is its own discounted product on both stores, so its RECURRING
   // price is the offer price: this is a permanently discounted year, not a
   // discounted first one, and the copy below says so. (It used to be an iOS
   // introductory offer, which Apple applies to every eligible user from the
   // ordinary paywall — a card that could prompt but never hold anything back.)
-  const offerPrice = useMemo(() => priceOf(sale, saleSku()), [sale]);
+  const offerPrice = priced?.[0] ?? '';
   const pct = offerPrice ? discountPct(offerPrice, full) : null;
 
   // Both gates again, because `live` can have been seeded from a day this card
@@ -189,7 +198,7 @@ export function FounderOfferCard() {
   // trial, so a subscription bought (or a trial expiring) later the same day
   // retires the card rather than leaving it selling into a state it doesn't
   // apply to.
-  if (!live || dismissed || tier !== 'trial' || annualOfferLive || holidayLive || gifted) return null;
+  if (!live || dismissed || tier !== 'trial' || annualOfferLive || holidayLive || gifted || webOnly || !priced) return null;
 
   return (
     <View

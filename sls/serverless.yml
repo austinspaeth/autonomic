@@ -36,6 +36,8 @@ provider:
         - https://autonomic.care
         - https://www.autonomic.care
         - http://localhost:5173
+        # The landing site's dev server on its IP form, for the /pro buy page.
+        - http://127.0.0.1:5173
         - http://localhost:8080
         # A third local port, because the other two are routinely taken by other
         # projects on the same machine. Origins only get you as far as the
@@ -101,6 +103,9 @@ provider:
           Action: ssm:GetParameter
           Resource:
             - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${self:custom.vapidParam}
+            # The Stripe keys, read at run time by `pay` alone (shared-role
+            # trade as above). Same SecureString pattern; see custom.stripeParam.
+            - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${self:custom.stripeParam}
         # The parameter is a SecureString under the AWS-managed SSM key.
         - Effect: Allow
           Action: kms:Decrypt
@@ -108,6 +113,13 @@ provider:
           Condition:
             StringEquals:
               kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+        # The email that carries a bought Pro code (`pay`). SES only sends from
+        # a verified identity, so the From address in CODE_FROM_EMAIL is the
+        # real limit; unset, no email is sent and the code page still shows it.
+        - Effect: Allow
+          Action:
+            - ses:SendEmail
+          Resource: '*'
   environment:
     DYNAMO_TABLE_NAME: ${param:tableName}
     STAGE: ${sls:stage}
@@ -135,6 +147,11 @@ provider:
 # feature on with no redeploy — see sls/README.md.
 custom:
   vapidParam: ${env:AUTONOMIC_VAPID_PARAM, '/autonomic/vapid'}
+  # Stripe for the one-time Pro codes (`pay`): one SecureString holding
+  # { "secretKey": "sk_...", "webhookSecret": "whsec_..." }, read at RUN time
+  # for exactly the reasons above. Unset, /pay/checkout answers 503 "not
+  # configured" and nothing else is affected. See sls/README.md.
+  stripeParam: ${env:AUTONOMIC_STRIPE_PARAM, '/autonomic/stripe'}
 
 functions:
   api:
@@ -399,6 +416,35 @@ functions:
           enabled: true
     environment:
       VAPID_PARAM: ${self:custom.vapidParam}
+
+  # One-time Pro codes bought on autonomic.care/pro through Stripe Checkout,
+  # for people whose phone cannot buy in the App Store or Google Play. Public:
+  # checkout carries a plan and the email the code is sent to, the code route
+  # answers only to an unguessable Checkout Session id, and the webhook is
+  # authenticated by Stripe's signature. See lambdas/pay/main.js.
+  pay:
+    handler: lambdas/pay/main.handler
+    description: Stripe Checkout for one-time Autonomic Pro codes
+    memorySize: 256
+    timeout: 20
+    events:
+      - httpApi:
+          method: POST
+          path: /pay/checkout
+      - httpApi:
+          method: GET
+          path: /pay/code
+      # Register https://api.autonomic.care/pay/webhook in Stripe with the
+      # events checkout.session.completed and
+      # checkout.session.async_payment_succeeded.
+      - httpApi:
+          method: POST
+          path: /pay/webhook
+    environment:
+      STRIPE_PARAM: ${self:custom.stripeParam}
+      # A verified SES identity. Empty is safe: no email, logged, and the
+      # success page still shows the code.
+      CODE_FROM_EMAIL: ${env:AUTONOMIC_CODE_FROM_EMAIL, ''}
 
 resources:
   Resources:

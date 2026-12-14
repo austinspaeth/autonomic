@@ -46,7 +46,7 @@ test('a platform filter narrows attempts through the split', () => {
 });
 
 test('the labels are current: the holiday card is named, not a bare H', () => {
-  assert.equal(OFFER_LABEL.A, 'Annual offer (founder price)');
+  assert.equal(OFFER_LABEL.A, 'Annual offer (sale price)');
   assert.equal(OFFER_LABEL.H, 'Holiday offer');
   assert.equal(OFFER_FAIL_LABEL.P, 'Paywall');
   assert.ok(DOOR_OFFER_LABEL.H && DOOR_OFFER_LABEL.A && DOOR_OFFER_LABEL.F);

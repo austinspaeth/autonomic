@@ -27,7 +27,7 @@ import type { SheetControls } from '../../components/Sheet';
 import { hexA } from '../../lib/color';
 import { SCORE_COLORS } from '../../lib/scoring';
 import { fonts, usePalette } from '../../theme';
-import { monthlySku, yearlySku, priceOf, useIap } from '../../store/iap';
+import { monthlySku, yearlySku, useConfirmedPrices } from '../../store/iap';
 import { usePacingUnlocked } from '../../store/pacingAccess';
 import { usePaywall } from '../Paywall';
 
@@ -43,7 +43,10 @@ const PERKS = [
 
 export function BudgetPitchCard({ controls }: { controls: SheetControls }) {
   const p = usePalette();
-  const { products } = useIap();
+  // Only prices the store has CONFIRMED, and none at all with no store to sell
+  // through (the button still raises the paywall, which then routes to the web
+  // upgrade). A fallback price could be one nobody can buy at.
+  const prices = useConfirmedPrices([monthlySku(), yearlySku()]);
   const unlocked = usePacingUnlocked();
   const openPaywall = usePaywall('pacing');
 
@@ -51,10 +54,7 @@ export function BudgetPitchCard({ controls }: { controls: SheetControls }) {
   closeRef.current = controls.close;
   useEffect(() => { if (unlocked) closeRef.current(); }, [unlocked]);
 
-  const mSku = monthlySku();
-  const ySku = yearlySku();
-  const mPrice = priceOf(products.find((s) => s.productId === mSku), mSku);
-  const yPrice = priceOf(products.find((s) => s.productId === ySku), ySku);
+  const [mPrice, yPrice] = prices ?? ['', ''];
 
   return (
     <View>
@@ -105,9 +105,11 @@ export function BudgetPitchCard({ controls }: { controls: SheetControls }) {
         <View style={{ flexDirection: 'row' }}>
           <Button title="Purchase Pro" variant="primary" onPress={openPaywall} />
         </View>
-        <Text style={{ textAlign: 'center', fontSize: 12, color: p.textDim, marginTop: 12 }}>
-          {`${mPrice} a month or ${yPrice} a year`}
-        </Text>
+        {!prices ? null : (
+          <Text style={{ textAlign: 'center', fontSize: 12, color: p.textDim, marginTop: 12 }}>
+            {`${mPrice} a month or ${yPrice} a year`}
+          </Text>
+        )}
         <Pressable
           onPress={controls.close}
           accessibilityRole="button"

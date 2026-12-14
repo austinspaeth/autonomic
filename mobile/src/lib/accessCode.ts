@@ -27,31 +27,33 @@ export function isPlausibleCode(raw: string): boolean {
   return n >= CODE_MIN && n <= CODE_MAX;
 }
 
-/** What a code just added, as the card says it. `daysLeft` is the access now
- *  standing, which is what decides whether the app goes on to say Pro. */
-export function grantAddedText(days: number, daysLeft = days): string {
-  if (days >= FOREVER_DAYS || showsAsPro(daysLeft)) return 'Code accepted. You have Pro.';
-  return `Code accepted. ${days} day${days === 1 ? '' : 's'} of full access added.`;
+/** What a code just added, as the card says it. Any active code is Pro on
+ *  screen, whatever it is worth, so the answer is the same for every one:
+ *  a paid web code (whose `days` is what REMAINS of it), a developer code of
+ *  a week, a "forever" one. */
+export function grantAddedText(): string {
+  return 'Code accepted. You have Pro.';
 }
-
-/** Past this many days of code access left, the holder is shown as Pro. */
-export const PRO_LABEL_DAYS = 180;
 
 /**
- * Should a grant with this much left be shown as PRO rather than as a trial? A
- * trial is a thing that is about to end and be sold to, and neither is true of
- * a person the developer let in for most of a year or more. It reads the days
- * LEFT, so the label goes back to a day count once the grant runs under the
- * bar, which is when "how long have I got" becomes worth answering. Display
- * only: the tier underneath is still 'trial', so nothing that asks "did this
- * install pay" (the subscriber pings, the tier letter) changes.
+ * ANY active code grant is shown as PRO: the Settings row, the Subscription
+ * sheet, no Upgrade button, no countdown, no trial wording. (It used to take
+ * more than 180 days left, and a paid one-month code then read as a "Free
+ * trial" the person had just paid for.) Display only: the tier underneath is
+ * still 'trial', so nothing that asks "did this install pay" (the subscriber
+ * pings, the tier letter) changes.
  */
-export function showsAsPro(daysLeft: number): boolean {
-  return daysLeft > PRO_LABEL_DAYS;
-}
 
-/** The standing state, for the Subscription sheet's status line. */
-export function grantStatusText(daysLeft: number): string {
-  if (showsAsPro(daysLeft)) return 'Pro';
-  return `Full access · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
+/** Past this many days left a grant is "forever" and gets no end date. */
+const FOREVER_LEFT_DAYS = 900;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December'];
+
+/** The quiet line under "Pro" on the Subscription sheet: when the code's
+ *  access ends, so it does not end as a surprise. Null for a forever code. */
+export function grantUntilText(untilMs: number, nowMs: number): string | null {
+  if (!Number.isFinite(untilMs) || untilMs <= nowMs) return null;
+  if ((untilMs - nowMs) / 86_400_000 > FOREVER_LEFT_DAYS) return null;
+  const d = new Date(untilMs);
+  return `Pro until ${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }

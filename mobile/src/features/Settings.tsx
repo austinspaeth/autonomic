@@ -25,9 +25,9 @@ import { cmToInches, getUnits, heightCmText, weightText, weightToLb, weightUnit,
 import { DATE_KEY_RE, assertImportVersion, isPlainObject } from '../lib/migrate';
 import { CancelSurveySheet } from './CancelSurvey';
 import { useIap, paywallBypassed, restore, priceOf, storeName, isMonthlySku, yearlySku } from '../store/iap';
-import { getTrialDaysLeft, useAccessGrant, useTier } from '../store/tier';
+import { getAccessGrantUntilMs, getTrialDaysLeft, useAccessGrant, useTier } from '../store/tier';
 import { AccessCodeSheet } from './AccessCode';
-import { grantStatusText, showsAsPro } from '../lib/accessCode';
+import { grantUntilText } from '../lib/accessCode';
 import { StoreError, StoreOkNotice, usePaywall } from './Paywall';
 import { healthAppName } from '../lib/health';
 import { DevicesScreen } from './Devices';
@@ -108,10 +108,10 @@ export function MenuSheet({ controls }: { controls: SheetControls }) {
   const { openSheet } = useSheets();
   const state = useAppState();
   const tier = useTier();
-  // A long access code (over 180 days left) reads as Pro on the row, the same rule the sheet
+  // Any active access code reads as Pro on the row, the same rule the sheet
   // it opens follows.
   const gifted = useAccessGrant();
-  const proByCode = tier === 'trial' && gifted && showsAsPro(getTrialDaysLeft());
+  const proByCode = tier === 'trial' && gifted;
   const toast = useToast();
   const pressure = usePressureStatus();
   // Row badge: `true` keeps the green "Connected" pill; a {text, color} pair
@@ -453,8 +453,10 @@ function SubscriptionSheet({ controls }: { controls: SheetControls }) {
   const daysLeft = getTrialDaysLeft();
   // Access held open by a code is not a trial that is about to be sold to.
   const gifted = useAccessGrant();
-  // A long code reads as Pro: nothing to count down and nothing to sell.
-  const proByCode = tier === 'trial' && gifted && showsAsPro(daysLeft);
+  // Any active code reads as Pro: nothing to count down and nothing to sell.
+  const proByCode = tier === 'trial' && gifted;
+  const grantUntil = getAccessGrantUntilMs();
+  const until = proByCode && grantUntil != null ? grantUntilText(grantUntil, Date.now()) : null;
   // Reported INSIDE the sheet, never by toast: the sheet stack is one RN Modal
   // painted above the ToastProvider, so a toast raised from here is invisible
   // and Restore reads as a dead button (see CLAUDE.md). It is the one control
@@ -470,15 +472,13 @@ function SubscriptionSheet({ controls }: { controls: SheetControls }) {
     setRestored(ok ? 'ok' : 'none');
   };
   const status = isPro ? 'Subscription active'
-    : tier === 'trial' && gifted ? grantStatusText(daysLeft)
+    : proByCode ? 'Pro'
     : tier === 'trial' ? `Free trial · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`
     : 'Free plan';
   const blurb = isPro
     ? `${price ? `Your plan renews ${period}ly at ${price}. ` : ''}Change your plan or cancel anytime in ${storeName()}. Cancelling keeps access until the period ends.`
     : proByCode
-      ? 'You have Pro from an access code. Nothing to pay and nothing to cancel.'
-    : tier === 'trial' && gifted
-      ? 'You have full access from an access code. Nothing to pay and nothing to cancel.'
+      ? `You have Pro from an access code. Nothing to pay and nothing to cancel.${until ? ` ${until}.` : ''}`
     : tier === 'trial'
       ? 'You have full access while your trial lasts. After it ends you keep journaling and unlimited HRV and POTS capture free forever; Pro unlocks your pacing budget and the deep-analysis tools.'
       : `You're on the free plan. Journaling, HRV and POTS captures stay free forever. Upgrade for your daily pacing budget, full history, Insights, POTS results, experiment results and AI reports, or restore a previous purchase from ${storeName()}.`;

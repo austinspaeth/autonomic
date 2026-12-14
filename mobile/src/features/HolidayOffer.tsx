@@ -32,7 +32,7 @@
  * (pure, tested); this file asks once per mount, stamps what it raised, runs
  * the clock and renders it.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Icon } from '../components/Icon';
@@ -41,7 +41,7 @@ import { fonts, usePalette } from '../theme';
 import { hexA } from '../lib/color';
 import { historyDeps, useStateWhen } from '../store/store';
 import { hasAccessGrant, useAccessGrant, useTier } from '../store/tier';
-import { saleSku, yearlySku, priceOf, subscribe, useIap } from '../store/iap';
+import { saleSku, yearlySku, subscribe, useIap, useBillingUnavailable, useCanRaiseOffer, useConfirmedPrices } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
 import { resolveProtocol } from '../lib/scoring/day';
@@ -67,7 +67,16 @@ const WORDMARK = { fontSize: 44, fontWeight: '900' as const, letterSpacing: -2, 
 
 export function HolidayOfferCard() {
   const p = usePalette();
-  const { products, purchasing, error, blocked } = useIap();
+  const { purchasing, error, blocked } = useIap();
+  // No store to sell through: not raised (deferred, nothing stamped, the
+  // shared clock untouched) and a raised card is simply not drawn. No price
+  // or discount may show to somebody who cannot buy at it.
+  const webOnly = useBillingUnavailable();
+  const canRaise = useCanRaiseOffer();
+  // Never paint a price the store has not confirmed: the card waits for the
+  // products (a pop-in is accepted) rather than drawing fallback prices on a
+  // phone that may turn out to have no store at all.
+  const priced = useConfirmedPrices([saleSku(), yearlySku()]);
   const { depth } = useSheets();
   const state = useStateWhen(historyDeps);
   const tier = useTier();
@@ -121,6 +130,7 @@ export function HolidayOfferCard() {
       if (bad) v = ask(true);
     }
     if (!v.ok) return;
+    if (v.claim && !canRaise) return;
     settled.current = true;
     // Stamped on the FIRST raise only. The shared clock (../lib/upsell/pacing)
     // goes with it, which is what keeps the other two offers quiet for a week
@@ -128,14 +138,14 @@ export function HolidayOfferCard() {
     // because its own window is shorter than the cool-down.
     if (v.claim) { noteHolidayShown(now); noteOfferShown('holiday', now); }
     setLive(true);
-  }, [tier, depth, state, dk, dismissed]);
+  }, [tier, depth, state, dk, dismissed, canRaise]);
 
   // Shown: capped per Eastern day in the store, so re-entering the Journal all
   // day counts once and the four days of the window are at most four counts.
-  useEffect(() => { if (live && tier !== 'pro') pingOfferShown('holiday'); }, [live, tier, dk]);
+  useEffect(() => { if (live && tier !== 'pro' && !webOnly) pingOfferShown('holiday'); }, [live, tier, dk, webOnly]);
 
   const windowOpen = holidayWindowOpen(Date.now()) || (__DEV__ && FORCE_HOLIDAY_OFFER);
-  const visible = live && !dismissed && tier !== 'pro' && windowOpen && !gifted;
+  const visible = live && !dismissed && tier !== 'pro' && windowOpen && !gifted && !webOnly && !!priced;
 
   // The clock. One re-render a second, and ONLY while the card is on screen —
   // the Journal stays mounted under every tab and sheet, so an interval left
@@ -173,9 +183,8 @@ export function HolidayOfferCard() {
     setLive(false);
   };
 
-  const full = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
-  const sale = products.find((s) => s.productId === saleSku());
-  const offerPrice = useMemo(() => priceOf(sale, saleSku()), [sale]);
+  const full = priced?.[1] ?? '';
+  const offerPrice = priced?.[0] ?? '';
 
   // Every gate again, because `live` can have been seeded from a raise on an
   // earlier launch without ever consulting the verdict — and because the window

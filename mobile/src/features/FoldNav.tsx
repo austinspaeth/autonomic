@@ -44,7 +44,7 @@ import { ScoreExplain } from './DaySummary';
 import { addDays, todayKey } from '../lib/dates';
 import { useNow } from '../lib/useNow';
 import { usePaywall } from './Paywall';
-import { monthlySku, priceOf, useIap } from '../store/iap';
+import { monthlySku, useConfirmedPrices } from '../store/iap';
 import { getTrialDaysLeft, useAccessGrant, useTier } from '../store/tier';
 
 export interface NavItem { key: string; label: string; icon: IconName; badge?: boolean }
@@ -97,7 +97,9 @@ function Badge() {
 export function usePlanStatus(): { trial: boolean; headline: string; detail: string; cta: string; open: () => void } | null {
   const tier = useTier();
   const gifted = useAccessGrant();
-  const { products } = useIap();
+  // Only a price the store has confirmed, and none with no store to sell
+  // through (the paywall it opens then routes to the web upgrade).
+  const prices = useConfirmedPrices([monthlySku()]);
   const open = usePaywall('plan-bar', 'monthly');
   // Days left is a function of the clock, and the tier store only notifies when
   // the tier itself flips, so re-read it whenever the app comes back.
@@ -112,7 +114,9 @@ export function usePlanStatus(): { trial: boolean; headline: string; detail: str
   return {
     trial,
     headline: trial ? `${days} day${days === 1 ? '' : 's'} left` : 'Free plan',
-    detail: trial ? 'of Pro trial' : `· ${priceOf(products.find((s) => s.productId === monthlySku()), monthlySku())}/mo for Pro`,
+    detail: trial ? 'of Pro trial'
+      : prices ? `· ${prices[0]}/mo for Pro`
+      : '· Pro unlocks the rest',
     cta: trial ? 'Keep it' : 'Upgrade Now',
     open,
   };

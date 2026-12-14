@@ -166,8 +166,10 @@ export type StoreVersions = { at?: string; ios?: StoreSide; android?: StoreSide;
 export type AccessCode = {
   code: string;
   /** 'days' is free access; 'promo' opens the $24.99/year purchase and is
-   *  spent only once that purchase succeeds. */
-  kind?: 'days' | 'promo';
+   *  spent only once that purchase succeeds. 'paid' was bought through
+   *  Stripe (sls/lambdas/pay), redeemable up to `maxUses` times, and is never
+   *  created here. */
+  kind?: 'days' | 'promo' | 'paid';
   days: number;
   note: string;
   createdAt: string | null;
@@ -176,4 +178,14 @@ export type AccessCode = {
   redeemedAt: string | null;
   redeemedPlatform: string | null;
   redeemedVersion: string | null;
+  /* Paid codes only, and absent on a row from an older server. */
+  source?: string;
+  email?: string | null;
+  plan?: 'm1' | 'm3' | 'y1' | string | null;
+  amountCents?: number | null;
+  uses?: number | null;
+  maxUses?: number | null;
+  activatedAt?: string | null;
+  expiresAt?: string | null;
+  redemptions?: { at: string; platform?: string; version?: string }[];
 };

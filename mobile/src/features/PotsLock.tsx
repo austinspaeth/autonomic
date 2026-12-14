@@ -27,7 +27,7 @@ import { Button } from '../components/ui';
 import { usePalette } from '../theme';
 import { getTier, useTier } from '../store/tier';
 import { usePaywall } from './Paywall';
-import { monthlySku, yearlySku, priceOf, useIap } from '../store/iap';
+import { monthlySku, yearlySku, useConfirmedPrices } from '../store/iap';
 import { READING_TYPES } from '../lib/registry';
 import { fmtTime12 } from '../lib/dates';
 import type { Entry } from '../lib/types';
@@ -54,7 +54,10 @@ export function PotsLockedCard({ r, controls, subject = true, onUnlocked }: {
   r: Entry; controls: SheetControls; subject?: boolean; onUnlocked?: () => void;
 }) {
   const p = usePalette();
-  const { products } = useIap();
+  // Only prices the store has CONFIRMED, and none at all with no store to sell
+  // through (the button still raises the paywall, which then routes to the web
+  // upgrade). A fallback price could be one nobody can buy at.
+  const prices = useConfirmedPrices([monthlySku(), yearlySku()]);
   const tier = useTier();
   const openPaywall = usePaywall('pots');
   // Bought it from here: this card is answered. By default the reading it was
@@ -62,10 +65,7 @@ export function PotsLockedCard({ r, controls, subject = true, onUnlocked }: {
   const done = onUnlocked || controls.close;
   const doneRef = React.useRef(done); doneRef.current = done;
   useEffect(() => { if (tier !== 'free') doneRef.current(); }, [tier]);
-  const mSku = monthlySku();
-  const ySku = yearlySku();
-  const mPrice = priceOf(products.find((s) => s.productId === mSku), mSku);
-  const yPrice = priceOf(products.find((s) => s.productId === ySku), ySku);
+  const [mPrice, yPrice] = prices ?? ['', ''];
   const label = READING_TYPES[String(r.type)]?.label || 'POTS reading';
   const when = r.time ? fmtTime12(String(r.time)) : '';
   return (
@@ -82,7 +82,9 @@ export function PotsLockedCard({ r, controls, subject = true, onUnlocked }: {
       <View style={{ flexDirection: 'row' }}>
         <Button title="Upgrade to Pro" variant="primary" onPress={openPaywall} />
       </View>
-      <Text style={{ color: p.textDim, fontSize: 12, textAlign: 'center', marginTop: 12 }}>{`${mPrice}/mo · ${yPrice}/yr · cancel anytime`}</Text>
+      {!prices ? null : (
+        <Text style={{ color: p.textDim, fontSize: 12, textAlign: 'center', marginTop: 12 }}>{`${mPrice}/mo · ${yPrice}/yr · cancel anytime`}</Text>
+      )}
     </View>
   );
 }

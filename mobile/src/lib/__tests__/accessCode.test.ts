@@ -1,4 +1,4 @@
-import { grantAddedText, grantStatusText, isPlausibleCode, normalizeCode } from '../accessCode';
+import { grantAddedText, grantUntilText, isPlausibleCode, normalizeCode } from '../accessCode';
 
 describe('access codes', () => {
   it('reads one code however it was typed', () => {
@@ -13,18 +13,16 @@ describe('access codes', () => {
     expect(isPlausibleCode('x'.repeat(25))).toBe(false);
   });
 
-  it('says how long, and stops counting for a forever code', () => {
-    expect(grantAddedText(30)).toBe('Code accepted. 30 days of full access added.');
-    expect(grantAddedText(1)).toBe('Code accepted. 1 day of full access added.');
-    expect(grantAddedText(999)).toBe('Code accepted. You have Pro.');
-    expect(grantStatusText(44)).toBe('Full access · 44 days left');
-    expect(grantStatusText(1)).toBe('Full access · 1 day left');
-    expect(grantStatusText(985)).toBe('Pro');
-    // Pro past 180 days left, a day count at or under it.
-    expect(grantStatusText(181)).toBe('Pro');
-    expect(grantStatusText(180)).toBe('Full access · 180 days left');
-    expect(grantAddedText(365)).toBe('Code accepted. You have Pro.');
-    expect(grantAddedText(30, 200)).toBe('Code accepted. You have Pro.');
-    expect(grantAddedText(180)).toBe('Code accepted. 180 days of full access added.');
+  it('any active code reads as Pro, whatever it is worth', () => {
+    expect(grantAddedText()).toBe('Code accepted. You have Pro.');
+  });
+
+  it('says when a code ends, quietly, and nothing for a forever code', () => {
+    const now = new Date(2026, 11, 13, 12).getTime();
+    expect(grantUntilText(new Date(2027, 2, 4, 12).getTime(), now)).toBe('Pro until March 4, 2027');
+    expect(grantUntilText(now + 30 * 86_400_000, now)).toBe('Pro until January 12, 2027');
+    expect(grantUntilText(now + 999 * 86_400_000, now)).toBeNull();
+    expect(grantUntilText(now - 1, now)).toBeNull();
+    expect(grantUntilText(NaN, now)).toBeNull();
   });
 });

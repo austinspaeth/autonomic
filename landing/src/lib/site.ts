@@ -149,12 +149,13 @@ export const GIVEAWAY_CAMPAIGN = 'awareness-giveaway';
  */
 export const pricing = {
   currency: 'USD',
-  monthly: 7.99,
-  yearly: 49.99,
+  // The 2027 price list (mobile/src/store/iap.ts, PRICING_2027_START_MS).
+  monthly: 9.99,
+  yearly: 59.99,
   trialDays: 14
 };
 
-/** `$7.99` — trailing cents kept, so the number reads like the store charge. */
+/** `$9.99`: trailing cents kept, so the number reads like the store charge. */
 export const priceLabel = (n: number): string => `$${n.toFixed(2)}`;
 
 /** Yearly vs 12 × monthly, as a whole-percent saving. */

@@ -10977,6 +10977,48 @@
     return days >= CD_FOREVER ? 'Forever' : days + (days === 1 ? ' day' : ' days');
   }
 
+  /* A Stripe-bought Pro code (kind 'paid', sls/lambdas/pay). Up to `maxUses`
+     redemptions, and the clock starts at the first one: `expiresAt` is unset
+     until then. Every field may be missing on a row from an older server, so
+     each one falls back rather than throwing. */
+  var CD_PLANS = { m1: '1 month', m3: '3 months', y1: '1 year' };
+  function cdDate(iso) {
+    var ms = iso ? Date.parse(iso) : NaN;
+    if (!isFinite(ms)) return '';
+    var d = new Date(ms);
+    return MON[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+  function cdCents(c) {
+    if (typeof c !== 'number' || !isFinite(c)) return '';
+    return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+  }
+  function paidCode(r, now) {
+    now = now === undefined ? Date.now() : now;
+    var uses = Number(r.uses) || 0;
+    var max = Number(r.maxUses) || 5;
+    var exp = r.expiresAt ? Date.parse(r.expiresAt) : NaN;
+    var status = uses >= max ? 'used up'
+      : isFinite(exp) && exp <= now ? 'expired'
+      : uses > 0 || r.activatedAt ? 'active' : 'unused';
+    return {
+      plan: CD_PLANS[r.plan] || (r.days ? codeLength(r.days) : 'Pro'),
+      amount: cdCents(r.amountCents),
+      email: r.email || '',
+      uses: uses + ' of ' + max,
+      first: cdDate(r.activatedAt),
+      expires: cdDate(r.expiresAt),
+      status: status
+    };
+  }
+  function paidSummary(rows) {
+    var paid = rows.filter(function (r) { return r.kind === 'paid'; });
+    return {
+      sold: paid.length,
+      cents: paid.reduce(function (a, r) { return a + (Number(r.amountCents) || 0); }, 0),
+      redeemed: paid.filter(function (r) { return (Number(r.uses) || 0) > 0 || r.activatedAt; }).length
+    };
+  }
+
   function codesLoad(force) {
     if (codes.status === 'loading') return Promise.resolve();
     if (codes.data && !force) return Promise.resolve();
@@ -11008,12 +11050,16 @@
     var rows = d.rows || [];
     var used = rows.filter(function (r) { return r.used; }).length;
     var promo = rows.filter(function (r) { return r.kind === 'promo'; }).length;
-    var forever = rows.filter(function (r) { return r.kind !== 'promo' && r.days >= CD_FOREVER; }).length;
+    var paid = paidSummary(rows);
+    var forever = rows.filter(function (r) { return r.kind !== 'promo' && r.kind !== 'paid' && r.days >= CD_FOREVER; }).length;
     tiles.innerHTML = [
-      tile({ label: 'Codes', value: fmtInt(rows.length), meta: forever + ' forever · ' + (rows.length - forever - promo) + ' timed · ' + promo + ' $24.99/yr' }),
+      tile({ label: 'Codes', value: fmtInt(rows.length), meta: forever + ' forever · ' + (rows.length - forever - promo - paid.sold) + ' timed · ' + promo + ' $24.99/yr' +
+        (paid.sold ? ' · ' + paid.sold + ' paid' : '') }),
       tile({ label: 'Used', value: fmtInt(used), meta: 'redeemed, cannot be entered again' }),
       tile({ label: 'Unused', value: fmtInt(rows.length - used), meta: 'still waiting to be entered' })
-    ].join('');
+    ].concat(paid.sold ? [
+      tile({ label: 'Paid codes', value: fmtInt(paid.sold), meta: cdCents(paid.cents) + ' revenue · ' + paid.redeemed + ' redeemed' })
+    ] : []).join('');
 
     if (!rows.length) {
       host.innerHTML = '<div class="empty">No codes yet. Create one above.</div>';
@@ -11022,6 +11068,19 @@
     host.innerHTML = '<table><thead><tr><th>Code</th><th>Gives</th><th>For</th><th>Status</th>' +
       '<th>Redeemed</th><th>Created</th><th></th></tr></thead><tbody>' +
       rows.map(function (r) {
+        if (r.kind === 'paid') {
+          var p = paidCode(r);
+          var pill = p.status === 'active' ? 'pill green' : 'pill';
+          return '<tr><td><code>' + esc(r.code) + '</code> <span class="pill">Stripe</span></td>' +
+            '<td>' + esc(p.plan) + (p.amount ? ' · ' + esc(p.amount) : '') + '</td>' +
+            '<td>' + (p.email ? esc(p.email) : '<span class="na">–</span>') + '</td>' +
+            '<td><span class="' + pill + '">' + esc(p.status) + '</span> <span class="note">' + esc(p.uses) + ' uses</span></td>' +
+            '<td>' + (p.first
+              ? esc('First ' + p.first + (p.expires ? ' · expires ' + p.expires : ''))
+              : '<span class="na">Not redeemed yet</span>') + '</td>' +
+            '<td>' + esc(r.createdAt ? relTime(Date.parse(r.createdAt)) : '–') + '</td>' +
+            '<td><button class="btn sm" data-copy-code="' + esc(r.code) + '">Copy</button></td></tr>';
+        }
         var last = r.redeemedAt
           ? relTime(Date.parse(r.redeemedAt)) + ' · ' + (GV_PLATFORMS[r.redeemedPlatform] || '–') +
             (r.redeemedVersion ? ' ' + r.redeemedVersion : '')

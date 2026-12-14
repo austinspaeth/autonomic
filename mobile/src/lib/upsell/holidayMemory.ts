@@ -8,6 +8,7 @@
  * erasing the journal. What's written is one timestamp and one boolean.
  */
 import { MMKV } from 'react-native-mmkv';
+import { billingUnavailableNow } from '../billingUnavailable';
 import { emptyHolidayMemory, holidayWindowOpen, HOLIDAY_OFFER_ENABLED, type HolidayMemory } from './holiday';
 
 /** TEMP (dev only): pretend the window is open and the offer due on the next
@@ -92,6 +93,10 @@ if (__DEV__ && FORCE_HOLIDAY_RESET) write(emptyHolidayMemory());
 export function holidayOwnsSlot(nowMs = Date.now()): boolean {
   if (!HOLIDAY_OFFER_ENABLED) return false;
   if (holidayMemory().dismissed) return false;
+  // With no store to sell through the card is hidden (HolidayOffer), so it
+  // must not hold the slot either: the review card may still show, and the
+  // other two offers are hidden by the same rule anyway.
+  if (billingUnavailableNow()) return false;
   // The dev force opens the window too, or the other cards would go on drawing
   // themselves beside a forced card and the arrangement being tested would not
   // be the shipping one.

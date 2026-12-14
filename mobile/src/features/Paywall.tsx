@@ -20,8 +20,15 @@ import { notePaywallSeen } from '../lib/review';
 import { pingPaywall } from '../store/ping';
 import {
   useIap, subscribe, restore, refreshEntitlement, ensureIapReady, clearIapError,
-  retryBlockedStore, yearlySku, monthlySku, priceOf, hasTrial, trialDaysOf,
+  retryBlockedStore, yearlySku, monthlySku, hasTrial, trialDaysOf,
+  useBillingUnavailable, useConfirmedPrices,
 } from '../store/iap';
+import { AccessCodeSheet } from './AccessCode';
+import { openProWebPage, StoreError } from './StoreNotices';
+
+// Moved to ./StoreNotices so the code card can use them without a require
+// cycle (Paywall stacks AccessCodeSheet); re-exported for existing callers.
+export { StoreError, StoreOkNotice, openProWebPage } from './StoreNotices';
 
 const TERMS_URL = 'https://autonomic.care/terms-of-service/';
 const PRIVACY_URL = 'https://autonomic.care/privacy-policy/';
@@ -34,6 +41,48 @@ const VALUE: { icon: IconName; title: string; sub: string }[] = [
   { icon: 'bulb', title: 'Insights from your own log', sub: 'What is linked to what across your readings, sleep, meds, symptoms and cycle, worked out on your phone.' },
   { icon: 'ai', title: 'On-device reports and AI prompts', sub: 'Doctor-visit PDFs made right on your phone, plus prompts that take your log into any AI for a deeper look.' },
 ];
+
+
+/**
+ * The buy area for an install that cannot buy through the store (blocked, or
+ * no products after the launch retries; src/lib/billingUnavailable.ts). No
+ * price, no trial, no discount: the store would not honour any of them, and
+ * the web code is priced on the web page. One primary that opens that page,
+ * a "Have a code?" that stacks the code card, and a small way back to the
+ * store for a device that has since been fixed.
+ */
+export function WebUpgrade({ title = 'Upgrade to Pro' }: { title?: string }) {
+  const p = usePalette();
+  const { blocked } = useIap();
+  const { openSheet } = useSheets();
+  const [checking, setChecking] = useState(false);
+  const [stillNo, setStillNo] = useState(false);
+  const recheck = async () => {
+    setChecking(true);
+    setStillNo(false);
+    // On success this unmounts (the store's own buttons take its place).
+    if (blocked) await retryBlockedStore(); else await ensureIapReady();
+    setChecking(false);
+    setStillNo(true);
+  };
+  return (
+    <View style={{ gap: 12 }}>
+      <Button title={title} variant="primary" onPress={openProWebPage} />
+      <View style={{ borderRadius: radius.control, borderWidth: 1, borderColor: p.border }}>
+        <Button title="Have a code?" variant="ghost" onPress={() => openSheet((c) => <AccessCodeSheet controls={c} />, { fitContent: true })} />
+      </View>
+      <Text style={{ color: p.textDim, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>
+        {stillNo ? 'The store still can’t sell here. ' : 'Store purchases aren’t available here. '}
+        <Text
+          style={{ textDecorationLine: 'underline' }}
+          onPress={checking ? undefined : () => { void recheck(); }}
+        >
+          {checking ? 'Checking…' : 'Try the store again'}
+        </Text>
+      </Text>
+    </View>
+  );
+}
 
 const numeric = (s: string) => parseFloat(s.replace(/[^0-9.]/g, '')) || 0;
 
@@ -98,32 +147,7 @@ export function StoreBlockedNotice({ text }: { text: string }) {
   );
 }
 
-/** A store failure has to be reported INSIDE the sheet: the sheet stack is one
- *  RN Modal painted above the ToastProvider, so a toast here is invisible and
- *  the tap reads as a dead button (see CLAUDE.md). */
-export function StoreError({ text }: { text: string }) {
-  const p = usePalette();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: 'rgba(214,59,59,0.45)', backgroundColor: 'rgba(214,59,59,0.10)' }}>
-      <Icon name="alert" size={16} color="#d63b3b" />
-      <Text style={{ flex: 1, color: p.text, fontSize: 13, lineHeight: 19 }}>{text}</Text>
-    </View>
-  );
-}
 
-/** The same rule's other half: an action that SUCCEEDED inside a sheet has to
- *  say so inside it too. Restore is the case that needs it — a restore which
- *  finds the subscription you already hold changes nothing on screen, so
- *  without this the button is indistinguishable from a dead one. */
-export function StoreOkNotice({ text }: { text: string }) {
-  const p = usePalette();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: 'rgba(34,197,94,0.45)', backgroundColor: 'rgba(34,197,94,0.10)' }}>
-      <Icon name="check" size={16} color="#22c55e" />
-      <Text style={{ flex: 1, color: p.text, fontSize: 13, lineHeight: 19 }}>{text}</Text>
-    </View>
-  );
-}
 
 function ValueRow({ icon, title, sub }: { icon: IconName; title: string; sub: string }) {
   const p = usePalette();
@@ -141,7 +165,7 @@ function ValueRow({ icon, title, sub }: { icon: IconName; title: string; sub: st
 }
 
 function PlanCard({ name, price, period, note, badge, selected, onPress }: {
-  name: string; price: string; period: string; note?: string; badge?: string; selected: boolean; onPress: () => void;
+  name: string; price?: string; period: string; note?: string; badge?: string; selected: boolean; onPress: () => void;
 }) {
   const p = usePalette();
   return (
@@ -168,7 +192,7 @@ function PlanCard({ name, price, period, note, badge, selected, onPress }: {
           </View>
           {note ? <Text style={{ color: p.textDim, fontSize: 12.5, marginTop: 2 }}>{note}</Text> : null}
         </View>
-        <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>{`${price}/${period}`}</Text>
+        {price ? <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>{`${price}/${period}`}</Text> : null}
       </View>
     </Pressable>
   );
@@ -216,6 +240,7 @@ export function usePaywall(source: PaywallSource, plan: 'yearly' | 'monthly' = '
 export function PaywallCard({ controls, initialSku = yearlySku() }: { controls: SheetControls; initialSku?: string }) {
   const p = usePalette();
   const { isPro, products, purchasing, error, blocked } = useIap();
+  const webOnly = useBillingUnavailable();
   const { openSheet } = useSheets();
   const [sku, setSku] = useState(initialSku);
 
@@ -235,8 +260,11 @@ export function PaywallCard({ controls, initialSku = yearlySku() }: { controls: 
 
   const yearly = products.find((s) => s.productId === yearlySku());
   const monthly = products.find((s) => s.productId === monthlySku());
-  const yPrice = priceOf(yearly, yearlySku());
-  const mPrice = priceOf(monthly, monthlySku());
+  // Only prices the store has CONFIRMED: while it is still settling the plan
+  // rows show none, rather than a fallback on a phone that may turn out to
+  // have no store at all. The button works either way (subscribe loads them).
+  const confirmed = useConfirmedPrices([yearlySku(), monthlySku()]);
+  const [yPrice, mPrice] = confirmed ?? ['', ''];
   // Yearly-vs-12×monthly savings, when both prices parse to a number.
   const yNum = numeric(yPrice);
   const mNum = numeric(mPrice);
@@ -283,55 +311,72 @@ export function PaywallCard({ controls, initialSku = yearlySku() }: { controls: 
         <Text style={{ color: p.text, fontSize: 14, fontWeight: '600' }}>{'What’s free vs Pro'}</Text>
       </Pressable>
 
-      <View style={{ gap: 10 }}>
-        <PlanCard
-          name="Yearly"
-          price={yPrice}
-          period="yr"
-          note={hasTrial(yearly) ? `${freeFor(trialDaysOf(yearly))}, then billed yearly` : 'Billed yearly'}
-          badge={savePct ? `Save ${savePct}%` : 'Best value'}
-          selected={sku === yearlySku()}
-          onPress={() => setSku(yearlySku())}
-        />
-        <PlanCard
-          name="Monthly"
-          price={mPrice}
-          period="mo"
-          note={hasTrial(monthly) ? `${freeFor(trialDaysOf(monthly))}, then billed monthly` : 'Billed monthly'}
-          selected={sku === monthlySku()}
-          onPress={() => setSku(monthlySku())}
-        />
-      </View>
+      {webOnly ? (
+        <>
+          <WebUpgrade />
+          <View style={{ borderRadius: radius.control, borderWidth: 1, borderColor: p.border }}>
+            <Button title="Restore purchase" variant="ghost" onPress={restore} />
+          </View>
+          <Text style={{ color: p.textDim, fontSize: 11, textAlign: 'center', lineHeight: 17, opacity: 0.85 }}>
+            {'Pro opens in your browser as a one-time code. Nothing renews.  '}
+            {link('Terms', TERMS_URL)}{'  ·  '}{link('Privacy', PRIVACY_URL)}
+          </Text>
+        </>
+      ) : (
+        <>
+          <View style={{ gap: 10 }}>
+            <PlanCard
+              name="Yearly"
+              price={yPrice}
+              period="yr"
+              note={hasTrial(yearly) ? `${freeFor(trialDaysOf(yearly))}, then billed yearly` : 'Billed yearly'}
+              badge={savePct ? `Save ${savePct}%` : 'Best value'}
+              selected={sku === yearlySku()}
+              onPress={() => setSku(yearlySku())}
+            />
+            <PlanCard
+              name="Monthly"
+              price={mPrice}
+              period="mo"
+              note={hasTrial(monthly) ? `${freeFor(trialDaysOf(monthly))}, then billed monthly` : 'Billed monthly'}
+              selected={sku === monthlySku()}
+              onPress={() => setSku(monthlySku())}
+            />
+          </View>
 
-      <View style={{ gap: 12 }}>
-        {error && !blocked ? <StoreError text={error} /> : null}
-        {blocked ? (
-          <StoreBlockedNotice text={blocked} />
-        ) : (
-          <Button
-            title={purchasing ? 'Starting…' : trial ? `Start ${freeFor(trialDays).toLowerCase()}` : 'Upgrade to Pro'}
-            variant="primary"
-            disabled={purchasing}
-            onPress={() => subscribe(sku, 'paywall')}
-          />
-        )}
-        {purchasing ? <ActivityIndicator color={p.accent} /> : null}
-        <Text style={{ color: p.textDim, fontSize: 13, textAlign: 'center' }}>
-          {trial
-            ? `${trialDays ? `${trialDays} days free` : 'Free'}, then ${selectedPrice}/${period}. Cancel anytime.`
-            : `${selectedPrice}/${period}. Cancel anytime.`}
-        </Text>
-        <View style={{ borderRadius: radius.control, borderWidth: 1, borderColor: p.border }}>
-          <Button title="Restore purchase" variant="ghost" onPress={restore} />
-        </View>
-      </View>
+          <View style={{ gap: 12 }}>
+            {error && !blocked ? <StoreError text={error} /> : null}
+            {blocked ? (
+              <StoreBlockedNotice text={blocked} />
+            ) : (
+              <Button
+                title={purchasing ? 'Starting…' : trial ? `Start ${freeFor(trialDays).toLowerCase()}` : 'Upgrade to Pro'}
+                variant="primary"
+                disabled={purchasing}
+                onPress={() => subscribe(sku, 'paywall')}
+              />
+            )}
+            {purchasing ? <ActivityIndicator color={p.accent} /> : null}
+            {selectedPrice ? (
+              <Text style={{ color: p.textDim, fontSize: 13, textAlign: 'center' }}>
+                {trial
+                  ? `${trialDays ? `${trialDays} days free` : 'Free'}, then ${selectedPrice}/${period}. Cancel anytime.`
+                  : `${selectedPrice}/${period}. Cancel anytime.`}
+              </Text>
+            ) : null}
+            <View style={{ borderRadius: radius.control, borderWidth: 1, borderColor: p.border }}>
+              <Button title="Restore purchase" variant="ghost" onPress={restore} />
+            </View>
+          </View>
 
-      <Text style={{ color: p.textDim, fontSize: 11, textAlign: 'center', lineHeight: 17, opacity: 0.85 }}>
-        {Platform.OS === 'ios'
-          ? 'Payment is charged to your Apple ID at confirmation. The subscription auto-renews unless canceled at least 24 hours before the period ends; manage or cancel in your App Store settings.'
-          : 'Payment is charged to your Google account at confirmation. The subscription auto-renews unless canceled before the period ends; manage or cancel in Google Play.'}{'  '}
-        {link('Terms', TERMS_URL)}{'  ·  '}{link('Privacy', PRIVACY_URL)}
-      </Text>
+          <Text style={{ color: p.textDim, fontSize: 11, textAlign: 'center', lineHeight: 17, opacity: 0.85 }}>
+            {Platform.OS === 'ios'
+              ? 'Payment is charged to your Apple ID at confirmation. The subscription auto-renews unless canceled at least 24 hours before the period ends; manage or cancel in your App Store settings.'
+              : 'Payment is charged to your Google account at confirmation. The subscription auto-renews unless canceled before the period ends; manage or cancel in Google Play.'}{'  '}
+            {link('Terms', TERMS_URL)}{'  ·  '}{link('Privacy', PRIVACY_URL)}
+          </Text>
+        </>
+      )}
     </View>
   );
 }
@@ -377,11 +422,12 @@ const PRO_W = 88;
 
 export function FreeVsProCard({ controls }: { controls: SheetControls }) {
   const p = usePalette();
-  const { isPro, products, purchasing, error, blocked } = useIap();
+  const { isPro, purchasing, error, blocked } = useIap();
+  const webOnly = useBillingUnavailable();
   // Purchase landed (from the CTA below, or restored) — close up.
   useEffect(() => { if (isPro) controls.close(); }, [isPro, controls]);
-  const mPrice = priceOf(products.find((s) => s.productId === monthlySku()), monthlySku());
-  const yPrice = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
+  // Store-confirmed prices only (see PaywallCard).
+  const confirmed = useConfirmedPrices([monthlySku(), yearlySku()]);
 
   const railBg = hexA(p.accent, 0.07);
   const railEdge = hexA(p.accent, 0.19);
@@ -456,18 +502,19 @@ export function FreeVsProCard({ controls }: { controls: SheetControls }) {
           (paddingBottom = footerH + 20), so no extra tail spacer here. */}
       <SheetFooter>
         <View style={{ flex: 1 }}>
-          {error && !blocked ? <View style={{ marginBottom: 10 }}><StoreError text={error} /></View> : null}
-          {blocked ? <StoreBlockedNotice text={blocked} /> : (
+          {webOnly ? <WebUpgrade /> : null}
+          {!webOnly && error && !blocked ? <View style={{ marginBottom: 10 }}><StoreError text={error} /></View> : null}
+          {webOnly ? null : blocked ? <StoreBlockedNotice text={blocked} /> : (
             <>
               <Pressable
                 onPress={() => subscribe(monthlySku(), 'paywall')}
                 disabled={purchasing}
                 style={({ pressed }) => [{ height: 52, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }, (pressed || purchasing) && { opacity: 0.8 }]}
               >
-                <Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '700' }}>{purchasing ? 'Starting…' : `Upgrade to Pro · ${mPrice}/mo`}</Text>
+                <Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '700' }}>{purchasing ? 'Starting…' : confirmed ? `Upgrade to Pro · ${confirmed[0]}/mo` : 'Upgrade to Pro'}</Text>
               </Pressable>
               <Text style={{ color: p.textDim, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 9 }}>
-                {`or ${yPrice}/yr · cancel anytime\nYour journal is always yours: private, on-device, exportable.`}
+                {`${confirmed ? `or ${confirmed[1]}/yr · cancel anytime\n` : ''}Your journal is always yours: private, on-device, exportable.`}
               </Text>
             </>
           )}

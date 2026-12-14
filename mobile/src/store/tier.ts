@@ -178,6 +178,11 @@ export function hasAccessGrant(): boolean {
   return grantMsLeft(Date.now(), grantUntilMs()) > 0;
 }
 
+/** When the access-code grant ends (epoch ms), or null with none. */
+export function getAccessGrantUntilMs(): number | null {
+  return grantUntilMs();
+}
+
 /** Whole days of full access remaining without a subscription (0 once it has
  *  lapsed) — Settings copy. The install trial, or an access-code grant. */
 export function getTrialDaysLeft(): number {

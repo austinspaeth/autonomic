@@ -24,7 +24,21 @@ window.fetch = (url, opts) => {
   if (body.action==='PINGS') return reply({ open:[], sub:[], act:[], hrv:[] });
   if (body.action==='CODES') return reply({ foreverDays: 999, rows: [
     { code:'FRIEND2026', days:999, note:'Sam', createdAt:new Date(Date.now()-864e5).toISOString(), used:true, redeemedAt:new Date().toISOString(), redeemedPlatform:'I', redeemedVersion:'1.31.0' },
-    { code:'K7WQM2XD', days:30, note:'', createdAt:new Date(Date.now()-2*864e5).toISOString(), used:false, redeemedAt:null, redeemedPlatform:null, redeemedVersion:null } ] });
+    { code:'K7WQM2XD', days:30, note:'', createdAt:new Date(Date.now()-2*864e5).toISOString(), used:false, redeemedAt:null, redeemedPlatform:null, redeemedVersion:null },
+    // Stripe-bought codes (kind 'paid'): one in use, one waiting, one used up,
+    // one expired, and one from a server that sent none of the new fields.
+    { code:'PAIDACT1', kind:'paid', source:'stripe', days:90, plan:'m3', amountCents:2500, email:'ann@example.com', note:'Stripe m3',
+      createdAt:new Date(Date.now()-5*864e5).toISOString(), used:false, uses:2, maxUses:5,
+      activatedAt:'2026-03-04T12:00:00.000Z', expiresAt:new Date(Date.now()+30*864e5).toISOString(), redemptions:[], redeemedAt:null },
+    { code:'PAIDNEW2', kind:'paid', source:'stripe', days:30, plan:'m1', amountCents:1000, email:'bo@example.com', note:'Stripe m1',
+      createdAt:new Date().toISOString(), used:false, uses:0, maxUses:5, activatedAt:null, expiresAt:null, redemptions:[], redeemedAt:null },
+    { code:'PAIDFUL3', kind:'paid', source:'stripe', days:365, plan:'y1', amountCents:6000, email:'cy@example.com', note:'Stripe y1',
+      createdAt:new Date().toISOString(), used:true, uses:5, maxUses:5,
+      activatedAt:new Date(Date.now()-10*864e5).toISOString(), expiresAt:new Date(Date.now()+355*864e5).toISOString(), redemptions:[], redeemedAt:null },
+    { code:'PAIDOLD4', kind:'paid', source:'stripe', days:30, plan:'m1', amountCents:1000, email:'di@example.com', note:'Stripe m1',
+      createdAt:new Date().toISOString(), used:true, uses:1, maxUses:5,
+      activatedAt:new Date(Date.now()-40*864e5).toISOString(), expiresAt:new Date(Date.now()-10*864e5).toISOString(), redemptions:[], redeemedAt:null },
+    { code:'PAIDBARE', kind:'paid', days:30, note:'', createdAt:null, used:false } ] });
   if (body.action==='CODE_CREATE') {
     created.push(body.payload);
     if (refuse) return reply({ ok:false, error:'That code already exists.' });
@@ -48,13 +62,27 @@ await new Promise(r=>setTimeout(r,300));
 const text = () => $('cdTable').textContent;
 ok('the view is showing', !$('view-codes').classList.contains('hidden'), 'hidden');
 ok('no filter bar over a list of codes', $('filterbar').classList.contains('hidden'), 'filter bar visible');
-ok('lists both codes', $('cdTable').querySelectorAll('tbody tr').length===2, text());
+ok('lists every code', $('cdTable').querySelectorAll('tbody tr').length===7, text());
 ok('999 days reads as Forever', /FRIEND2026\s*Forever/.test(text()), text());
 ok('a timed code reads in days', /K7WQM2XD\s*30 days/.test(text()), text());
 const rowOf = (c) => [...$('cdTable').querySelectorAll('tbody tr')].find(tr=>tr.textContent.startsWith(c)).textContent;
 ok('a redeemed code reads Used, with where', /Used/.test(rowOf('FRIEND2026')) && /iOS 1\.31\.0/.test(rowOf('FRIEND2026')), rowOf('FRIEND2026'));
 ok('an unredeemed code reads Unused', /Unused/.test(rowOf('K7WQM2XD')), rowOf('K7WQM2XD'));
-ok('tiles count codes, used and unused', /1 forever · 1 timed/.test($('cdTiles').textContent) && /Used\s*1/.test($('cdTiles').textContent) && /Unused\s*1/.test($('cdTiles').textContent), $('cdTiles').textContent);
+// paid codes
+ok('a paid code wears the Stripe badge', /Stripe/.test(rowOf('PAIDACT1')) && !/Stripe/.test(rowOf('K7WQM2XD')), rowOf('PAIDACT1'));
+ok('a paid code says its plan and what was paid', /3 months · \$25/.test(rowOf('PAIDACT1')) && /1 month · \$10/.test(rowOf('PAIDNEW2')) && /1 year · \$60/.test(rowOf('PAIDFUL3')), rowOf('PAIDACT1'));
+ok('a paid code shows the buyer', /ann@example\.com/.test(rowOf('PAIDACT1')), rowOf('PAIDACT1'));
+ok('uses read as N of max', /2 of 5 uses/.test(rowOf('PAIDACT1')) && /0 of 5 uses/.test(rowOf('PAIDNEW2')), rowOf('PAIDACT1'));
+ok('an active code says first redeemed and expires', /active/.test(rowOf('PAIDACT1')) && /First Mar 4, 2026 · expires /.test(rowOf('PAIDACT1')), rowOf('PAIDACT1'));
+ok('an unredeemed paid code says so', /unused/.test(rowOf('PAIDNEW2')) && /Not redeemed yet/.test(rowOf('PAIDNEW2')), rowOf('PAIDNEW2'));
+ok('five uses read used up', /used up/.test(rowOf('PAIDFUL3')), rowOf('PAIDFUL3'));
+ok('a past expiry reads expired', /expired/.test(rowOf('PAIDOLD4')), rowOf('PAIDOLD4'));
+ok('a paid row with no new fields still renders', /PAIDBARE/.test(rowOf('PAIDBARE')) && /0 of 5 uses/.test(rowOf('PAIDBARE')) && /30 days/.test(rowOf('PAIDBARE')), rowOf('PAIDBARE'));
+ok('old rows are untouched by the paid rendering', !/uses|Not redeemed yet/.test(rowOf('K7WQM2XD')), rowOf('K7WQM2XD'));
+ok('a paid summary tile: sold, revenue, redeemed', /Paid codes\s*5/.test($('cdTiles').textContent) && /\$105 revenue · 3 redeemed/.test($('cdTiles').textContent), $('cdTiles').textContent);
+ok('paid codes are not counted as timed', /1 forever · 1 timed · 0 \$24\.99\/yr · 5 paid/.test($('cdTiles').textContent), $('cdTiles').textContent);
+ok('the form offers no paid kind', ![...$('cdKind').options].some(o=>/paid|stripe/i.test(o.value+o.textContent)), $('cdKind').innerHTML);
+ok('tiles count codes, used and unused', /1 forever · 1 timed/.test($('cdTiles').textContent) && /Used\s*3/.test($('cdTiles').textContent) && /Unused\s*4/.test($('cdTiles').textContent), $('cdTiles').textContent);
 
 // a preset fills the days field; create sends what the form holds
 $('cdPresets').querySelector('[data-days="60"]').click();
@@ -77,7 +105,7 @@ refuse = true;
 $('cdDays').value='30'; $('cdCode').value='friend2026'; $('cdCreate').click();
 await new Promise(r=>setTimeout(r,200));
 ok('a refusal is said beside the button', /already exists/.test($('cdStatus').textContent), $('cdStatus').textContent);
-ok('and adds no row', $('cdTable').querySelectorAll('tbody tr').length===3, text());
+ok('and adds no row', $('cdTable').querySelectorAll('tbody tr').length===8, text());
 ok('there is no delete or edit control', !/delete|revoke|edit/i.test($('cdTable').innerHTML), 'found one');
 ok('no page errors', errors.length===0, errors.join(' | '));
 

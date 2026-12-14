@@ -121,6 +121,7 @@
 <section class="v2-sec nopad-top" id="pricing">
   <div class="v2-wrap">
     <Plans />
+    <p class="v2-fine" style="text-align:center">Can’t subscribe through the App Store or Google Play? <a class="v2-inl" href="/pro/">Buy Pro with a one-time code</a>.</p>
     <a class="v2-savebar" href="#compare">
       <b>Up to {pct(visibleApp.yearly)}%<small>less</small></b>
       <span class="v2-savebar-t">than <span class="v2-savebar-app"><img src="/welltory.png" width="22" height="22" alt="" />{competitor.name}</span> and <span class="v2-savebar-app"><img src="/visible.png" width="22" height="22" alt="" />{visibleApp.name}</span>, for the features that matter with POTS, ME/CFS and long COVID.</span>

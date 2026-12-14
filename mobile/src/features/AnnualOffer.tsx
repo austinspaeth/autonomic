@@ -35,7 +35,7 @@ import { usePalette } from '../theme';
 import { hexA, mixHex } from '../lib/color';
 import { historyDeps, useStateWhen } from '../store/store';
 import { getInstalledAtMs, useTier } from '../store/tier';
-import { saleSku, monthlySku, yearlySku, priceOf, subscribe, useIap } from '../store/iap';
+import { saleSku, monthlySku, yearlySku, subscribe, useIap, useBillingUnavailable, useCanRaiseOffer, useConfirmedPrices } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
 import { resolveProtocol } from '../lib/scoring/day';
@@ -67,7 +67,16 @@ type Plan = 'yearly' | 'monthly';
 
 export function AnnualOfferCard() {
   const p = usePalette();
-  const { products, purchasing, error, blocked } = useIap();
+  const { purchasing, error, blocked } = useIap();
+  // No store to sell through: never raised (deferred, nothing spent) and a
+  // standing card is simply not drawn until billing is back. No price or
+  // discount may show to somebody who cannot buy at it.
+  const webOnly = useBillingUnavailable();
+  const canRaise = useCanRaiseOffer();
+  // Never paint a price the store has not confirmed: the card waits for the
+  // products (a pop-in is accepted) rather than drawing fallback prices on a
+  // phone that may turn out to have no store at all.
+  const priced = useConfirmedPrices([saleSku(), yearlySku(), monthlySku()]);
   const { depth } = useSheets();
   const state = useStateWhen(historyDeps);
   const tier = useTier();
@@ -98,6 +107,7 @@ export function AnnualOfferCard() {
     // means there is nothing to sell. Either way, don't spend a milestone — or
     // the shared clock — on them.
     if (tier !== 'free') return;
+    if (!canRaise) return;                       // store not known to sell; defer
     if (depth > 0) return;                       // a sheet is open; not now
     const due = (__DEV__ && FORCE_ANNUAL_OFFER) || dueMilestone(getInstalledAtMs(), now, mem);
     if (!due) return;
@@ -124,7 +134,7 @@ export function AnnualOfferCard() {
     noteAnnualOfferStarted(due, now);
     noteOfferShown('annual', now);
     setOffer({ milestone: due });
-  }, [tier, depth, state]);
+  }, [tier, depth, state, canRaise]);
 
   // Shown: the moment there is a standing card and this component is rendering
   // it — whether it was raised just now or adopted from an earlier launch, since
@@ -132,7 +142,7 @@ export function AnnualOfferCard() {
   // the store, so re-entering the Journal all day counts once. Not for a
   // subscriber: the card returns null for 'pro' below, and a counter that says
   // an offer was shown to somebody who never saw it is worse than no counter.
-  useEffect(() => { if (offer && tier !== 'pro') pingOfferShown('annual'); }, [offer, tier]);
+  useEffect(() => { if (offer && tier !== 'pro' && !webOnly) pingOfferShown('annual'); }, [offer, tier, webOnly]);
 
   // The offer converted (or an entitlement arrived from a restore on another
   // device): there is nothing left to sell, so the card goes rather than sitting
@@ -143,11 +153,10 @@ export function AnnualOfferCard() {
   // standing card renders from its own memory and never asks it again. Nothing
   // is answered and no memory is touched: the milestone is exactly where it was
   // when the window opened, and the card returns on the Tuesday.
-  if (!offer || tier === 'pro' || holidayOwnsSlot()) return null;
+  if (!offer || tier === 'pro' || webOnly || holidayOwnsSlot()) return null;
 
-  const promo = priceOf(products.find((s) => s.productId === saleSku()), saleSku());
-  const full = priceOf(products.find((s) => s.productId === yearlySku()), yearlySku());
-  const month = priceOf(products.find((s) => s.productId === monthlySku()), monthlySku());
+  if (!priced) return null;
+  const [promo, full, month] = priced;
   const pct = discountPct(promo, full);
   const each = perMonth(promo, true);
   const about = perMonth(promo, false);

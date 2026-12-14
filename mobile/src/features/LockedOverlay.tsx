@@ -33,7 +33,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Icon } from '../components/Icon';
 import { Button } from '../components/ui';
 import { usePalette } from '../theme';
-import { monthlySku, yearlySku, priceOf, useIap } from '../store/iap';
+import { monthlySku, yearlySku, useConfirmedPrices } from '../store/iap';
 import { useContentInsets, usePillAnchor } from '../store/fold';
 
 const ENTER_SPRING = { damping: 23, stiffness: 200, mass: 0.9 } as const;
@@ -63,7 +63,10 @@ export function LockedOverlay({ visible, top, revealTop = 0, title, body, onUpgr
   // iPhone's strip (src/lib/fold.ts). The scene is already beside any sidebar.
   const anchor = usePillAnchor();
   const side = useContentInsets();
-  const { products } = useIap();
+  // Only prices the store has CONFIRMED, and none at all with no store to sell
+  // through (the button still raises the paywall, which then routes to the web
+  // upgrade). A fallback price could be one nobody can buy at.
+  const prices = useConfirmedPrices([monthlySku(), yearlySku()]);
   // Kept mounted through the exit so the card can play it out, and holding the
   // last title so it doesn't change wording on the way out.
   const [alive, setAlive] = useState(visible);
@@ -87,10 +90,7 @@ export function LockedOverlay({ visible, top, revealTop = 0, title, body, onUpgr
   }));
 
   if (!alive) return null;
-  const mSku = monthlySku();
-  const ySku = yearlySku();
-  const mPrice = priceOf(products.find((s) => s.productId === mSku), mSku);
-  const yPrice = priceOf(products.find((s) => s.productId === ySku), ySku);
+  const [mPrice, yPrice] = prices ?? ['', ''];
 
   return (
     /* Above every floating pill in the host's footer. Mounting order alone is
@@ -122,7 +122,9 @@ export function LockedOverlay({ visible, top, revealTop = 0, title, body, onUpgr
         <View style={{ flexDirection: 'row' }}>
           <Button title="Upgrade to Pro" variant="primary" onPress={onUpgrade} />
         </View>
-        <Text style={{ color: p.textDim, fontSize: 12, textAlign: 'center', marginTop: 10 }}>{`${mPrice}/mo · ${yPrice}/yr · cancel anytime`}</Text>
+        {!prices ? null : (
+          <Text style={{ color: p.textDim, fontSize: 12, textAlign: 'center', marginTop: 10 }}>{`${mPrice}/mo · ${yPrice}/yr · cancel anytime`}</Text>
+        )}
       </Animated.View>
     </View>
   );
