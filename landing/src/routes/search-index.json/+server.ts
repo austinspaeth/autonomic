@@ -22,7 +22,7 @@ const PAGE_TAGS: Record<string, string> = {
   insights: 'insights triggers what helps supplements correlation patterns magnesium salt',
   'pots-stand-test': 'stand test poor man tilt nasa lean test orthostatic heart rate rise standing dizzy pots test',
   'cycle-tracking': 'cycle period menstrual luteal hormones pms',
-  'doctor-reports': 'doctor report summary appointment ai chatgpt claude gemini',
+  'doctor-reports': 'reports doctor report pdf visit summary stand test tilt symptom tracker medication activity appointment ai chatgpt claude gemini',
   'apple-watch': 'apple watch wrist heart rate alerts'
 };
 

@@ -14,6 +14,7 @@
  *   PINGS          { since } -> the mobile app's cohort-ping counters
  *   GIVEAWAY       {} -> every giveaway sign-up (email, entries, install)
  *   HEARD_FROM     {} -> every typed "Other" answer to how they heard of us
+ *   REVIEW_NOTES   {} -> every note left on the review card instead of a review
  *   CANCELS        {} -> cancellation survey words + device reports
  *   CODES          {} -> every access code and whether it has been used
  *   CODE_CREATE    { kind?, days, code?, note? } -> a new access code (never edited or deleted); kind "promo" sells the $24.99 year
@@ -44,6 +45,7 @@ const {
 const { report: pingReport } = require('../ping/main');
 const { readGiveaways } = require('../ping/giveaway');
 const { readHeardFroms } = require('../ping/heardFrom');
+const { readReviewNotes } = require('../ping/reviewNote');
 const { readCancels } = require('../ping/cancel');
 const { listCodes, createCode } = require('../ping/codes');
 /* The push half: registering a device here, sending to it from the hourly
@@ -840,6 +842,10 @@ const handler = async (event) => {
          text, so like the giveaway it is read only here. */
       case 'HEARD_FROM':
         return json(200, await readHeardFroms(ddb, TABLE));
+      /* Notes left on the review request card instead of a review. Free
+         text, so like the two above it is read only here. */
+      case 'REVIEW_NOTES':
+        return json(200, await readReviewNotes(ddb, TABLE));
       /* Why people cancel, in their words, plus the phone's own error log for
          a technical or accuracy reason. Read only here, like the giveaway. */
       case 'CANCELS':

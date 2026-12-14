@@ -182,7 +182,7 @@
   </ul>
   <h3>How to read a finding</h3>
   <p>Each finding says how big the gap is, in the metric’s own unit (“+6 ms”, “+5 pts”), and how strong the evidence is. Tap it and you see the chart it was computed from, with the days the factor was present shaded, and any days before you started logging it left blank rather than counted as days without it. With cycle tracking on, a painkiller you only take for period cramps is recognised as your cycle, not blamed for your hard days.</p>
-  <p>Treat a finding as a lead. The most useful next step is often to test it on purpose, or to bring it to your clinician, which is what the <a href="/features/doctor-reports/">AI reports</a> are for. Our guides on <a href="/insights/food/magnesium-hrv-pots/">magnesium</a> and <a href="/insights/food/electrolyte-drinks-for-pots/">electrolyte drinks</a> show what the research says about two of the most common things people test.</p>
+  <p>Treat a finding as a lead. The most useful next step is often to test it on purpose, or to bring it to your clinician, which is what the <a href="/features/doctor-reports/">reports</a> are for. Our guides on <a href="/insights/food/magnesium-hrv-pots/">magnesium</a> and <a href="/insights/food/electrolyte-drinks-for-pots/">electrolyte drinks</a> show what the research says about two of the most common things people test.</p>
   <div class="v2-note"><span>Insights is associational: it shows what lines up, never what caused what. Nothing in it is a reason to start, stop or change a medication. Talk to your clinician first.</span></div>
   <Sources items={sources} />
 </Explainer>

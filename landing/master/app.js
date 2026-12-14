@@ -1278,7 +1278,7 @@
     drawChart('ovDow', {
       x: x, series: series, height: 300, format: spec.fmt, xLabel: 'Weekday',
       yTickFormat: field === 'revenue'
-        ? function (v) { return (db.settings.currency || '$') + Chart.fmtCompact(v); } : undefined,
+        ? moneyTick : undefined,
       tooltipNote: function (i) {
         var st = (stats[main] || stats[keys[0]])[i];
         if (!st.count) return '';
@@ -4515,6 +4515,52 @@
       'have had a bad time — and because it fires only once, it goes quiet on an install that hiccuped ' +
       'months ago and can never say what broke. <b>What</b> broke is the Failures tab, which is fed by a ' +
       'separate route carrying a tag and a redacted message.</p>';
+    loadReviewNotes(false);
+  }
+
+  /* ------------------------------------------------ review card, the notes
+
+     What people wrote on the review card when they chose "Send me a note"
+     instead of a review (REVIEW_NOTES, POST /ping/rvt). Free text, so it is
+     read only through the authenticated API, fetched once on its own and
+     listed in full, newest first, under the review-card lines above. Never
+     clipped to the range: there are few, and each is worth reading. */
+  var reviewNotes = { data: null, status: 'idle' };
+
+  function loadReviewNotes(force) {
+    if (reviewNotes.status === 'loading') return;
+    if (reviewNotes.data && !force) { renderReviewNotes(); return; }
+    reviewNotes.status = 'loading';
+    window.Api.call('REVIEW_NOTES').then(function (res) {
+      reviewNotes.data = (res && res.rows) || [];
+      reviewNotes.status = 'ready';
+    }).catch(function () {
+      reviewNotes.status = 'error';
+    }).then(renderReviewNotes);
+  }
+
+  function renderReviewNotes() {
+    var host = document.getElementById('pgReviewNotes');
+    if (!host) return;
+    var head = '<h3 style="margin:16px 0 4px;font-size:13px">Notes instead of a review</h3>';
+    if (reviewNotes.status === 'error') {
+      host.innerHTML = head + '<p class="note">Could not load the notes.</p>';
+      return;
+    }
+    var rows = (reviewNotes.data || []).filter(function (r) { return !r.dev; });
+    if (!rows.length) {
+      host.innerHTML = reviewNotes.data ? head + '<p class="note">No notes yet. Builds from the release that added the in-app note send them.</p>' : '';
+      return;
+    }
+    host.innerHTML = head + '<div class="mini-rows">' + rows.slice(0, 100).map(function (r) {
+      var meta = [
+        r.at ? labelFull(easternDay(Date.parse(r.at))) : null,
+        r.platform === 'I' ? 'iOS' : r.platform === 'A' ? 'Android' : null,
+        r.version ? 'v' + r.version : null
+      ].filter(Boolean).join(' · ');
+      return '<div style="display:block"><span style="white-space:pre-wrap">\u201c' + esc(r.text) + '\u201d</span>' +
+        (meta ? '<br><span class="note">' + esc(meta) + '</span>' : '') + '</div>';
+    }).join('') + '</div>';
   }
 
   /* ------------------------------------------------- journal and feature use
@@ -7551,7 +7597,8 @@
     return marksFor(all, function (d) { return idx[d]; });
   }
 
-  function moneyTick(v) { return (db.settings.currency || '$') + Chart.fmtCompact(v); }
+  /* Money is never abbreviated, axis ticks included: $10,500, not $11k. */
+  function moneyTick(v) { return (db.settings.currency || '$') + Math.round(v).toLocaleString(); }
 
   /* All-time is a different question from the selected range, and the one that
      decides whether this was worth doing. It ignores the filter bar on purpose. */
@@ -8225,7 +8272,7 @@
     /* ---- charts ---- */
     var x = exp.months.map(function (m) { return bucketLabel(m.key, 'month'); });
     var pick = function (run, field) { return run.months.map(function (m) { return m[field]; }); };
-    var moneyTick = function (v) { return cur + Chart.fmtCompact(v); };
+    var moneyTick = function (v) { return cur + Math.round(v).toLocaleString(); };
 
     function bandChart(id, field, fmt, tickFmt, extra) {
       drawChart(id, {

@@ -28,7 +28,7 @@
     { q: 'Can I see a crash coming?', a: 'The Journal watches the markers that tend to move first, like resting and overnight heart rate, and flags it when two of them drift from your own normal at once.', feature: 'Crash warnings', href: '/features/hrv-readings/#crash-warnings', icon: 'alert' },
     { q: 'Is resting actually helping?', a: 'Log legs-up time, naps and breathwork. Insights compares those days with your HRV, sleep and symptoms, and says what lines up with your better days.', feature: 'Insights', href: '/features/insights/', icon: 'insights', pro: true },
     { q: 'Why does standing wipe me out?', a: 'Orthostatic intolerance often travels with ME/CFS. A guided stand test on your watch or strap measures your heart rate rise, so you know if it is part of your picture.', feature: 'POTS stand test', href: '/features/pots-stand-test/', icon: 'stand' },
-    { q: 'How do I explain PEM to my doctor?', a: 'Months of budgets, crashes, readings and symptoms, turned into a summary for your appointment, with your pacing history laid out in effort minutes.', feature: 'AI reports', href: '/features/doctor-reports/', icon: 'doctor', pro: true }
+    { q: 'How do I explain PEM to my doctor?', a: 'Months of budgets, crashes, readings and symptoms, turned into a summary for your appointment, with your pacing history laid out in effort minutes.', feature: 'Reports', href: '/features/doctor-reports/', icon: 'report', pro: true }
   ];
   const spend = [
     ['Upright time', '2h 10m standing or walking', '58m'],

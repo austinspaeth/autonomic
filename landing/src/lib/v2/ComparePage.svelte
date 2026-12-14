@@ -117,7 +117,7 @@
           </tbody>
         </table>
       </div>
-      <p class="v2-fine cp-fine">Autonomic Pro adds Insights, the pacing budget, your full history and AI reports for {priceLabel(pricing.yearly)} a year, with {pricing.trialDays} days free to start.</p>
+      <p class="v2-fine cp-fine">Autonomic Pro adds Insights, the pacing budget, your full history and doctor reports for {priceLabel(pricing.yearly)} a year, with {pricing.trialDays} days free to start.</p>
     </div>
   </section>
 {/if}

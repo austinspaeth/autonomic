@@ -62,6 +62,8 @@ export const api = {
   republishLinks: () => call<{ ok?: boolean; published?: number }>('LINKS_REPUBLISH'),
   /** What people typed under "Other" on the how-did-you-hear card, newest first. */
   heardFrom: () => call<{ rows: HeardText[] }>('HEARD_FROM'),
+  /** Notes written on the review card instead of a review. Same row shape. */
+  reviewNotes: () => call<{ rows: HeardText[] }>('REVIEW_NOTES'),
   /** Cancellation survey words and device reports, newest first. */
   cancels: () => call<{ rows: CancelRow[] }>('CANCELS'),
   /** Every access code and whether it has been used. */

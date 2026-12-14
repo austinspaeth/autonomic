@@ -28,7 +28,7 @@ export const MATCHES: Match[] = [
   { id: 'today', feature: 'Autonomic Outlook', title: 'Start the day knowing where you stand.', body: 'A morning reading becomes a score and plain guidance, compared with your own baseline rather than a chart built for healthy people.', href: '/features/hrv-readings/', link: 'Explore Journal + HRV', visual: 'outlook' },
   { id: 'symptoms', feature: 'Symptom journal', title: 'See what your symptoms line up with.', body: 'Log symptoms, triggers, meals, water and digestion as they happen. Over time, Insights shows what tends to sit alongside your harder days. Linked, not proven.', href: '/features/insights/', link: 'Explore Insights', visual: 'insights' },
   { id: 'measures', feature: 'Journal + HRV', title: 'Build a record of how you actually are.', body: 'One reading each morning, with your phone camera, an Apple Watch, a Garmin or a chest strap, graded against your own normal. Something concrete to look at across weeks, not just on the day of a test.', href: '/features/hrv-readings/', link: 'Explore Journal + HRV', visual: 'reading' },
-  { id: 'doctor', feature: 'AI reports', title: 'Bring data, not just a description.', body: 'Turn weeks of readings, stand tests and symptoms into a summary for your appointment, written by the AI you choose.', href: '/features/doctor-reports/', link: 'Explore AI reports', pro: true, visual: 'doctor' },
+  { id: 'doctor', feature: 'Reports', title: 'Bring data, not just a description.', body: 'Turn weeks of readings, stand tests and symptoms into doctor-ready PDFs made on your phone, or a summary written by the AI you choose.', href: '/features/doctor-reports/', link: 'Explore reports', pro: true, visual: 'doctor' },
   { id: 'progress', feature: 'Progress', title: 'See the slow change you cannot feel day to day.', body: 'Your readings build a baseline of your own. Week, month and year views then show how now compares with before.', href: '/features/hrv-readings/', link: 'Explore Journal + HRV', pro: true, visual: 'analysis' },
   { id: 'warning', feature: 'Crash warnings', title: 'Hear about a slide before it lands.', body: 'The Journal flags when your score has been sliding for days, and earlier still when the numbers that move first, like resting and overnight heart rate, drift from your own normal. A notification can tell you when the slide starts.', href: '/features/hrv-readings/#crash-warnings', link: 'Explore crash warnings', visual: 'trend' },
   { id: 'sleep', feature: 'Sleep report', title: 'See what last night actually looked like.', body: 'Nights arrive from Apple Health or Health Connect with their stages and overnight heart rate, and the dip is measured against your own resting rate, not a population average.', href: '/insights/recovery/sleep-and-autonomic-recovery/', link: 'Read about sleep and recovery', visual: 'sleep' },
@@ -74,7 +74,7 @@ export const STEPS = [
 ];
 
 export const FREE_ROWS = ['Daily journal and every log', 'Unlimited HRV readings', 'Daily Autonomic score', 'POTS stand test capture', 'Backups and export'];
-export const PRO_ROWS = ['Your daily pacing budget', 'Full history, every metric', 'Insights from your own log', 'POTS test results', 'AI reports for you and your doctor'];
+export const PRO_ROWS = ['Your daily pacing budget', 'Full history, every metric', 'Insights from your own log', 'POTS test results', 'Doctor PDFs and AI reports'];
 
 /** The hero bubble's questions, cued off the hero loop's own clock. Times are
  *  After Effects timecode, seconds:frames at the video's 24 fps. Each cue also

@@ -1,4 +1,4 @@
-import { otaSuffix, parseRevision, versionLabel } from '../otaRevision';
+import { buildVersion, otaSuffix, parseRevision, versionLabel } from '../otaRevision';
 
 describe('otaRevision', () => {
   it('shows nothing on the store build', () => {
@@ -26,5 +26,13 @@ describe('otaRevision', () => {
     expect(parseRevision(undefined)).toBeNull();
     expect(parseRevision('3a')).toBeNull();
     expect(parseRevision('-1')).toBeNull();
+  });
+
+  it('adds the OTA iteration as a fourth part, 0 for the store build', () => {
+    expect(buildVersion('2.3.0', false, 2)).toBe('2.3.0.2');
+    expect(buildVersion('2.3.0', true, 2)).toBe('2.3.0.0');
+    expect(buildVersion('2.3.0', false, 0)).toBe('2.3.0.0');
+    expect(buildVersion('2.3.0', false, null)).toBe('2.3.0.0');
+    expect(buildVersion('2.3', false, 2)).toBe('2.3');
   });
 });

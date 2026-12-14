@@ -8,7 +8,6 @@
   import ProgressScreen from '$lib/v2/screens/ProgressScreen.svelte';
   import StandResultScreen from '$lib/v2/screens/StandResultScreen.svelte';
   import CycleImpactScreen from '$lib/v2/screens/CycleImpactScreen.svelte';
-  import AiReportsSheetScreen from '$lib/v2/screens/AiReportsSheetScreen.svelte';
   import { CARDS } from './cards';
   export let data: { slug: string };
   $: c = CARDS[data.slug];
@@ -35,6 +34,12 @@
   <div class="og-art" class:watch={data.slug === 'apple-watch'}>
     {#if data.slug === 'apple-watch'}
       <img src="/features/watch-stand-test.webp" width="410" height="502" alt="" />
+    {:else if data.slug === 'doctor-reports'}
+      <div class="og-fan">
+        <img class="f3" src="/features/reports/symptoms.webp" width="816" height="1056" alt="" />
+        <img class="f2" src="/features/reports/stand.webp" width="816" height="1056" alt="" />
+        <img class="f1" src="/features/reports/visit.webp" width="816" height="1056" alt="" />
+      </div>
     {:else if c.photo}
       <div class="og-portrait"><img src={c.photo} width="720" height="900" alt="" /></div>
     {:else}
@@ -49,7 +54,6 @@
             {:else if data.slug === 'insights'}<InsightsTabScreen />
             {:else if data.slug === 'pots-stand-test'}<StandResultScreen time="9:12" />
             {:else if data.slug === 'cycle-tracking'}<CycleImpactScreen time="7:18" battery={0.85} />
-            {:else if data.slug === 'doctor-reports'}<AiReportsSheetScreen time="8:12" battery={0.85} />
             {:else}<JournalScreen time="8:48" battery={0.9} />{/if}
           </div></Phone>
         {/if}
@@ -77,6 +81,11 @@
   .og-art { position: relative; width: 470px; flex: none; }
   .og-art::before { content: ''; position: absolute; left: 30px; right: 30px; top: 60px; bottom: -40px; background: #e7e0ea; border-radius: 220px 220px 0 0; }
   .og-phone { position: absolute; left: 75px; top: 56px; filter: drop-shadow(0 30px 40px rgba(20,14,26,.28)); }
+  .og-fan { position: absolute; left: 40px; top: 92px; width: 330px; aspect-ratio: 816 / 1056; }
+  .og-fan img { position: absolute; inset: 0; width: 100%; height: auto; border-radius: 5px; background: #fff; box-shadow: 0 24px 46px -18px rgba(20,14,26,.45); transform-origin: 50% 100%; }
+  .og-fan .f3 { transform: translate(32%, -8%) rotate(9deg) scale(.86); }
+  .og-fan .f2 { transform: translate(16%, -3%) rotate(4deg) scale(.93); }
+  .og-fan .f1 { transform: rotate(-3deg); }
   .og-portrait { position: absolute; left: 60px; top: 70px; width: 350px; height: 600px; border-radius: 180px 180px 0 0; overflow: hidden; }
   .og-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
   .og-art.watch img { position: absolute; left: 50px; top: 96px; width: 370px; height: auto; border-radius: 34px; box-shadow: 0 34px 60px -30px rgba(20,14,26,.6); }

@@ -107,6 +107,7 @@ export type PingKind =
   | 'rvc'                           // the review request card: shown · reviewed · noted · dismissed
   | 'hdy'                           // "how did you hear about us": shown · an answer · closed
   | 'hdt'                           // ...the "Other" answer as typed (POST, not a counter)
+  | 'rvt'                           // a note left on the review card instead of a review (POST)
   | 'cxl'                           // the cancellation survey: shown · a reason · closed · follow-ups
   | 'cxt'                           // ...its typed words and device report (POST, not a counter)
   | 'rvw'                           // the store review prompt was REQUESTED
@@ -665,12 +666,13 @@ export function tierCode(tier: string | undefined): TierCode {
  *
  * Anything that is not a dotted number is dropped rather than sent, because
  * this ends up as a MAP KEY on the server and a key nobody can read is worse
- * than a key that is absent. One to three parts are accepted, so a build that
- * calls itself `1.26` counts under `1.26` instead of vanishing.
+ * than a key that is absent. One to four parts are accepted, so a build that
+ * calls itself `1.26` counts under `1.26` instead of vanishing; the fourth is
+ * the OTA iteration (`2.3.0.2`, see ./otaRevision `buildVersion`).
  */
 export function versionCode(version: string | undefined): string | undefined {
   const v = String(version || '').trim();
-  return /^\d+(\.\d+){0,2}$/.test(v) ? v : undefined;
+  return /^\d+(\.\d+){0,3}$/.test(v) ? v : undefined;
 }
 
 /* ------------------------------------------------------------------ dates */

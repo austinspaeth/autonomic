@@ -213,7 +213,7 @@
     <div class="v2-g3">
       <div class="v2-devcard"><i>iPhone and Android</i><b>Home-screen widgets</b><span>A small and a medium widget, with spent and budget side by side. The pace marker keeps walking through the day even when the app is closed.</span></div>
       <a class="v2-devcard pb-card" href="/features/apple-watch/"><i>iPhone</i><b>On your Apple Watch</b><span>Today’s budget at a glance on your wrist, from the same numbers as your phone. Explore the watch app →</span></a>
-      <a class="v2-devcard pb-card" href="/features/doctor-reports/"><i>Pro</i><b>In your doctor report</b><span>Your pacing history, in effort minutes, with the days nobody watched left out rather than counted as rest. See AI reports →</span></a>
+      <a class="v2-devcard pb-card" href="/features/doctor-reports/"><i>Pro</i><b>In your doctor report</b><span>Your pacing history, in effort minutes, with the days nobody watched left out rather than counted as rest. See reports →</span></a>
     </div>
   </div>
 </section>

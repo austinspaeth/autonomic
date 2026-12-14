@@ -193,6 +193,7 @@ const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, UpdateCommand, QueryCommand } = require('@aws-sdk/lib-dynamodb');
 const { readGiveaway, writeGiveaway } = require('./giveaway');
 const { readHeardFrom, writeHeardFrom } = require('./heardFrom');
+const { readReviewNote, writeReviewNote } = require('./reviewNote');
 const { readCancel, writeCancel } = require('./cancel');
 const { readRedeem, redeemCode } = require('./codes');
 
@@ -520,8 +521,10 @@ const decodeCohort = (raw) => {
   parts.slice(1).forEach((tok) => {
     if (/^T[A-Z]$/.test(tok)) tier = TIERS[tok[1]] ? tok[1] : null;
     // A version is a map key, so it is accepted only in the one shape a human
-    // can read back. Anything else is dropped, never stored as written.
-    if (/^V\d+(\.\d+){0,2}$/.test(tok)) version = tok.slice(1);
+    // can read back. Anything else is dropped, never stored as written. Up to
+    // four parts: the fourth is the OTA iteration on top of the store build
+    // (`2.3.0.2` is the second OTA on 2.3.0, `2.3.0.0` the store build's own).
+    if (/^V\d+(\.\d+){0,3}$/.test(tok)) version = tok.slice(1);
     // How a sale was known — see EVIDENCE. Anything else is dropped.
     if (/^E[A-Z]$/.test(tok)) evidence = EVIDENCE[tok[1]] ? tok[1] : null;
     // The door a sale came through — see DOORS. Anything else is dropped.
@@ -1583,6 +1586,24 @@ const handleHeardText = async (event) => {
   return json(200, { ok: true });
 };
 
+/* ---------------------------------------------- review card, the note */
+
+/**
+ * `POST /ping/rvt/{code}`: the note somebody wrote on the review request card
+ * instead of a review. NOT a ping (it carries text); see ./reviewNote.js.
+ */
+const handleReviewNote = async (event) => {
+  if (event?.requestContext?.http?.method !== 'POST') return json(405, { ok: false });
+  const install = decodeCohort(event?.pathParameters?.cohort);
+  if (!install) return json(400, { ok: false });
+  const now = Date.now();
+  if (install.iso < EPOCH || Date.parse(`${install.iso}T00:00:00Z`) > now + SKEW_MS) return json(400, { ok: false });
+  const n = readReviewNote(event);
+  if (!n) return json(400, { ok: false });
+  await writeReviewNote(ddb, TABLE, n, install, now);
+  return json(200, { ok: true });
+};
+
 /* ------------------------------------------- cancellation survey, body */
 
 /**
@@ -1658,6 +1679,16 @@ const handler = async (event) => {
     } catch (err) {
       // Without the body: it holds what somebody typed.
       console.error('heard-from write failed', err?.name || err);
+      return json(500, { ok: false });
+    }
+  }
+
+  if (path.startsWith('/ping/rvt/')) {
+    try {
+      return await handleReviewNote(event);
+    } catch (err) {
+      // Without the body: it holds what somebody typed.
+      console.error('review note write failed', err?.name || err);
       return json(500, { ok: false });
     }
   }

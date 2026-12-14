@@ -19,7 +19,7 @@ export const FEATURES: Feature[] = [
   f('insights', 'Insights', 'See what lines up with better days', 'insights', true),
   f('pots-stand-test', 'POTS stand test', 'Your heart rate rise, measured', 'stand'),
   f('cycle-tracking', 'Cycle tracking', 'Read your numbers against your cycle', 'cycle'),
-  f('doctor-reports', 'AI reports', 'Prompts for doctor and health summaries', 'doctor', true)
+  f('doctor-reports', 'Reports', 'Doctor PDFs and AI health summaries', 'report', true)
 ];
 
 /** Verbatim App Store reviews (public feed, Oct 2026), trimmed only with an

@@ -37,6 +37,9 @@ test('a tagged token is independent of every other one', () => {
   assert.equal(decodeCohort('D082126I-TF').slot, null);
   assert.equal(decodeCohort('D082126I-V1.26.0').version, '1.26.0');
   assert.equal(decodeCohort('D082126I-V1.26.0').tier, null);
+  // The fourth part is the OTA iteration on top of the store build.
+  assert.equal(decodeCohort('D082126I-V2.3.0.2').version, '2.3.0.2');
+  assert.equal(decodeCohort('D082126I-V2.3.0.2.1').version, null);
 });
 
 test('an unreadable field is dropped, never guessed and never fatal', () => {

@@ -23,10 +23,13 @@
  * The copy is the design's, word for word. It is Austin's, and it is the only
  * place in the app that speaks as him.
  */
-import React, { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, Text, View, type TextInputInstance } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Button } from '../components/ui';
+import { TextField } from '../components/Field';
+import { useSheets } from '../components/Sheet';
+import { StoreError } from './Paywall';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
 import { radius, usePalette } from '../theme';
@@ -40,7 +43,7 @@ import {
 } from '../lib/review/cardMemory';
 import { reviewCardInput } from '../lib/review/cardContext';
 import { paywallSeenThisSession, reviewMemory } from '../lib/review';
-import { pingReviewCard } from '../store/ping';
+import { pingReviewCard, postReviewNote } from '../store/ping';
 import { SUPPORT_EMAIL, supportMailtoUrl } from '../lib/diagnostics/supportEmail';
 
 /**
@@ -55,6 +58,7 @@ const STAR_GOLD = '#e3a51c';
 export function ReviewRequestCard({ dk }: { dk: string }) {
   const p = usePalette();
   const toast = useToast();
+  const { openSheet } = useSheets();
   const state = useStateWhen(historyDeps);
   const forced = __DEV__ && FORCE_REVIEW_CARD;
   // A card already raised renders from its own memory and asks nothing further
@@ -108,17 +112,13 @@ export function ReviewRequestCard({ dk }: { dk: string }) {
     });
   };
 
-  /** Devices with no mail account (and the iOS Simulator, which has no Mail at
-   *  all) cannot handle `mailto:` — copy the address rather than let the tap do
-   *  nothing, the rule `emailSupport` in ./SupportCard already follows. */
-  const note = async () => {
+  /** The note is written HERE, in a card of its own, and lands in the owner's
+   *  dashboard beside the review counts. Choosing the door is the answer (the
+   *  `N` letter), the same moment the email door used to answer at; email is
+   *  still offered inside the card for anybody who wants a reply. */
+  const note = () => {
     answer('note');
-    try {
-      await Linking.openURL(supportMailtoUrl(NOTE_SUBJECT, ''));
-    } catch {
-      await Clipboard.setStringAsync(SUPPORT_EMAIL);
-      toast(`Email copied: ${SUPPORT_EMAIL}`);
-    }
+    openSheet((c) => <ReviewNoteCard close={c.close} />, { fitContent: true });
   };
 
   // Today only, standing or not: a favour asked on a day the reader scrolled
@@ -172,6 +172,73 @@ export function ReviewRequestCard({ dk }: { dk: string }) {
           <Button title="Send me a note" onPress={note} />
         </View>
       </View>
+    </View>
+  );
+}
+
+/** Write the note. Send is disabled until something is typed; the outcome is
+ *  said inside the card, since a toast cannot be seen from in a sheet. */
+function ReviewNoteCard({ close }: { close: () => void }) {
+  const p = usePalette();
+  const [text, setText] = useState('');
+  const [phase, setPhase] = useState<'typing' | 'sending' | 'sent' | 'failed'>('typing');
+  const [copied, setCopied] = useState(false);
+  const inputRef = useRef<TextInputInstance>(null);
+  useEffect(() => { inputRef.current?.focus(); }, []);
+
+  const send = async () => {
+    if (!text.trim() || phase === 'sending') return;
+    setPhase('sending');
+    setPhase((await postReviewNote(text)) ? 'sent' : 'failed');
+  };
+
+  /** Devices with no mail account (and the iOS Simulator, which has no Mail at
+   *  all) cannot handle `mailto:`: copy the address rather than do nothing. */
+  const email = async () => {
+    try {
+      await Linking.openURL(supportMailtoUrl(NOTE_SUBJECT, text.trim()));
+    } catch {
+      await Clipboard.setStringAsync(SUPPORT_EMAIL);
+      setCopied(true);
+    }
+  };
+
+  if (phase === 'sent') {
+    return (
+      <View>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: p.text, marginBottom: 6, paddingRight: 48 }}>Thank you 💙</Text>
+        <Text style={{ fontSize: 14, color: p.textDim, lineHeight: 20, marginBottom: 18 }}>
+          I read every note. If you would like a reply, email me at {SUPPORT_EMAIL}.
+        </Text>
+        <Button title="Done" variant="primary" onPress={close} style={{ flex: 0 }} />
+      </View>
+    );
+  }
+
+  return (
+    <View>
+      <Text style={{ fontSize: 20, fontWeight: '700', color: p.text, marginBottom: 6, paddingRight: 48 }}>Send me a note</Text>
+      <Text style={{ fontSize: 14, color: p.textDim, lineHeight: 20, marginBottom: 14 }}>
+        What is working, what is not, what you wish it did. It comes straight to me.
+      </Text>
+      <TextField label="Your note" value={text} onChange={setText} inputRef={inputRef} multiline style={{ flex: 0, marginBottom: 0 }} />
+      {phase === 'failed' ? (
+        <View style={{ marginTop: 10 }}>
+          <StoreError text="Could not send it. Check your connection and try again." />
+        </View>
+      ) : null}
+      <Button
+        title={phase === 'sending' ? 'Sending…' : 'Send'}
+        variant="primary"
+        onPress={send}
+        disabled={!text.trim() || phase === 'sending'}
+        style={{ flex: 0, marginTop: 12 }}
+      />
+      <Pressable onPress={email} hitSlop={8} style={({ pressed }) => [{ alignSelf: 'center', paddingVertical: 12 }, pressed && { opacity: 0.6 }]}>
+        <Text style={{ fontSize: 13.5, color: p.textDim }}>
+          {copied ? `Email copied: ${SUPPORT_EMAIL}` : 'Want a reply? Email me instead'}
+        </Text>
+      </Pressable>
     </View>
   );
 }

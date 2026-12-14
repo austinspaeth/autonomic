@@ -867,36 +867,103 @@ function CohortBar({ ix, row, day, days, total }: { ix: UsageIndex; row: { age: 
 
 /* Returning against first runs across the range. On the main screen, under
    the day's own chart, because it is the one range chart read every visit. */
-/** The words behind "Other", newest first, inside the range and the filter.
- *  Fetched on its own (authenticated, never on the shared report). */
+/** The words behind "Other", newest first, inside the platform filter.
+ *  Fetched on its own (authenticated, never on the shared report). Deliberately
+ *  NOT clipped to the date range: there are only ever a handful, and a short
+ *  range used to hide every one of them, which read as the list being gone.
+ *  The ones that arrived inside the range are counted in the heading. */
 function HeardTexts({ days, platform }: { days: string[]; platform: PlatformKey }) {
   const [rows, setRows] = useState<HeardText[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    api.heardFrom().then((r) => { if (live) setRows(r.rows || []); }).catch(() => { if (live) setRows([]); });
+    api.heardFrom()
+      .then((r) => { if (live) setRows(r.rows || []); })
+      .catch(() => { if (live) { setRows([]); setFailed(true); } });
     return () => { live = false; };
   }, []);
   if (!rows) return null;
   const first = days[0];
   const last = days[days.length - 1];
   const letter = platform === 'ios' ? 'I' : platform === 'android' ? 'A' : null;
-  const shown = rows.filter((r) => {
-    if (r.dev) return false;
-    if (letter && r.platform !== letter) return false;
-    const d = r.at ? easternDay(Date.parse(r.at)) : null;
+  const shown = rows.filter((r) => !r.dev && (!letter || r.platform === letter));
+  const dayOf = (r: HeardText) => (r.at ? easternDay(Date.parse(r.at)) : null);
+  const inRange = shown.filter((r) => {
+    const d = dayOf(r);
     return !!d && (!first || d >= first) && (!last || d <= last);
-  });
-  if (!shown.length) return null;
+  }).length;
   return (
     <>
       <Divider />
-      <Rows
-        rows={shown.slice(0, 30).map((r) => ({
-          label: `\u201c${r.text}\u201d`,
-          value: r.platform === 'I' ? 'iOS' : r.platform === 'A' ? 'Android' : '?',
-          sub: r.cohort ? `Installed ${shortDate(r.cohort)}` : undefined,
-        }))}
-      />
+      <Text style={[s.subHead, { marginTop: 10, marginBottom: 2 }]}>
+        In their words{shown.length ? ` \u00b7 ${int(shown.length)} all time, ${int(inRange)} in range` : ''}
+      </Text>
+      {failed ? (
+        <Note>Could not load the typed answers.</Note>
+      ) : shown.length ? (
+        <Rows
+          rows={shown.slice(0, 50).map((r) => {
+            const d = dayOf(r);
+            return {
+              label: `\u201c${r.text}\u201d`,
+              value: r.platform === 'I' ? 'iOS' : r.platform === 'A' ? 'Android' : '?',
+              sub: [d ? shortDate(d) : null, r.version ? `v${r.version}` : null].filter(Boolean).join(' \u00b7 ') || undefined,
+            };
+          })}
+        />
+      ) : (
+        <Note>Nobody has typed an Other answer yet.</Note>
+      )}
+    </>
+  );
+}
+
+/** Notes written on the review card instead of a review, newest first, in
+ *  full. Like the Other answers, never clipped to the range: they are few,
+ *  and each one is worth reading. */
+function ReviewNotes({ days, platform }: { days: string[]; platform: PlatformKey }) {
+  const [rows, setRows] = useState<HeardText[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.reviewNotes()
+      .then((r) => { if (live) setRows(r.rows || []); })
+      .catch(() => { if (live) { setRows([]); setFailed(true); } });
+    return () => { live = false; };
+  }, []);
+  if (!rows) return null;
+  const first = days[0];
+  const last = days[days.length - 1];
+  const letter = platform === 'ios' ? 'I' : platform === 'android' ? 'A' : null;
+  const shown = rows.filter((r) => !r.dev && (!letter || r.platform === letter));
+  const dayOf = (r: HeardText) => (r.at ? easternDay(Date.parse(r.at)) : null);
+  const inRange = shown.filter((r) => {
+    const d = dayOf(r);
+    return !!d && (!first || d >= first) && (!last || d <= last);
+  }).length;
+  return (
+    <>
+      <Divider />
+      <Text style={[s.subHead, { marginTop: 10, marginBottom: 2 }]}>
+        {`Notes instead of a review${shown.length ? ` \u00b7 ${int(shown.length)} all time, ${int(inRange)} in range` : ''}`}
+      </Text>
+      {failed ? (
+        <Note>Could not load the notes.</Note>
+      ) : shown.length ? (
+        shown.slice(0, 50).map((r, i) => {
+          const d = dayOf(r);
+          const meta = [d ? shortDate(d) : null, r.platform === 'I' ? 'iOS' : r.platform === 'A' ? 'Android' : null, r.version ? `v${r.version}` : null]
+            .filter(Boolean).join(' \u00b7 ');
+          return (
+            <View key={`${r.at}-${i}`} style={{ paddingVertical: 8 }}>
+              <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }}>{`\u201c${r.text}\u201d`}</Text>
+              {meta ? <Text style={{ color: C.dim, fontSize: 12, marginTop: 3 }}>{meta}</Text> : null}
+            </View>
+          );
+        })
+      ) : (
+        <Note>No notes yet. Builds from the release that added the in-app note send them.</Note>
+      )}
     </>
   );
 }
@@ -1499,6 +1566,7 @@ function RangeSection({
         ) : (
           <Note>Neither review counter has reported yet. Builds from the release that added them send both.</Note>
         )}
+        <ReviewNotes days={days} platform={ix.platform} />
         <Note>
           The in-app card is the app's own, so it reports what was tapped. The store prompt is only ever counted as ASKED: no store says whether the sheet
           appeared, and iOS swallows every ask past three a year. One install meets one of the two asks ever, so the two add up, but intent is a share of the

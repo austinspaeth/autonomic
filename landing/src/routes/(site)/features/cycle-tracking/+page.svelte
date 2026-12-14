@@ -175,7 +175,7 @@
           <li>{@html CHECK}Your cycle in Insights, after three cycles</li>
           <li>{@html CHECK}Progress by cycle day: your score, RMSSD and cycle symptoms</li>
           <li>{@html CHECK}Stand test results by phase</li>
-          <li>{@html CHECK}A cycle section in your AI reports</li>
+          <li>{@html CHECK}A cycle section in your reports</li>
         </ul>
       </div>
     </div>

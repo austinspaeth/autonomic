@@ -56,6 +56,7 @@
  */
 import { AppState as RNAppState, Platform } from 'react-native';
 import { MMKV } from 'react-native-mmkv';
+import { buildVersion, currentOta } from '../lib/otaRevision';
 import { cohortCode, easternDay, platformCode, resolveCohort, tierCode } from '../lib/ping';
 import {
   FLUSH_DEBOUNCE_MS, MAX_REPORTS_PER_LAUNCH, type PendingFault,
@@ -99,7 +100,11 @@ const save = (mem: ReturnType<typeof load>) => write(KEY_FAULTS, JSON.stringify(
 function appVersion(): string | undefined {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-constants').default?.expoConfig?.version || undefined;
+    const v = require('expo-constants').default?.expoConfig?.version;
+    if (!v) return undefined;
+    // The OTA iteration rides as a fourth part (lib/otaRevision): 2.3.0.2.
+    const { embedded, revision } = currentOta();
+    return buildVersion(v, embedded, revision);
   } catch {
     return undefined;
   }

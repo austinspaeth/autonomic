@@ -82,6 +82,7 @@
  */
 import { AppState as RNAppState, Platform } from 'react-native';
 import { MMKV } from 'react-native-mmkv';
+import { buildVersion, currentOta } from '../lib/otaRevision';
 import {
   doorCode, easternDay, featureCode, findingCode, logCode, methodCode, morningPromptCode, notifyCode, strapCardCode, reviewCardCode, heardFromCode, offerCode,
   offerFailureBody, pingUrl, planCode, platformCode, readingKindCode, reportCode, resolveCohort, shouldPingDaily,
@@ -199,7 +200,11 @@ function cohortDate(nowMs: number): string {
 function appVersion(): string | undefined {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-constants').default?.expoConfig?.version || undefined;
+    const v = require('expo-constants').default?.expoConfig?.version;
+    if (!v) return undefined;
+    // The OTA iteration rides as a fourth part (lib/otaRevision): 2.3.0.2.
+    const { embedded, revision } = currentOta();
+    return buildVersion(v, embedded, revision);
   } catch {
     return undefined;
   }
@@ -812,6 +817,24 @@ export function postHeardFromText(text: string): void {
     'hdt', cohortDate(Date.now()), platformCode(Platform.OS), undefined, tierCode(getTier()), appVersion(),
   );
   void post(url, { text: t });
+}
+
+/**
+ * A note written on the review request card instead of a review:
+ * `POST /ping/rvt/{code}` with `{ text }`. The card's `N` letter is counted on
+ * `rvc` when the door is chosen; this is the words, read back only through the
+ * authenticated dashboard API (REVIEW_NOTES). Resolves true only when the
+ * server took it, so the sheet can say so. A dev build is told yes and sends
+ * nothing; an excluded device sends nothing either.
+ */
+export async function postReviewNote(text: string): Promise<boolean> {
+  const t = text.trim().slice(0, 2000);
+  if (!t) return false;
+  if (__DEV__ || isPingExcluded()) return true;
+  const url = pingUrl(
+    'rvt', cohortDate(Date.now()), platformCode(Platform.OS), undefined, tierCode(getTier()), appVersion(),
+  );
+  return post(url, { text: t });
 }
 
 /** The cancellation survey: `'shown'`, the reason, `'dismissed'` for a close

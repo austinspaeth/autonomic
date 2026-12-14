@@ -230,6 +230,8 @@ describe('cohort ping wire format', () => {
     expect(versionCode('1.26.0')).toBe('1.26.0');
     expect(versionCode('1.26')).toBe('1.26');
     expect(versionCode('2')).toBe('2');
+    expect(versionCode('2.3.0.2')).toBe('2.3.0.2');
+    expect(versionCode('2.3.0.2.1')).toBeUndefined();
     // A key nobody can read is worse than a key that is absent.
     expect(versionCode('1.26.0-beta.3')).toBeUndefined();
     expect(versionCode('')).toBeUndefined();

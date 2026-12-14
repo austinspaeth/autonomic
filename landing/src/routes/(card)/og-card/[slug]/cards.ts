@@ -12,7 +12,7 @@ export const CARDS: Record<string, { icon: string; badge: string; name: string; 
   insights: { icon: 'insights', badge: 'PRO', name: 'Insights', tagline: 'Find what helps your POTS and long COVID.' },
   'pots-stand-test': { icon: 'stand', badge: 'FREE TO CAPTURE', name: 'POTS stand test', tagline: 'Measure your heart rate rise at home.' },
   'cycle-tracking': { icon: 'cycle', badge: 'FREE', name: 'Cycle tracking', tagline: 'Read your HRV and symptoms against your cycle.' },
-  'doctor-reports': { icon: 'doctor', badge: 'PRO', name: 'AI reports', tagline: 'Doctor summaries from your own data.' },
+  'doctor-reports': { icon: 'report', badge: 'PRO', name: 'Reports', tagline: 'Doctor-ready PDFs from your own data.' },
   conditions: { icon: '', badge: 'GUIDES AND TRACKING', name: 'POTS, long COVID, ME/CFS', tagline: 'Answers for the questions you live with.', photo: '/people/conditions-long-covid.webp' },
   'condition-pots': { icon: '', badge: 'FOR POTS', name: 'POTS app and tracker', tagline: 'Put numbers on what standing does to you.', photo: '/people/hero-pots.webp' },
   'condition-long-covid': { icon: '', badge: 'FOR LONG COVID', name: 'Long COVID tracker', tagline: 'See the crash coming. See the climb back.', photo: '/people/hero-long-covid.webp' },

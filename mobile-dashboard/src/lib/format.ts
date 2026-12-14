@@ -6,9 +6,11 @@ export function one(n: number): string {
   return n >= 100 ? int(n) : n.toFixed(1);
 }
 
+/** Money is never abbreviated: $10,500 stays $10,500, not "11k". Whole
+ *  dollars from $100 up (grouped), cents below that. */
 export function money(n: number, currency = '$'): string {
   const abs = Math.abs(n);
-  const body = abs >= 1000 ? `${(abs / 1000).toFixed(abs >= 10000 ? 0 : 1)}k` : abs.toFixed(abs >= 100 ? 0 : 2);
+  const body = abs >= 100 ? int(abs) : abs.toFixed(2);
   return `${n < 0 ? '−' : ''}${currency}${body}`;
 }
 

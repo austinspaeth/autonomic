@@ -63,7 +63,7 @@ export function RenewalCalendar({
     onSelect(null);
   };
   /* A cell is narrow: whole dollars, and thousands as "1.2k". */
-  const tiny = (n: number) => `$${n >= 1000 ? `${(n / 1000).toFixed(1)}k` : Math.round(n)}`;
+  const tiny = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 
   return (
     <View>

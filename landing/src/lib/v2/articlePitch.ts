@@ -62,7 +62,7 @@ export const FEATURE_PITCH: Record<FeatureSlug, Omit<Pitch, 'feature' | 'feature
     line: 'Autonomic reads your HRV, heart rate and symptoms against your cycle, so a monthly dip stops looking like a setback.'
   },
   'doctor-reports': {
-    name: 'AI reports',
+    name: 'Reports',
     href: '/features/doctor-reports/',
     hook: 'Walk into your appointment with real numbers.',
     line: 'Turn weeks of your own readings into a clear summary for your doctor, written with the AI tool you already use.'
