@@ -49,11 +49,8 @@ export function MilestoneProgressCard({ dk, compact }: { dk?: string; compact?: 
         // Half-width (beside the clean-day card): the icon on top, the words
         // and the bar under it.
         <View>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-            <View style={{ width: 42, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(224,49,39,0.12)' }}>
-              <Icon name="star" size={21} color={p.accent} />
-            </View>
-            <Icon name="chevronRight" size={18} color={p.textDim} />
+          <View style={{ width: 42, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(224,49,39,0.12)' }}>
+            <Icon name="star" size={21} color={p.accent} />
           </View>
           <Text style={{ fontSize: 15, color: p.text, fontWeight: '700', marginTop: 12 }}>Milestones</Text>
           <Text style={{ fontSize: 13, color: p.textDim, marginTop: 2 }}>{`${done} of ${total} achieved`}</Text>

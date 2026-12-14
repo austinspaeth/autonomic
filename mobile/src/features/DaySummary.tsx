@@ -400,9 +400,15 @@ export function DaySummary({ dk }: { dk: string }) {
           (../lib/review/card) and it is asked exactly once. */}
       <ReviewRequestCard dk={dk} />
       {SIDE_BY_SIDE ? (
+        // Each column is its own equal box (basis 0, no min width), so the
+        // cards' contents can never make one column wider than the other.
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'stretch' }}>
-          <MilestoneProgressCard dk={dk} compact />
-          <StreakCard dk={dk} compact />
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }}>
+            <MilestoneProgressCard dk={dk} compact />
+          </View>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }}>
+            <StreakCard dk={dk} compact />
+          </View>
         </View>
       ) : (
         <>
@@ -1156,13 +1162,8 @@ function StreakCard({ dk, compact }: { dk: string; compact?: boolean }) {
         {compact ? (
           // Half-width: the icon on top, the count and the line under it.
           <View>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-              <View style={{ width: 42, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: si.current > 0 ? 'rgba(249,115,22,0.14)' : p.surface2 }}>
-                <Icon name={icon} size={21} color={si.current > 0 ? '#f97316' : p.textDim} />
-              </View>
-              <Animated.View style={chevStyle}>
-                <Icon name="chevron" size={18} color={p.textDim} />
-              </Animated.View>
+            <View style={{ width: 42, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: si.current > 0 ? 'rgba(249,115,22,0.14)' : p.surface2 }}>
+              <Icon name={icon} size={21} color={si.current > 0 ? '#f97316' : p.textDim} />
             </View>
             <Text style={{ fontSize: 15, color: p.text, marginTop: 12 }}>
               <Text style={{ fontWeight: '800' }}>{si.current} </Text>
