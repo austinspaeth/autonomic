@@ -28,7 +28,7 @@ import { router } from 'expo-router';
 import { requestInsightsCard } from '../../store/nav';
 import { fmtShort, isPastDay, todayKey } from '../../lib/dates';
 import { runAfterInteractions } from '../../lib/defer';
-import { activeExperiments, dayState, displayName, journalStatus, keysBetween } from '../../lib/experiments';
+import { activeExperiments, displayName, journalStatus, keysBetween } from '../../lib/experiments';
 import type { AppState, Experiment } from '../../lib/types';
 import { useStateWhen } from '../../store/store';
 import { pingFeature } from '../../store/ping';
@@ -40,13 +40,34 @@ import { openExperiment } from './open';
 const SETTLE_DEBOUNCE_MS = 1500;
 
 /** Progress up to today, cheap: day states only, no scoring. */
-function progressOf(days: AppState['days'], e: Experiment) {
-  let exposed = 0, without = 0;
-  for (const k of keysBetween(e.startDk, todayKey())) {
-    const s = dayState(days[k], e.id);
-    if (s === 'on') exposed++; else if (s === 'off') without++;
-  }
-  return { exposed, without };
+/** Has this experiment EVER been checked off, in any run? Read from the
+ *  journal rather than a flag, so it cannot disagree with what is logged. */
+function everChecked(days: AppState['days'], e: Experiment): boolean {
+  const from = e.runs?.[0]?.startDk || e.startDk;
+  return keysBetween(from, todayKey()).some((k) => !!days[k]?.experiments?.[e.id]);
+}
+
+/**
+ * "Did this occur today?" in a small tag whose tail points at the checkbox,
+ * until the experiment's first check ever. It teaches the one gesture the
+ * card has; once the box has been ticked it has done its job and never
+ * returns, so a reader who skips a day is not asked twice.
+ */
+function AskTag({ past }: { past: boolean }) {
+  const p = usePalette();
+  return (
+    <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', marginRight: 10 }}>
+      <View style={{ backgroundColor: p.surface2, borderColor: p.border, borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 }}>
+        <Text style={{ color: p.text, fontSize: 12.5, fontWeight: '600' }}>{past ? 'Did this occur that day?' : 'Did this occur today?'}</Text>
+      </View>
+      {/* The tail: a square turned 45 degrees with only two sides drawn, tucked
+          under the tag's right edge so it reads as one shape. */}
+      <View style={{
+        width: 8, height: 8, marginLeft: -5, backgroundColor: p.surface2,
+        borderTopWidth: 1, borderRightWidth: 1, borderColor: p.border, transform: [{ rotate: '45deg' }],
+      }} />
+    </View>
+  );
 }
 
 function CheckButton({ on, past, onPress, label }: { on: boolean; past: boolean; onPress: () => void; label: string }) {
@@ -101,8 +122,8 @@ export function ExperimentsSection({ dk }: { dk: string }) {
           const concluded = e.status === 'concluded';
           const checkable = canCheck(e, dk);
           const on = !!state.days[dk]?.experiments?.[e.id];
-          const prog = concluded ? { exposed: 0, without: 0 } : progressOf(state.days, e);
-          const status = journalStatus({ concluded, exposed: prog.exposed, without: prog.without, backdated: past && on ? fmtShort(dk) : null });
+          const status = journalStatus({ concluded, exposed: 0, without: 0, backdated: past && on ? fmtShort(dk) : null });
+          const ask = checkable && !on && !concluded && !everChecked(state.days, e);
           return (
             <Row
               key={e.id}
@@ -111,12 +132,15 @@ export function ExperimentsSection({ dk }: { dk: string }) {
               noDivider={i === 0}
               onPress={() => openExperiment(openSheet, e.id, 'journal')}
               right={concluded ? <ResultPill onPress={() => openExperiment(openSheet, e.id, 'journal')} /> : checkable ? (
-                <CheckButton
-                  on={on}
-                  past={past}
-                  label={`${displayName(e.name)}, ${past ? fmtShort(dk) : 'today'}`}
-                  onPress={() => toggleCheck(e.id, dk)}
-                />
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  {ask ? <AskTag past={past} /> : null}
+                  <CheckButton
+                    on={on}
+                    past={past}
+                    label={`${displayName(e.name)}, ${past ? fmtShort(dk) : 'today'}`}
+                    onPress={() => toggleCheck(e.id, dk)}
+                  />
+                </View>
               ) : undefined}
             />
           );
