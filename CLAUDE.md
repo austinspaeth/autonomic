@@ -1788,13 +1788,16 @@ old web app so old `export.json` files import directly.
   outcomes, delay and counts (a test walks every combination); the context note
   names another item by its `typesFor` label and adds the medication sentence
   for a med. Max `MAX_RUNNING` (3) at once, said in the start sheet with the
-  button disabled. Capture is FREE (start, check, end, past list); READING a
+  button disabled. Capture is FREE (start, check, end); READING a
   result is Pro (`openExperiment` raises a `fitContent` lock card on the free
   tier, `pay` letter `X`), and results are computed for everyone so an upgrade
   shows them at once. The Journal card sits directly below Triggers in
   `JournalSections`, built from that section's own parts (`Card`,
   `SectionHeader`, `Row`, `AddDashButton`) and always present like it; it also
-  settles experiments, deferred and debounced.
+  settles experiments, deferred and debounced. Its "Show past experiments"
+  row (no outline, under the card's contents) switches to Insights and
+  scrolls to the Experiments card (`requestInsightsCard('experiments')`, the
+  pressure warning's mechanism); there is no separate past-list sheet.
   The Insights card sits above Biggest change in both states and rides
   `shape.experiments` / `experimentsHeight`. Pings: `use` X started / K kept
   testing / E ended / H past list opened, `log` X a check (never the undo),

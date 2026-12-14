@@ -366,17 +366,21 @@ export default function InsightsScreen() {
   const view = settled ? shown.current : null;
 
   /**
-   * Arriving from the Journal's pressure warning: bring the pressure card into
-   * view. The request waits (peek, not take) until the card has actually laid out,
+   * Arriving from the Journal (the pressure warning, or "Show past
+   * experiments"): bring the requested card into view. The request waits (peek, not take) until the card has actually laid out,
    * since the warning is usually tapped before this screen has built anything.
    */
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const pressureY = useRef<number | null>(null);
+  // Where each requestable card sits: 'pressure' (the Journal's pressure
+  // warning) and 'experiments' (the Journal's "Show past experiments").
+  const cardY = useRef<Record<string, number>>({});
   const cardSignal = useInsightsCardSignal();
   const scrollToCard = useCallback(() => {
-    if (peekInsightsCard() !== 'pressure' || pressureY.current == null) return;
+    const want = peekInsightsCard();
+    const at = want ? cardY.current[want] : undefined;
+    if (at == null) return;
     takeInsightsCard();
-    const y = Math.max(0, pressureY.current - headerH - 8);
+    const y = Math.max(0, at - headerH - 8);
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ y, animated: true }));
   }, [headerH]);
   useEffect(() => { scrollToCard(); }, [cardSignal, scrollToCard]);
@@ -515,7 +519,7 @@ export default function InsightsScreen() {
           {/* Experiments, above Biggest change in both states: each is a question
               the user asked, and a result answers it whether or not the sweep
               found anything else. */}
-          <ExperimentsInsightsCard onLayout={(e) => { experimentsH.current = e.nativeEvent.layout.height; }} />
+          <ExperimentsInsightsCard onLayout={(e) => { experimentsH.current = e.nativeEvent.layout.height; cardY.current.experiments = e.nativeEvent.layout.y; scrollToCard(); }} />
           {hasFindings ? (
             <>
               {/* Each card measures ITSELF, not a wrapper: a wrapper's frame includes the
@@ -525,7 +529,7 @@ export default function InsightsScreen() {
                   of the findings: it is the one claim this screen keeps for good, and
                   the Journal's pressure warning lands the reader here to read it. */}
               {view.pressure ? revealIf('pressure')(
-                <View onLayout={(e) => { pressureY.current = e.nativeEvent.layout.y; scrollToCard(); }}>
+                <View onLayout={(e) => { cardY.current.pressure = e.nativeEvent.layout.y; scrollToCard(); }}>
                   <PressureCard pressure={view.pressure} detail={view.detail} />
                 </View>,
               ) : null}

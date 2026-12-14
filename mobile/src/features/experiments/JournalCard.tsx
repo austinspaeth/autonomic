@@ -22,18 +22,19 @@ import React, { useEffect, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSheets } from '../../components/Sheet';
 import { Icon } from '../../components/Icon';
-import { AddDashButton, Card, HelpDot, Row, SectionHeader } from '../../components/ui';
-import { CAUTION_GOLD, CAUTION_INK, usePalette } from '../../theme';
+import { AddDashButton, Card, Row, SectionHeader } from '../../components/ui';
+import { CAUTION_GOLD, CAUTION_INK, space, usePalette } from '../../theme';
+import { router } from 'expo-router';
+import { requestInsightsCard } from '../../store/nav';
 import { fmtShort, isPastDay, todayKey } from '../../lib/dates';
 import { runAfterInteractions } from '../../lib/defer';
-import { INSIGHTS_HELP } from '../../lib/insights';
 import { activeExperiments, dayState, journalStatus, keysBetween } from '../../lib/experiments';
 import type { AppState, Experiment } from '../../lib/types';
 import { useStateWhen } from '../../store/store';
 import { pingFeature } from '../../store/ping';
 import { canCheck, settleExperiments, toggleCheck } from '../../store/experiments';
 import { StartExperimentSheet } from './Start';
-import { PastExperimentsSheet } from './Past';
+import { insightsExperiments } from './InsightsCard';
 import { openExperiment } from './open';
 
 const CHECK = 36;
@@ -87,7 +88,7 @@ export function ExperimentsSection({ dk }: { dk: string }) {
   const state = useStateWhen((s) => [s.experiments, s.days]);
   const all = state.experiments;
   const list = useMemo(() => activeExperiments(all), [all]);
-  const hasPast = useMemo(() => Object.values(all || {}).some((e) => e.status === 'ended'), [all]);
+  const hasInsights = useMemo(() => insightsExperiments(all).length > 0, [all]);
   const isToday = dk === todayKey();
   const past = isPastDay(dk);
 
@@ -101,7 +102,7 @@ export function ExperimentsSection({ dk }: { dk: string }) {
 
   return (
     <Card>
-      <SectionHeader title="Experiments" action={<HelpDot title="Experiments" text={INSIGHTS_HELP.experiments} />} />
+      <SectionHeader title="Experiments" />
       <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
         {list.map((e, i) => {
           const concluded = e.status === 'concluded';
@@ -131,17 +132,20 @@ export function ExperimentsSection({ dk }: { dk: string }) {
         <View style={{ marginTop: 6 }}>
           <AddDashButton label="+ Add experiment" onPress={() => openSheet((c) => <StartExperimentSheet controls={c} />, { fitContent: true })} />
         </View>
-        {hasPast ? (
-          <Pressable
-            onPress={() => { pingFeature('experiment-past'); openSheet((c) => <PastExperimentsSheet controls={c} />); }}
-            accessibilityRole="button"
-            style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 12, paddingBottom: 2 }, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={{ color: p.textDim, fontSize: 14, fontWeight: '600' }}>Show past experiments</Text>
-            <Icon name="chevronRight" size={14} color={p.textDim} />
-          </Pressable>
-        ) : null}
       </View>
+      {/* To the Insights tab, scrolled to its Experiments card, where every
+          result (current and past) is grouped by what it found. A plain row
+          under the card's contents, no outline: it navigates, it adds nothing. */}
+      {hasInsights ? (
+        <Pressable
+          onPress={() => { pingFeature('experiment-past'); requestInsightsCard('experiments'); router.navigate('/insights'); }}
+          accessibilityRole="button"
+          style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: 4, paddingBottom: 16 }, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={{ color: p.textDim, fontSize: 15, fontWeight: '600' }}>Show past experiments</Text>
+          <Icon name="chevronRight" size={16} color={p.textDim} />
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
