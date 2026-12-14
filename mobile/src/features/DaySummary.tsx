@@ -1152,6 +1152,14 @@ function StreakCard({ dk }: { dk: string }) {
               <Text style={{ color: p.textDim, fontWeight: '600' }}>{tier.tier}</Text>
             </Text>
             <Text style={{ fontSize: 13, color: p.textDim, marginTop: 2, lineHeight: 17 }}>{sub}</Text>
+            {/* How much of the day's protocol is done: the Milestones card's bar,
+                in white rather than the accent, so the two cards read as a pair
+                without the clean-day count borrowing the achievements' colour. */}
+            {criteria.length ? (
+              <View style={{ height: 4, borderRadius: 999, backgroundColor: p.surface2, overflow: 'hidden', marginTop: 10 }}>
+                <View style={{ height: '100%', width: `${Math.round((criteria.filter((x) => x.pass && !x.pending).length / criteria.length) * 100)}%`, backgroundColor: p.text }} />
+              </View>
+            ) : null}
           </View>
           <Animated.View style={chevStyle}>
             <Icon name="chevron" size={18} color={p.textDim} />
