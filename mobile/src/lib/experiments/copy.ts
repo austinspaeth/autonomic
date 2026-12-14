@@ -118,9 +118,9 @@ export function journalStatus(opts: {
   backdated?: string | null;
 }): string {
   if (opts.concluded) return 'Collection finished';
-  let s = 'Still monitoring';
-  if (opts.backdated) s += ` · added for ${opts.backdated}`;
-  return s;
+  // A running experiment says nothing: "Still monitoring" was a line on every
+  // row every day that told the reader nothing they did not already know.
+  return opts.backdated ? `Added for ${opts.backdated}` : '';
 }
 
 /** The detail sheet's line for a run still collecting. */
