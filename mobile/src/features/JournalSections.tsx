@@ -35,7 +35,7 @@ import { SleepReportSheet } from './SleepReport';
 import { useEntryForms } from './forms';
 import { useDrawers } from './drawers';
 import { CycleOfferCard, CycleSection } from './cycle/Cycle';
-import { ExperimentsSection, StartExperimentLink } from './experiments/JournalCard';
+import { ExperimentsSection } from './experiments/JournalCard';
 
 /**
  * The parent subscribes to NOTHING: each card below reads the store itself,
@@ -48,9 +48,6 @@ export function JournalSections({ dk }: { dk: string }) {
   const drawers = useDrawers(dk);
   return (
     <>
-      {/* Experiments first: the one thing on this screen that is ticked rather
-          than typed, and it exists only once somebody started one. */}
-      <ExperimentsSection dk={dk} />
       {/* Cycle, right above Sleep: the one-time offer until it is answered,
           then the Cycle card while tracking is on. */}
       <CycleOfferCard dk={dk} />
@@ -64,6 +61,8 @@ export function JournalSections({ dk }: { dk: string }) {
       <LoggedSection title="Symptoms" dk={dk} arr="symptoms" onAdd={forms.pickSymptom} addLabel="+ Add symptom" onOpen={forms.openSymptom} showValue showTime />
       {/* Triggers */}
       <TriggerSection dk={dk} onAdd={drawers.triggers} onOpen={drawers.triggerGroup} />
+      {/* Experiments: something checked off on the days it happens */}
+      <ExperimentsSection dk={dk} />
       {/* Hydration */}
       <HydrationSection dk={dk} onPress={drawers.water} />
       {/* Salt */}
@@ -71,8 +70,6 @@ export function JournalSections({ dk }: { dk: string }) {
       <BowelCard dk={dk} drawers={drawers} />
       {/* Notes */}
       <NotesSection dk={dk} />
-      {/* The way into the first experiment, today only, until one exists. */}
-      <StartExperimentLink dk={dk} />
     </>
   );
 }

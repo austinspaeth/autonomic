@@ -1791,9 +1791,10 @@ old web app so old `export.json` files import directly.
   button disabled. Capture is FREE (start, check, end, past list); READING a
   result is Pro (`openExperiment` raises a `fitContent` lock card on the free
   tier, `pay` letter `X`), and results are computed for everyone so an upgrade
-  shows them at once. The Journal card sits first in `JournalSections` and only
-  exists once an experiment does (today's Journal ends with a quiet "Start an
-  experiment" until then); it also settles experiments, deferred and debounced.
+  shows them at once. The Journal card sits directly below Triggers in
+  `JournalSections`, built from that section's own parts (`Card`,
+  `SectionHeader`, `Row`, `AddDashButton`) and always present like it; it also
+  settles experiments, deferred and debounced.
   The Insights card sits above Biggest change in both states and rides
   `shape.experiments` / `experimentsHeight`. Pings: `use` X started / K kept
   testing / E ended / H past list opened, `log` X a check (never the undo),
