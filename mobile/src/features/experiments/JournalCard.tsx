@@ -23,7 +23,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSheets } from '../../components/Sheet';
 import { Icon } from '../../components/Icon';
 import { AddDashButton, Card, Checkbox, Row, SectionHeader } from '../../components/ui';
-import { CAUTION_GOLD, CAUTION_INK, space, usePalette } from '../../theme';
+import { CAUTION_GOLD, CAUTION_INK, GRADE_COLORS, space, usePalette } from '../../theme';
 import { router } from 'expo-router';
 import { requestInsightsCard } from '../../store/nav';
 import { fmtShort, isPastDay, todayKey } from '../../lib/dates';
@@ -38,6 +38,10 @@ import { insightsExperiments } from './InsightsCard';
 import { openExperiment } from './open';
 
 const SETTLE_DEBOUNCE_MS = 1500;
+/** The ask tag: the palette's violet, its "noticed, not graded" colour (the
+ *  Insights unseen dot, the Beta pill), so it can never read as a grade. */
+const TAG = GRADE_COLORS.warning;
+const TAG_INK = '#1e1235';
 
 /** Progress up to today, cheap: day states only, no scoring. */
 /** Has this experiment EVER been checked off, in any run? Read from the
@@ -54,17 +58,17 @@ function everChecked(days: AppState['days'], e: Experiment): boolean {
  * returns, so a reader who skips a day is not asked twice.
  */
 function AskTag({ past }: { past: boolean }) {
-  const p = usePalette();
   return (
-    <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', marginRight: 10 }}>
-      <View style={{ backgroundColor: p.surface2, borderColor: p.border, borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 }}>
-        <Text style={{ color: p.text, fontSize: 12.5, fontWeight: '600' }}>{past ? 'Did this occur that day?' : 'Did this occur today?'}</Text>
+    <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', marginRight: 6 }}>
+      <View style={{ backgroundColor: TAG, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 }}>
+        <Text style={{ color: TAG_INK, fontSize: 12.5, fontWeight: '700' }}>{past ? 'Did this occur that day?' : 'Did this occur today?'}</Text>
       </View>
-      {/* The tail: a square turned 45 degrees with only two sides drawn, tucked
-          under the tag's right edge so it reads as one shape. */}
+      {/* The tail: a true triangle (a zero-size box whose left border is the
+          only coloured side), long and pointed at the checkbox. */}
       <View style={{
-        width: 8, height: 8, marginLeft: -5, backgroundColor: p.surface2,
-        borderTopWidth: 1, borderRightWidth: 1, borderColor: p.border, transform: [{ rotate: '45deg' }],
+        width: 0, height: 0, marginLeft: -1,
+        borderTopWidth: 6, borderBottomWidth: 6, borderLeftWidth: 11,
+        borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: TAG,
       }} />
     </View>
   );
