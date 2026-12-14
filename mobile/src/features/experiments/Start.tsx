@@ -20,6 +20,13 @@ import { useStore } from '../../store/store';
 
 const SENTENCE = { fontSize: 20, fontWeight: '800' as const, letterSpacing: -0.2, lineHeight: 30 };
 const MIN_W = 110;
+/** The field's own type: a step smaller than the sentence, and NO lineHeight.
+ *  On iOS a TextInput with a lineHeight sits its text at the top of the line
+ *  box rather than the middle, so the typed word rode high against "Is" and
+ *  "affecting me?". A fixed height with zero vertical padding and centred
+ *  alignment puts it on the sentence's own middle. */
+const FIELD = { fontSize: 17, fontWeight: '700' as const, letterSpacing: -0.1 };
+const FIELD_H = 36;
 
 export function StartExperimentSheet({ controls }: { controls: SheetControls }) {
   const p = usePalette();
@@ -47,7 +54,7 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
         <View style={{ maxWidth: '100%' }}>
           {/* The measuring copy: same type, never seen, decides the field's width. */}
           <Text
-            style={[SENTENCE, { position: 'absolute', opacity: 0, paddingHorizontal: 12 }]}
+            style={[FIELD, { position: 'absolute', opacity: 0, paddingHorizontal: 12 }]}
             onLayout={(e) => setW(Math.max(MIN_W, Math.ceil(e.nativeEvent.layout.width) + 4))}
             numberOfLines={1}
           >
@@ -61,8 +68,9 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
             returnKeyType="done"
             onSubmitEditing={start}
             accessibilityLabel="What do you want to test?"
-            style={[SENTENCE, {
-              width: w, maxWidth: '100%', color: p.text, paddingHorizontal: 12, paddingVertical: 2,
+            style={[FIELD, {
+              width: w, maxWidth: '100%', height: FIELD_H, color: p.text, paddingHorizontal: 12, paddingVertical: 0,
+              textAlignVertical: 'center', includeFontPadding: false,
               backgroundColor: p.surface2, borderWidth: 1, borderColor: p.border, borderRadius: radius.control,
             }]}
           />
