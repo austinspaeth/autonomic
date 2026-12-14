@@ -15,6 +15,7 @@
  */
 import { ensureDay, getState, mutate } from './store';
 import { pingFeature, pingLogged } from './ping';
+import { addCustomType } from '../lib/typeCatalog';
 import { todayKey, uid } from '../lib/dates';
 import { profileCtx } from '../lib/scoring';
 import { typesFor } from '../lib/typeResolve';
@@ -134,4 +135,29 @@ export function settleExperiments(): void {
   } catch (e) {
     logError('experiments.settle', e);
   }
+}
+
+/* ---------- a negative result, kept as a trigger ---------- */
+
+/** Is there already a trigger with this experiment's name? Answered from the
+ *  catalog itself (case-insensitive, the rule `addCustomType` refuses on), so
+ *  a trigger the user created by hand earlier counts too and there is no flag
+ *  to disagree with it. */
+export function isTriggerNamed(state: AppState, name: string): boolean {
+  const label = name.trim().toLowerCase();
+  return !!label && Object.values(typesFor(state, 'triggers')).some((t) => t.label.toLowerCase() === label);
+}
+
+/**
+ * Add a finished experiment's name to the user's triggers, so it is offered
+ * in the trigger picker from then on. Offered only on a NEGATIVE result. A
+ * custom trigger like any other: the user can delete it in the type manager.
+ */
+export function addExperimentAsTrigger(id: string): boolean {
+  const e = getState().experiments?.[id];
+  if (!e || e.result?.verdict !== 'negative') return false;
+  if (isTriggerNamed(getState(), e.name)) return true;
+  const key = addCustomType('triggers', e.name);
+  if (key) pingFeature('experiment-trigger');
+  return !!key;
 }

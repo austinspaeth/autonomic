@@ -1798,7 +1798,11 @@ old web app so old `export.json` files import directly.
   `shape.experiments` / `experimentsHeight`. Pings: `use` X started / K kept
   testing / E ended / H past list opened, `log` X a check (never the undo),
   `fnd` X / J / Q a result opened from Insights / the Journal / the past list,
-  `pay` X. **The lambda must be deployed before a build carrying them ships.**
+  `pay` X, `use` T a negative result added as a trigger. **A negative result's
+  sheet offers "Add as a trigger"** (`addExperimentAsTrigger`): a custom
+  trigger under the experiment's name, so the trigger picker offers it from
+  then on; already-there is read off the catalog (`isTriggerNamed`, any case,
+  a hand-made one counts), never a stored flag. **The lambda must be deployed before a build carrying them ships.**
   JS only.
 - **The weak tier answers TWO different empty screens** (`Correlation.tier`).
   `'early'` is the original: a journal too YOUNG for the main sweep, relaxed coverage

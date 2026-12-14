@@ -220,7 +220,7 @@ window.Analytics = (function () {
     X: 'Experiment check'
   };
   var FEATURE_NAME = { M: 'Milestones opened', P: 'Protocol saved', B: 'Pacing budget opened', U: 'Pacing budget unpaused', C: 'Cycle tracking turned on', A: 'CPAP switch turned on',
-    X: 'Experiment started', K: 'Experiment: kept testing', E: 'Experiment ended', H: 'Past experiments opened' };
+    X: 'Experiment started', K: 'Experiment: kept testing', E: 'Experiment ended', H: 'Past experiments opened', T: 'Experiment added as trigger' };
   var FINDING_NAME = { E: 'Early signal', U: 'Unconfirmed pattern', C: 'Biggest change', R: 'Correlation',
     X: 'Experiment result (Insights)', J: 'Experiment result (Journal)', Q: 'Experiment result (past list)' };
   /* One letter per report per tab: D H C P K I from the Insights sheet,

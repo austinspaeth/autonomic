@@ -72,6 +72,7 @@ export const DIG_LINES: Line[] = [
   { kind: 'use', L: 'K', label: 'Experiment: kept testing' },
   { kind: 'use', L: 'E', label: 'Experiment ended' },
   { kind: 'use', L: 'H', label: 'Past experiments opened' },
+  { kind: 'use', L: 'T', label: 'Experiment added as trigger' },
   { kind: 'fnd', L: 'E', label: 'Early signal opened' },
   { kind: 'fnd', L: 'U', label: 'Unconfirmed pattern opened' },
   { kind: 'fnd', L: 'C', label: 'Biggest change opened' },

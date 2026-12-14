@@ -375,7 +375,7 @@ export function logCode(kind: LogKind | string | undefined, type?: string): LogC
  * None of them carries anything about WHAT was tested: the name never leaves
  * the phone.
  */
-export type FeatureCode = 'M' | 'P' | 'B' | 'U' | 'C' | 'A' | 'X' | 'K' | 'E' | 'H';
+export type FeatureCode = 'M' | 'P' | 'B' | 'U' | 'C' | 'A' | 'X' | 'K' | 'E' | 'H' | 'T';
 
 export function featureCode(feature: string | undefined): FeatureCode | undefined {
   if (feature === 'milestones') return 'M';
@@ -388,6 +388,7 @@ export function featureCode(feature: string | undefined): FeatureCode | undefine
   if (feature === 'experiment-keep') return 'K';
   if (feature === 'experiment-end') return 'E';
   if (feature === 'experiment-past') return 'H';
+  if (feature === 'experiment-trigger') return 'T';
   return undefined;
 }
 

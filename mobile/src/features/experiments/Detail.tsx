@@ -35,7 +35,7 @@ import {
 import type { Experiment, ExperimentOutcome } from '../../lib/types';
 import { getState, useStateWhen } from '../../store/store';
 import { pingFinding } from '../../store/ping';
-import { deleteExperiment, endExperiment, keepTesting, NAME_MAX, renameExperiment } from '../../store/experiments';
+import { addExperimentAsTrigger, deleteExperiment, endExperiment, isTriggerNamed, keepTesting, NAME_MAX, renameExperiment } from '../../store/experiments';
 
 export const GOOD_GREEN = GRADE_COLORS.good;
 export const BAD_RED = GRADE_COLORS.crash;
@@ -190,7 +190,7 @@ function liveEvidence(e: Experiment): Evidence {
 
 export function ExperimentSheet({ id, from, controls }: { id: string; from: OpenedFrom; controls: SheetControls }) {
   const p = usePalette();
-  const state = useStateWhen((s) => [s.experiments, s.days]);
+  const state = useStateWhen((s) => [s.experiments, s.days, s.customTypes, s.hiddenTypes]);
   const e = state.experiments?.[id];
   const full = runningCount(state.experiments) >= MAX_RUNNING;
 
@@ -246,6 +246,8 @@ export function ExperimentSheet({ id, from, controls }: { id: string; from: Open
         context={r?.context ? contextLine(r.context) : null}
       />
 
+      {r?.verdict === 'negative' ? <TriggerOffer id={e.id} added={isTriggerNamed(state, e.name)} /> : null}
+
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
         {e.status !== 'ended' ? (
           <Button title="End experiment" onPress={() => { endExperiment(e.id); controls.close(); }} />
@@ -268,6 +270,42 @@ export function ExperimentSheet({ id, from, controls }: { id: string; from: Open
         Patterns in your own log, not a cause.
       </Text>
     </View>
+  );
+}
+
+/* ---------- a negative result, kept as a trigger ---------- */
+
+/**
+ * On a negative result only: keep the thing as one of the user's triggers, so
+ * the trigger picker offers it by name from then on. Once it is there (added
+ * here or by hand earlier, `isTriggerNamed`) the row says so instead, and a
+ * failure is said inside the sheet, never with a toast.
+ */
+function TriggerOffer({ id, added }: { id: string; added: boolean }) {
+  const p = usePalette();
+  const [failed, setFailed] = useState(false);
+  return (
+    <Section>
+      <SectionHead title="Triggers" />
+      <Text style={{ color: p.textDim, fontSize: 13.5, lineHeight: 19, marginTop: 6, marginBottom: 12 }}>
+        {added
+          ? 'This is in your triggers, so you can log it from Triggers in your Journal.'
+          : 'Add it to your triggers to log it from Triggers in your Journal.'}
+      </Text>
+      {added ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <Icon name="check" size={16} color={p.text} strokeWidth={2.6} />
+          <Text style={{ color: p.text, fontSize: 14.5, fontWeight: '700' }}>Added to your triggers</Text>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row' }}>
+          <Button title="Add as a trigger" onPress={() => setFailed(!addExperimentAsTrigger(id))} />
+        </View>
+      )}
+      {failed && !added ? (
+        <Text style={{ color: BAD_RED, fontSize: 12.5, marginTop: 8 }}>Could not add it. Try again, or add it from Triggers in your Journal.</Text>
+      ) : null}
+    </Section>
   );
 }
 

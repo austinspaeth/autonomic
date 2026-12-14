@@ -360,6 +360,8 @@ const FEATURES = {
   M: 'milestones-opened', P: 'protocol-saved', B: 'pacing-budget-opened', U: 'pacing-budget-unpaused', C: 'cycle-tracking-enabled', A: 'cpap-enabled',
   // Experiments: started, a fresh run after a result, ended, the past list opened.
   X: 'experiment-started', K: 'experiment-kept-testing', E: 'experiment-ended', H: 'past-experiments-opened',
+  // A negative result added to the user's triggers from its deep dive.
+  T: 'experiment-made-trigger',
 };
 
 /**
