@@ -80,7 +80,6 @@ const sortByTime = <T extends { time?: unknown }>(xs: readonly T[]): T[] =>
   [...xs].sort((a, b) => (String(a.time || '')).localeCompare(String(b.time || '')));
 
 function ReadingsCard({ dk, forms }: { dk: string; forms: Forms }) {
-  const p = usePalette();
   // The profile grades each row (age, sex, pacemaker); the date decides
   // whether live capture is offered, and it changes at midnight with nothing
   // else saved, so it is a dep too.
@@ -106,15 +105,10 @@ function ReadingsCard({ dk, forms }: { dk: string; forms: Forms }) {
                 `Row`'s string API alone. */}
             {r.degraded ? <View style={{ marginRight: 6 }}><Icon name="alert" size={14} color={CAUTION_GOLD} /></View> : null}<RowValue text={readingRowValue(r, curve)} cat={cat} />{r.time ? <Pill text={fmtTime12(r.time)} /> : null}</View>} onPress={() => forms.openReadingSummary(r)} />;
         })}
-        <View style={{ gap: 8, marginTop: 6 }}>
-          {/* Live HRV capture only makes sense on today — a live reading
-              belongs to the day it happens, never a back-dated one. */}
-          {dk === todayKey() ? (
-            <Pressable onPress={forms.captureHrv} style={({ pressed }) => [{ flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accent, borderRadius: radius.control, paddingVertical: 13 }, pressed && { opacity: 0.7 }]}>
-              <Icon name="activity" size={18} color="#fff" />
-              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>Capture training HRV</Text>
-            </Pressable>
-          ) : null}
+        {/* No capture button here: the Outlook above asks for the day's
+            baseline, and any other live reading starts from "+ Add reading"
+            (its Live HRV action). */}
+        <View style={{ marginTop: 6 }}>
           <AddDashButton onPress={forms.pickReading} label="+ Add reading" />
         </View>
       </View>
