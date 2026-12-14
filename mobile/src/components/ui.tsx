@@ -597,14 +597,20 @@ export function LinkToggle<T extends string>({ options, value, onChange }: {
 /* ---------- Checkbox ---------- */
 /** The square check the log picker uses. It always takes its 24pt, checked or
  *  not, so a row never shifts when it is chosen. */
-export function Checkbox({ on }: { on: boolean }) {
+export function Checkbox({ on, tint, ink }: {
+  on: boolean;
+  /** The checked fill, in place of the accent: a back-dated check is caution
+   *  gold, the `DaySaveButton` rule. `ink` is the tick drawn on it. */
+  tint?: string; ink?: string;
+}) {
   const p = usePalette();
+  const fill = tint || p.accent;
   return (
     <View style={{
       width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center',
-      borderWidth: 2, borderColor: on ? p.accent : p.border, backgroundColor: on ? p.accent : 'transparent',
+      borderWidth: 2, borderColor: on ? fill : p.border, backgroundColor: on ? fill : 'transparent',
     }}>
-      {on ? <Icon name="check" size={14} color="#fff" /> : null}
+      {on ? <Icon name="check" size={14} color={ink || '#fff'} /> : null}
     </View>
   );
 }

@@ -22,7 +22,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSheets } from '../../components/Sheet';
 import { Icon } from '../../components/Icon';
-import { AddDashButton, Card, Row, SectionHeader } from '../../components/ui';
+import { AddDashButton, Card, Checkbox, Row, SectionHeader } from '../../components/ui';
 import { CAUTION_GOLD, CAUTION_INK, space, usePalette } from '../../theme';
 import { router } from 'expo-router';
 import { requestInsightsCard } from '../../store/nav';
@@ -37,7 +37,6 @@ import { StartExperimentSheet } from './Start';
 import { insightsExperiments } from './InsightsCard';
 import { openExperiment } from './open';
 
-const CHECK = 36;
 const SETTLE_DEBOUNCE_MS = 1500;
 
 /** Progress up to today, cheap: day states only, no scoring. */
@@ -51,22 +50,16 @@ function progressOf(days: AppState['days'], e: Experiment) {
 }
 
 function CheckButton({ on, past, onPress, label }: { on: boolean; past: boolean; onPress: () => void; label: string }) {
-  const p = usePalette();
-  const fill = on ? (past ? CAUTION_GOLD : p.text) : 'transparent';
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={6}
+      hitSlop={12}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
-      style={({ pressed }) => [{
-        width: CHECK, height: CHECK, borderRadius: CHECK / 2, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: fill,
-        borderWidth: on ? 0 : 1.5, borderStyle: on ? 'solid' : 'dashed', borderColor: p.textDim,
-      }, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => pressed && { opacity: 0.6 }}
     >
-      {on ? <Icon name="check" size={20} color={past ? CAUTION_INK : p.bg} strokeWidth={2.8} /> : null}
+      <Checkbox on={on} tint={past ? CAUTION_GOLD : undefined} ink={past ? CAUTION_INK : undefined} />
     </Pressable>
   );
 }
@@ -113,7 +106,6 @@ export function ExperimentsSection({ dk }: { dk: string }) {
           return (
             <Row
               key={e.id}
-              icon="target"
               title={e.name}
               sub={status}
               noDivider={i === 0}
