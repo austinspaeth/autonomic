@@ -2209,8 +2209,8 @@ old web app so old `export.json` files import directly.
   claiming zeros. **The shape is the partner's**: change a field only when
   their schema does. The button
   (`features/pots/StandExport.tsx`, under the result card and the journal's
-  reading sheet) is HIDDEN unless "Show stand test export" is on in the support
-  dump (`store/partnerExport.ts`, flags MMKV). Strap tests only. JS only.
+  reading sheet) shows for everyone, on every tier, on any strap test with a
+  beat log. JS only.
 - **A strap stand test can take blood pressure too** (`StandTestSession`,
   the intro's "Also take blood pressure" box, `StandIntro`'s `option`). Ticked,
   the steps change (a lying-down reading before standing, then readings at 5
