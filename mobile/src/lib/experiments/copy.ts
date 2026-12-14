@@ -87,7 +87,6 @@ export function outcomeTone(o: ExperimentOutcome): 'good' | 'bad' | null {
 
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
-/** "11 days it happened · 19 without · 8 not logged". */
 export interface CountRow { label: string; value: string; explain: string }
 
 /**
