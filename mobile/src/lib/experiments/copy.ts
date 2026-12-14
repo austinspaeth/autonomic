@@ -104,7 +104,13 @@ export function contextLine(c: NonNullable<ExperimentResult['context']>): string
   return `${c.label} was also logged on ${c.count} of these ${c.total} days.${c.med ? ` ${MED_NOTE}` : ''}`;
 }
 
-/** The Journal row's second line. */
+/**
+ * The Journal row's second line. It carries NO day target: the first look is
+ * at 6 days, but a result arrives only when the pattern is clear, which may be
+ * weeks later, so "4 of 6 days" read as a finish line the run would not keep.
+ * No honest estimate exists (it depends on how large the effect is), so none
+ * is shown anywhere.
+ */
 export function journalStatus(opts: {
   concluded: boolean;
   exposed: number;
@@ -113,8 +119,6 @@ export function journalStatus(opts: {
 }): string {
   if (opts.concluded) return 'Collection finished';
   let s = 'Still monitoring';
-  if (opts.exposed < MIN_EXPOSED) s += ` · ${opts.exposed} of ${MIN_EXPOSED} days`;
-  else if (opts.without < MIN_WITHOUT) s += ` · ${opts.without} of ${MIN_WITHOUT} days without`;
   if (opts.backdated) s += ` · added for ${opts.backdated}`;
   return s;
 }
@@ -122,7 +126,7 @@ export function journalStatus(opts: {
 /** The detail sheet's line for a run still collecting. */
 export function collectingLine(exposed: number, without: number): string {
   if (exposed < MIN_EXPOSED || without < MIN_WITHOUT) {
-    return `Needs at least ${MIN_EXPOSED} days it happened and ${MIN_WITHOUT} without. So far ${exposed} and ${without}.`;
+    return 'Not enough days to compare yet. Keep checking it off on the days it happens.';
   }
   return 'Enough days to compare. A result appears once the pattern is clear or the run is long enough to call.';
 }

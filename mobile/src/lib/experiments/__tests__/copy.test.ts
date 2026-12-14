@@ -94,10 +94,12 @@ describe('small lines', () => {
   });
 
   it('journal status', () => {
-    expect(journalStatus({ concluded: false, exposed: 4, without: 9 })).toBe('Still monitoring · 4 of 6 days');
-    expect(journalStatus({ concluded: false, exposed: 8, without: 2 })).toBe('Still monitoring · 2 of 6 days without');
+    // No day target, ever: it read as the day the experiment would finish.
+    expect(journalStatus({ concluded: false, exposed: 4, without: 9 })).toBe('Still monitoring');
+    expect(journalStatus({ concluded: false, exposed: 8, without: 2 })).toBe('Still monitoring');
     expect(journalStatus({ concluded: false, exposed: 8, without: 9, backdated: 'Dec 11' })).toBe('Still monitoring · added for Dec 11');
     expect(journalStatus({ concluded: true, exposed: 8, without: 9 })).toBe('Collection finished');
-    expect(collectingLine(2, 3)).toMatch(/So far 2 and 3/);
+    expect(collectingLine(2, 3)).toBe('Not enough days to compare yet. Keep checking it off on the days it happens.');
+    expect(collectingLine(2, 3)).not.toMatch(/\d/);
   });
 });
