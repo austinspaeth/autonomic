@@ -12,6 +12,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import type { TextInputInstance } from 'react-native';
+import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { SheetControls } from '../../components/Sheet';
 import { Button } from '../../components/ui';
 import { radius, usePalette } from '../../theme';
@@ -19,14 +20,23 @@ import { MAX_RUNNING, runningCount } from '../../lib/experiments';
 import { NAME_MAX, startExperiment } from '../../store/experiments';
 import { useStore } from '../../store/store';
 
-const SENTENCE = { fontSize: 20, fontWeight: '800' as const, letterSpacing: -0.2, lineHeight: 30 };
+const SENTENCE = { fontSize: 18, fontWeight: '800' as const, letterSpacing: -0.2, lineHeight: 26 };
 const MIN_W = 110;
 /** The field's own type: a step smaller than the sentence, and NO lineHeight.
  *  On iOS a TextInput with a lineHeight sits its text at the top of the line
  *  box rather than the middle, so the typed word rode high against "Is" and
  *  "affecting me?". A fixed height with zero vertical padding and centred
  *  alignment puts it on the sentence's own middle. */
-const FIELD = { fontSize: 17, fontWeight: '700' as const, letterSpacing: -0.1 };
+const FIELD = { fontSize: 16, fontWeight: '700' as const, letterSpacing: -0.1 };
+/**
+ * Headroom past the text, wider than any one glyph. The width can only follow
+ * the measured text a frame AFTER a keystroke, so without it each new letter
+ * hit the right edge first, iOS scrolled the text inside the box, and then the
+ * box snapped wider: the jank. With it, a letter always lands inside the box
+ * and the box eases out to make the next one's room.
+ */
+const SLACK = 22;
+const GROW_MS = 120;
 const FIELD_H = 48;
 
 /** The inputs' own focus treatment (components/Field.tsx `FieldBox`): an
@@ -60,11 +70,14 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
   // that the box would wrap or scroll, so typing simply stops there. As it
   // grows, "affecting me?" is pushed onto the next line by the wrap.
   const cap = rowW && isW ? Math.max(MIN_W, rowW - isW - GAP) : 0;
-  const want = Math.max(MIN_W, textW + PAD_X * 2 + 6);
+  const want = Math.max(MIN_W, textW + PAD_X * 2 + SLACK);
   const w = cap ? Math.min(want, cap) : want;
+  const width = useSharedValue(w);
+  useEffect(() => { width.value = withTiming(w, { duration: GROW_MS, easing: Easing.out(Easing.cubic) }); }, [w, width]);
+  const growStyle = useAnimatedStyle(() => ({ width: width.value }));
 
   const onMeasure = (width: number) => {
-    const need = Math.ceil(width) + PAD_X * 2 + 6;
+    const need = Math.ceil(width) + PAD_X * 2 + SLACK;
     if (cap && need > cap && name.length > lastFit.current.length) {
       setName(lastFit.current);
       return;
@@ -91,7 +104,7 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
         style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: GAP, rowGap: 10, marginTop: 24, marginBottom: 26 }}
       >
         <Text style={[SENTENCE, { color: p.text }]} onLayout={(e) => setIsW(Math.ceil(e.nativeEvent.layout.width))}>Is</Text>
-        <View>
+        <Reanimated.View style={growStyle}>
           {/* The measuring copy: same type, never seen, decides the field's width. */}
           {/* Inside a wide hidden box, so it measures the text's natural width
               rather than one clipped to the field's own. */}
@@ -113,14 +126,14 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
             onSubmitEditing={start}
             accessibilityLabel="What do you want to test?"
             style={[FIELD, {
-              width: w, height: FIELD_H, color: p.text, paddingHorizontal: PAD_X, paddingVertical: 0,
+              width: '100%', height: FIELD_H, color: p.text, paddingHorizontal: PAD_X, paddingVertical: 0,
               textAlignVertical: 'center', includeFontPadding: false,
               backgroundColor: p.sunk, borderWidth: 1, borderColor: p.hairline, borderRadius: radius.field,
             }]}
           />
           {/* Over the hairline rather than replacing it, so focus never shifts the text. */}
           {focused ? <View pointerEvents="none" style={{ position: 'absolute', top: -1, left: -1, right: -1, bottom: -1, borderRadius: radius.field, borderWidth: 1.5, borderColor: p.accent }} /> : null}
-        </View>
+        </Reanimated.View>
         <Text style={[SENTENCE, { color: p.text }]}>affecting me?</Text>
       </View>
 
