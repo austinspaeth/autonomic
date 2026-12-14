@@ -118,8 +118,15 @@ export interface SpanHrv {
   rmssd_ms: number;
   sdnn_ms: number;
   pnn50_pct: number;
+  /** Baevsky stress index over the span. */
+  stress_index: number;
+  /** Kubios-style z-score composites (`timeDomainSegments`, norms in
+   *  `PNS_SNS_NORMS`). 0 is the healthy resting adult reference. */
+  sns_index: number;
+  pns_index: number;
 }
 
+const r2 = (x: number) => Math.round(x * 100) / 100;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
 /** Statistics over the beats that ended in (fromMs, toMs], never joined across
@@ -145,6 +152,9 @@ export function spanHrv(b: TimedBeats, fromMs: number, toMs: number): SpanHrv | 
     rmssd_ms: r1(td.rmssd),
     sdnn_ms: r1(td.sdnn),
     pnn50_pct: r1(td.pnn50),
+    stress_index: r1(td.stressIndex),
+    sns_index: r2(td.sns),
+    pns_index: r2(td.pns),
   };
 }
 

@@ -1,6 +1,6 @@
 import { addBeats, emptyBeatLog, type BeatLog, type StandEvent } from '../standCapture';
 import { beatQuality, findSeams, rollingHrv, spanHrv, timeBeats } from '../standHrv';
-import { buildStandExport, PLACEHOLDER_SUBJECT_ID, STAND_EXPORT_SCHEMA, standExportFileName, stringifyStandExport } from '../standExport';
+import { buildStandExport, STAND_EXPORT_SCHEMA, standExportFileName, standTestUuid, stringifyStandExport } from '../standExport';
 import { splitWaveform, WAVEFORM_FIELDS } from '../../waveforms';
 import type { Entry } from '../../types';
 
@@ -130,7 +130,7 @@ describe('buildStandExport', () => {
   };
   const build = (entry: Entry) => {
     const { entry: stripped, waveform } = splitWaveform(entry);
-    return buildStandExport({ entry: stripped, waveform, appVersion: '2.1.0', platform: 'ios', nowMs: Date.parse('2026-12-01T16:00:00Z'), utcOffsetMin: -360 }) as any;
+    return buildStandExport({ entry: stripped, waveform, appVersion: '2.1.0', platform: 'ios', utcOffsetMin: -360 }) as any;
   };
 
   it('the sidecar takes every array, so none reaches the journal', () => {
@@ -139,22 +139,41 @@ describe('buildStandExport', () => {
     expect(Object.values(entry).some(Array.isArray)).toBe(false);
   });
 
-  it('says what ran it, when, and how each step ended', () => {
+  it('fills every field the partner schema requires, in its names', () => {
     const d = build(full);
+    for (const k of ['schema', 'test_id', 'test_type', 'started_at', 'ended_at', 'utc_offset_min', 'source', 'quality', 'phases', 'summary']) expect(d).toHaveProperty(k);
     expect(d.schema).toBe(STAND_EXPORT_SCHEMA);
-    expect(d.app).toEqual({ name: 'Autonomic Journal', version: '2.1.0', platform: 'ios' });
-    expect(d.subject).toEqual({ id: PLACEHOLDER_SUBJECT_ID, id_is_placeholder: true });
-    expect(d.device).toEqual({ method: 'bluetooth_chest_strap', name: 'Polar H10 12345678' });
-    expect(d.test.started_at).toBe(START);
-    expect(d.test.ended_at).toBe('2026-12-01T15:07:15.000Z');
-    expect(d.test.duration_s).toBe(435);
-    expect(d.test.utc_offset_min).toBe(-360);
-    expect(d.test.completed_as_planned).toBe(false);
-    expect(d.steps.map((s: any) => [s.step, s.planned_s, s.actual_s, s.outcome])).toEqual([
-      ['rest_supine', 300, 120, 'ended_early_by_user'],
-      ['stand_transition', 15, 15, 'auto_started_no_confirmation'],
-      ['standing', 600, 300, 'ended_early_by_user'],
+    expect(d.schema).toBe('autonomic.mbl.standtest/1');
+    expect(d.test_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(d.test_id).toBe(standTestUuid('abc123'));
+    expect(d.test_type).toBe('active_stand_test');
+    expect(d.source).toEqual({ method: 'bluetooth_chest_strap', model: 'Polar H10 12345678', app: 'Autonomic Journal', app_version: '2.1.0', platform: 'ios' });
+    for (const k of ['artifact_pct', 'rr_coverage_ratio', 'strap_disconnects']) expect(typeof d.quality[k]).toBe('number');
+    expect(['high', 'medium', 'low']).toContain(d.quality.confidence);
+    expect(d.quality.rr_coverage_ratio).toBeGreaterThanOrEqual(0);
+    expect(d.quality.rr_coverage_ratio).toBeLessThanOrEqual(1);
+    for (const ph of d.phases) {
+      for (const k of ['name', 'started_at', 'ended_at', 'hr_mean_bpm', 'rmssd_ms', 'sns_index', 'pns_index']) expect(ph).toHaveProperty(k);
+      expect(['completed', 'skipped', 'ended_early']).toContain(ph.outcome);
+    }
+    expect(Object.keys(d.summary)).toEqual(['baseline_hr_bpm', 'standing_peak_hr_bpm', 'peak_rise_bpm', 'sustained_rise_bpm']);
+  });
+
+  it('says when it ran and how each phase ended', () => {
+    const d = build(full);
+    expect(d.started_at).toBe(START);
+    expect(d.ended_at).toBe('2026-12-01T15:07:15.000Z');
+    expect(d.utc_offset_min).toBe(-360);
+    expect(d.completed_as_planned).toBe(false);
+    expect(d.phases.map((s: any) => [s.name, s.duration_s, s.outcome])).toEqual([
+      ['supine_rest', 120, 'ended_early'],
+      ['stand_transition', 15, 'completed'],
+      ['standing', 300, 'ended_early'],
     ]);
+    expect(d.phases[1].stand_confirmed_by_user).toBe(false);
+    expect(d.phases[0].rmssd_ms).toBeCloseTo(40, 0);
+    expect(typeof d.phases[0].pns_index).toBe('number');
+    expect(typeof d.phases[2].sns_index).toBe('number');
     expect(d.events[3]).toEqual({ at: '2026-12-01T15:03:20.000Z', offset_ms: 200000, event: 'disconnect' });
     expect(d.quality.strap_disconnects).toBe(1);
   });
@@ -167,10 +186,9 @@ describe('buildStandExport', () => {
     expect(rr.epoch_ms[5] - rr.offset_ms[5]).toBe(Date.parse(START));
     expect(d.series.hr.bpm).toHaveLength(435);
     expect(d.series.hr.epoch_ms[0]).toBe(Date.parse(START) + 1000);
-    expect(d.summary.hrv.rest_supine.rmssd_ms).toBeCloseTo(40, 0);
-    expect(d.summary.hrv.standing.beats).toBeGreaterThan(300);
-    expect(d.series.hrv.count).toBe(d.series.hrv.rmssd_ms.length);
+    expect(d.series.hrv.count).toBe(d.series.hrv.pns_index.length);
     expect(d.quality.rr_intervals).toBe(rr.count);
+    expect(d.quality.rr_available_on_request).toBe(true);
   });
 
   it('a completed test reads as planned', () => {
@@ -179,24 +197,34 @@ describe('buildStandExport', () => {
       ...full, endedEarly: undefined, standRr: ok.rr, standRrArr: ok.arr, standSeams: [],
       standEvents: [{ t: 0, kind: 'start' }, { t: 300000, kind: 'rest_end', how: 'completed' }, { t: 304000, kind: 'stand', how: 'tapped' }, { t: 904000, kind: 'end', how: 'completed' }],
     });
-    expect(d.test.completed_as_planned).toBe(true);
-    expect(d.steps[1].outcome).toBe('confirmed_by_user');
+    expect(d.completed_as_planned).toBe(true);
+    expect(d.phases.map((p: any) => p.outcome)).toEqual(['completed', 'completed', 'completed']);
+    expect(d.phases[1].stand_confirmed_by_user).toBe(true);
     expect(d.quality.confidence).toBe('high');
   });
 
-  it('a test from before beats were kept says so with nulls, never zeros', () => {
+  it('a test ended while lying down lists only the phase it reached', () => {
+    const d = build({ ...full, standEvents: [{ t: 0, kind: 'start' }, { t: 90000, kind: 'end', how: 'early' }] });
+    expect(d.phases.map((p: any) => [p.name, p.outcome])).toEqual([['supine_rest', 'ended_early']]);
+  });
+
+  it('places the cuff readings by minute of standing', () => {
+    const d = build({ ...full, restSys: 118, restDia: 76, standBp: [{ min: 5, sys: 110, dia: 80 }] } as Entry);
+    expect(d.blood_pressure).toEqual([
+      { position: 'supine', standing_min: null, systolic_mmhg: 118, diastolic_mmhg: 76 },
+      { position: 'standing', standing_min: 5, systolic_mmhg: 110, diastolic_mmhg: 80, offset_ms: 135000 + 300000 },
+    ]);
+    expect(build(full).blood_pressure).toBeNull();
+  });
+
+  it('a test with no beat log cannot fill the required fields, so there is no document', () => {
     const { standRr, standRrArr, standSeams, standEvents, ...old } = full;
-    const d = build(old as Entry);
-    expect(d.series.rr).toBeNull();
-    expect(d.series.hrv).toBeNull();
-    expect(d.summary.hrv).toBeNull();
-    expect(d.quality.rr_recorded).toBe(false);
-    expect(d.quality.event_log_recorded).toBe(false);
-    expect(d.quality.confidence).toBeNull();
-    expect(d.quality.strap_disconnects).toBeNull();
-    expect(d.steps[0].outcome).toBeNull();
-    expect(d.steps[2].outcome).toBe('ended_early_by_user');
-    expect(d.series.hr.count).toBe(435);
+    expect(build(old as Entry)).toBeNull();
+  });
+
+  it('the test id is stable and never random', () => {
+    expect(standTestUuid('abc123')).toBe(standTestUuid('abc123'));
+    expect(standTestUuid('abc124')).not.toBe(standTestUuid('abc123'));
   });
 
   it('holds nothing about the person', () => {

@@ -269,13 +269,14 @@ export interface TimeDomain {
  * a device's PNS/SNS and are NOT guaranteed to match a specific device's
  * proprietary calibration to the decimal.
  */
-const NORM = {
+export const PNS_SNS_NORMS = {
   meanRr: { m: 900, s: 110 },
   rmssd: { m: 42, s: 20 },
   sd1: { m: 30, s: 14 },
   hr: { m: 67, s: 10 },
   si: { m: 90, s: 45 }, // Baevsky stress index
 };
+const NORM = PNS_SNS_NORMS;
 const z = (x: number, ref: { m: number; s: number }) => (x - ref.m) / ref.s;
 
 export function timeDomain(rr: number[]): TimeDomain | null {

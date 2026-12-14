@@ -4,15 +4,16 @@
  * sheet, where Share sends it as a .json file and Copy takes the text.
  *
  * Shown only while the switch on the support dump is on (store/partnerExport),
- * and only for a test the strap captured: a hand-entered or watch test has no
- * series behind it to send.
+ * and only for a strap test whose beat log is in the sidecar: a hand-entered
+ * or watch test, or a strap test from before beats were kept, cannot fill the
+ * partner schema's required quality fields.
  */
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Platform, View } from 'react-native';
 import { useSheets } from '../../components/Sheet';
 import { Button } from '../../components/ui';
 import { PromptSheet } from '../PromptSheet';
-import { buildStandExport, standExportFileName, stringifyStandExport } from '../../lib/pots/standExport';
+import { buildStandExport, canExportStandTest, standExportFileName, stringifyStandExport } from '../../lib/pots/standExport';
 import { getWaveform } from '../../store/store';
 import { usePartnerExportOn } from '../../store/partnerExport';
 import type { Entry } from '../../lib/types';
@@ -29,17 +30,18 @@ export const isStrapStandTest = (r: Entry) => r.type === 'standTest' && r.source
 export function StandExportButton({ entry }: { entry: Entry }) {
   const { openSheet } = useSheets();
   const on = usePartnerExportOn();
-  if (!on || !isStrapStandTest(entry)) return null;
+  const strap = isStrapStandTest(entry);
+  const ready = useMemo(() => on && strap && canExportStandTest(getWaveform(String(entry.id))), [on, strap, entry.id]);
+  if (!ready) return null;
   const open = () => {
-    const now = Date.now();
     const doc = buildStandExport({
       entry,
       waveform: getWaveform(String(entry.id)),
       appVersion: appVersion(),
       platform: Platform.OS,
-      nowMs: now,
-      utcOffsetMin: -new Date(now).getTimezoneOffset(),
+      utcOffsetMin: -new Date(Date.parse(String(entry.startedAt)) || Date.now()).getTimezoneOffset(),
     });
+    if (!doc) return;
     openSheet((c) => (
       <PromptSheet
         controls={c}
