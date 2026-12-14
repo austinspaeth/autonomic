@@ -9,8 +9,9 @@
  * the button is disabled at it: never tappable-then-refused, and never a
  * toast, which would be invisible from inside a sheet.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import type { SheetControls } from '../../components/Sheet';
 import { Button } from '../../components/ui';
 import { radius, usePalette } from '../../theme';
@@ -26,15 +27,51 @@ const MIN_W = 110;
  *  "affecting me?". A fixed height with zero vertical padding and centred
  *  alignment puts it on the sentence's own middle. */
 const FIELD = { fontSize: 17, fontWeight: '700' as const, letterSpacing: -0.1 };
-const FIELD_H = 36;
+const FIELD_H = 48;
+
+/** The inputs' own focus treatment (components/Field.tsx `FieldBox`): an
+ *  accent border drawn over the hairline, inside a soft red glow. */
+const FOCUS_GLOW = 'rgba(224,49,39,0.12)';
+/** Horizontal padding inside the field, both sides. */
+const PAD_X = 14;
+const GAP = 8;
 
 export function StartExperimentSheet({ controls }: { controls: SheetControls }) {
   const p = usePalette();
   const [name, setName] = useState('');
-  const [w, setW] = useState(MIN_W);
+  const [focused, setFocused] = useState(false);
+  const [textW, setTextW] = useState(0);
+  const [rowW, setRowW] = useState(0);
+  const [isW, setIsW] = useState(0);
+  /** The longest name that has fit, so text that would overflow is refused. */
+  const lastFit = useRef('');
+  // Focused once the sheet has finished rising: `autoFocus` fires mid-animation
+  // inside the sheet's Modal and is unreliable there (StandTestSession's rule).
+  const inputRef = useRef<TextInputInstance>(null);
+  useEffect(() => {
+    const id = setTimeout(() => inputRef.current?.focus(), 500);
+    return () => clearTimeout(id);
+  }, []);
   const running = useStore(({ state }) => runningCount(state.experiments));
   const full = running >= MAX_RUNNING;
   const ok = !!name.trim() && !full;
+
+  // The field may take the whole first line after "Is", and no more: past
+  // that the box would wrap or scroll, so typing simply stops there. As it
+  // grows, "affecting me?" is pushed onto the next line by the wrap.
+  const cap = rowW && isW ? Math.max(MIN_W, rowW - isW - GAP) : 0;
+  const want = Math.max(MIN_W, textW + PAD_X * 2 + 6);
+  const w = cap ? Math.min(want, cap) : want;
+
+  const onMeasure = (width: number) => {
+    const need = Math.ceil(width) + PAD_X * 2 + 6;
+    if (cap && need > cap && name.length > lastFit.current.length) {
+      setName(lastFit.current);
+      return;
+    }
+    lastFit.current = name;
+    setTextW(Math.ceil(width));
+  };
 
   const start = () => {
     if (!ok) return;
@@ -46,35 +83,43 @@ export function StartExperimentSheet({ controls }: { controls: SheetControls }) 
     <View>
       <Text style={{ color: p.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.2, paddingRight: 60 }}>Start an experiment</Text>
       <Text style={{ color: p.textDim, fontSize: 14.5, lineHeight: 21, marginTop: 8 }}>
-        {'Check it off in your Journal on the days it happens, and we’ll show you whether it tends to help or hurt how you feel, including a crash up to three days later.'}
+        {'Check it off in your Journal on the days it happens, and we\u2019ll show you whether it tends to help or hurt how you feel, including a crash up to three days later.'}
       </Text>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 6, marginTop: 24, marginBottom: 26 }}>
-        <Text style={[SENTENCE, { color: p.text }]}>Is</Text>
-        <View style={{ maxWidth: '100%' }}>
+      <View
+        onLayout={(e) => setRowW(Math.floor(e.nativeEvent.layout.width))}
+        style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: GAP, rowGap: 10, marginTop: 24, marginBottom: 26 }}
+      >
+        <Text style={[SENTENCE, { color: p.text }]} onLayout={(e) => setIsW(Math.ceil(e.nativeEvent.layout.width))}>Is</Text>
+        <View>
           {/* The measuring copy: same type, never seen, decides the field's width. */}
-          <Text
-            style={[FIELD, { position: 'absolute', opacity: 0, paddingHorizontal: 12 }]}
-            onLayout={(e) => setW(Math.max(MIN_W, Math.ceil(e.nativeEvent.layout.width) + 4))}
-            numberOfLines={1}
-          >
-            {name || ' '}
-          </Text>
+          {/* Inside a wide hidden box, so it measures the text's natural width
+              rather than one clipped to the field's own. */}
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 2000, opacity: 0, alignItems: 'flex-start' }}>
+            <Text style={FIELD} onLayout={(e) => onMeasure(e.nativeEvent.layout.width)} numberOfLines={1}>
+              {name || ' '}
+            </Text>
+          </View>
+          {focused ? <View pointerEvents="none" style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: radius.field + 4, backgroundColor: FOCUS_GLOW }} /> : null}
           <TextInput
             value={name}
             onChangeText={setName}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             maxLength={NAME_MAX}
-            autoFocus
+            ref={inputRef}
             autoCapitalize="none"
             returnKeyType="done"
             onSubmitEditing={start}
             accessibilityLabel="What do you want to test?"
             style={[FIELD, {
-              width: w, maxWidth: '100%', height: FIELD_H, color: p.text, paddingHorizontal: 12, paddingVertical: 0,
+              width: w, height: FIELD_H, color: p.text, paddingHorizontal: PAD_X, paddingVertical: 0,
               textAlignVertical: 'center', includeFontPadding: false,
-              backgroundColor: p.surface2, borderWidth: 1, borderColor: p.border, borderRadius: radius.control,
+              backgroundColor: p.sunk, borderWidth: 1, borderColor: p.hairline, borderRadius: radius.field,
             }]}
           />
+          {/* Over the hairline rather than replacing it, so focus never shifts the text. */}
+          {focused ? <View pointerEvents="none" style={{ position: 'absolute', top: -1, left: -1, right: -1, bottom: -1, borderRadius: radius.field, borderWidth: 1.5, borderColor: p.accent }} /> : null}
         </View>
         <Text style={[SENTENCE, { color: p.text }]}>affecting me?</Text>
       </View>

@@ -17,7 +17,8 @@
  * is ever red.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { TextField } from '../../components/Field';
 import { LineChart } from '../../components/charts';
 import { Icon } from '../../components/Icon';
 import { Section, SectionHead } from '../../components/summary';
@@ -319,16 +320,9 @@ export function RenameSheet({ id, controls }: { id: string; controls: SheetContr
   return (
     <View>
       <Text style={{ color: p.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.2, paddingRight: 60, marginBottom: 14 }}>Rename experiment</Text>
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        maxLength={NAME_MAX}
-        autoFocus
-        returnKeyType="done"
-        onSubmitEditing={() => { if (ok && renameExperiment(id, name)) controls.close(); }}
-        style={{ color: p.text, fontSize: 17, fontWeight: '600', backgroundColor: p.surface2, borderWidth: 1, borderColor: p.border, borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 16 }}
-        placeholderTextColor={p.textDim}
-      />
+      <View style={{ marginBottom: 16 }}>
+        <TextField label="Name" value={name} onChange={(v) => setName(v.slice(0, NAME_MAX))} />
+      </View>
       <View style={{ flexDirection: 'row' }}>
         <Button title="Save" variant="primary" disabled={!ok} onPress={() => { if (renameExperiment(id, name)) controls.close(); }} />
       </View>
