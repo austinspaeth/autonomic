@@ -1170,6 +1170,13 @@ function StreakCard({ dk, compact }: { dk: string; compact?: boolean }) {
               {`clean day${si.current === 1 ? '' : 's'}`}
             </Text>
             <Text style={{ fontSize: 13, color: p.textDim, marginTop: 2, lineHeight: 17 }}>{sub}</Text>
+            {/* How much of the day's protocol is done: the Milestones card's bar,
+                in white, so the pair reads as one row. */}
+            {criteria.length ? (
+              <View style={{ height: 4, borderRadius: 999, backgroundColor: p.surface2, overflow: 'hidden', marginTop: 10 }}>
+                <View style={{ height: '100%', width: `${Math.round((criteria.filter((x) => x.pass && !x.pending).length / criteria.length) * 100)}%`, backgroundColor: p.text }} />
+              </View>
+            ) : null}
           </View>
         ) : (
         <View style={{ flexDirection: 'row', gap: 13, alignItems: 'center' }}>
