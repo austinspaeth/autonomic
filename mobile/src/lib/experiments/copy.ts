@@ -88,8 +88,19 @@ export function outcomeTone(o: ExperimentOutcome): 'good' | 'bad' | null {
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
 /** "11 days it happened · 19 without · 8 not logged". */
-export function countsLine(c: { exposed: number; without: number; unknown: number }): string {
-  return `${days(c.exposed)} it happened · ${c.without} without · ${c.unknown} not logged`;
+export interface CountRow { label: string; value: string; explain: string }
+
+/**
+ * The evidence's day counts, as three labelled rows rather than one line:
+ * "0 without" read as nonsense on its own, because what a "without" day IS
+ * (a day logged, with this not checked) is the rule the reader most needs.
+ */
+export function countRows(c: { exposed: number; without: number; unknown: number }): CountRow[] {
+  return [
+    { label: 'Checked off', value: days(c.exposed), explain: 'Days you checked it off.' },
+    { label: 'Not checked off', value: days(c.without), explain: 'Days you logged other things but not this. These are what it is compared against.' },
+    { label: 'Left out', value: days(c.unknown), explain: 'Days with nothing else logged, so there is no telling whether it happened.' },
+  ];
 }
 
 /** The chart legend for the shaded days, which are shifted by the delay. */

@@ -21,7 +21,7 @@ import { Text, View } from 'react-native';
 import { TextField } from '../../components/Field';
 import { LineChart } from '../../components/charts';
 import { Icon } from '../../components/Icon';
-import { Section, SectionHead } from '../../components/summary';
+import { MetricRow, Section, SectionHead } from '../../components/summary';
 import { Button, ConfirmDeleteSheet } from '../../components/ui';
 import type { SheetControls } from '../../components/Sheet';
 import { GRADE_COLORS, radius, usePalette } from '../../theme';
@@ -29,7 +29,7 @@ import { fmtShort, todayKey } from '../../lib/dates';
 import { onDay } from '../../lib/analysis/buckets';
 import { firstBaselineRmssd } from '../../lib/scoring/baseline';
 import {
-  collectingLine, contextLine, countsLine, dayState, delayLabel, gapText, GROUP_LABEL, keysBetween,
+  collectingLine, contextLine, countRows, dayState, delayLabel, gapText, GROUP_LABEL, keysBetween,
   displayName, LEGEND_GAPS, legendShaded, MAX_RUNNING, OUTCOME_LABEL, outcomeTone, runningCount, shiftedMarks,
   statesOf, summaryLine, type Group,
 } from '../../lib/experiments';
@@ -127,7 +127,11 @@ function EvidenceBlock({ ev, color, context }: { ev: Evidence; color: string; co
   return (
     <Section>
       <SectionHead title="Evidence" />
-      <Text style={{ color: p.text, fontSize: 13.5, marginTop: 6, fontVariant: ['tabular-nums'] }}>{countsLine(ev.counts)}</Text>
+      <View style={{ marginTop: 10 }}>
+        {countRows(ev.counts).map((r) => (
+          <MetricRow key={r.label} label={r.label} value={r.value} explain={r.explain} cat={false} />
+        ))}
+      </View>
       {at >= 0 ? (
         <>
           <View style={{ marginTop: 14 }}>

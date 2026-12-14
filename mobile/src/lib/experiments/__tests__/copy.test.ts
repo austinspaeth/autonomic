@@ -1,5 +1,5 @@
 import {
-  collectingLine, contextLine, countsLine, delayLabel, gapText, journalStatus, legendShaded, MIXED,
+  collectingLine, contextLine, countRows, delayLabel, gapText, journalStatus, legendShaded, MIXED,
   NO_DIFFERENCE, outcomeTone, summaryLine,
 } from '../copy';
 import { OUTCOME_ORDER } from '../engine';
@@ -68,8 +68,9 @@ describe('small lines', () => {
   });
 
   it('counts line', () => {
-    expect(countsLine({ exposed: 11, without: 19, unknown: 8 })).toBe('11 days it happened · 19 without · 8 not logged');
-    expect(countsLine({ exposed: 1, without: 0, unknown: 0 })).toBe('1 day it happened · 0 without · 0 not logged');
+    expect(countRows({ exposed: 11, without: 19, unknown: 8 }).map((r) => r.value)).toEqual(['11 days', '19 days', '8 days']);
+    expect(countRows({ exposed: 1, without: 0, unknown: 0 }).map((r) => r.value)).toEqual(['1 day', '0 days', '0 days']);
+    expect(countRows({ exposed: 1, without: 0, unknown: 0 }).map((r) => r.label)).toEqual(['Checked off', 'Not checked off', 'Left out']);
   });
 
   it('gap text is signed, in its unit, and unknown is never 0', () => {
