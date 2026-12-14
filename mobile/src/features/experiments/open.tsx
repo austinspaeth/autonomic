@@ -17,6 +17,7 @@ import { Button } from '../../components/ui';
 import { usePalette } from '../../theme';
 import { getTier, useTier } from '../../store/tier';
 import { getState } from '../../store/store';
+import { displayName } from '../../lib/experiments';
 import { monthlySku, priceOf, useIap, yearlySku } from '../../store/iap';
 import { usePaywall } from '../Paywall';
 import { DeleteExperimentSheet, ExperimentSheet, RenameSheet, type OpenedFrom } from './Detail';
@@ -44,7 +45,7 @@ function ExperimentLockedCard({ id, controls, from, openSheet }: { id: string; c
   const { products } = useIap();
   const tier = useTier();
   const openPaywall = usePaywall('experiments');
-  const name = getState().experiments?.[id]?.name || '';
+  const name = displayName(getState().experiments?.[id]?.name || '');
   // Bought it from here: swap this card for the result it was standing in for.
   const ref = React.useRef({ controls, openSheet, id, from });
   useEffect(() => {

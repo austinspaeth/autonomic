@@ -30,7 +30,7 @@ import { onDay } from '../../lib/analysis/buckets';
 import { firstBaselineRmssd } from '../../lib/scoring/baseline';
 import {
   collectingLine, contextLine, countsLine, dayState, delayLabel, gapText, GROUP_LABEL, keysBetween,
-  LEGEND_GAPS, legendShaded, MAX_RUNNING, OUTCOME_LABEL, outcomeTone, runningCount, shiftedMarks,
+  displayName, LEGEND_GAPS, legendShaded, MAX_RUNNING, OUTCOME_LABEL, outcomeTone, runningCount, shiftedMarks,
   statesOf, summaryLine, type Group,
 } from '../../lib/experiments';
 import type { Experiment, ExperimentOutcome } from '../../lib/types';
@@ -228,7 +228,7 @@ export function ExperimentSheet({ id, from, controls }: { id: string; from: Open
   return (
     <View>
       {/* Held clear of the header pill (edit, delete, close) over the corner. */}
-      <Text style={{ color: p.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.3, paddingRight: 130, marginBottom: 14 }}>{e.name}</Text>
+      <Text style={{ color: p.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.3, paddingRight: 130, marginBottom: 14 }}>{displayName(e.name)}</Text>
 
       <Section>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

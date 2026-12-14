@@ -103,3 +103,16 @@ describe('small lines', () => {
     expect(collectingLine(2, 3)).not.toMatch(/\d/);
   });
 });
+
+describe('displayName', () => {
+  const { displayName } = jest.requireActual('../copy');
+  it('capitalises the first letter for display', () => {
+    expect(displayName('coffee after 2pm')).toBe('Coffee after 2pm');
+    expect(displayName('  late dinner ')).toBe('Late dinner');
+    expect(displayName('Magnesium')).toBe('Magnesium');
+  });
+  it('leaves a deliberately cased word alone', () => {
+    expect(displayName('iPhone in bed')).toBe('iPhone in bed');
+    expect(displayName('')).toBe('');
+  });
+});

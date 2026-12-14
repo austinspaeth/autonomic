@@ -130,3 +130,18 @@ export function collectingLine(exposed: number, without: number): string {
   }
   return 'Enough days to compare. A result appears once the pattern is clear or the run is long enough to call.';
 }
+
+/**
+ * An experiment's name as it is SHOWN: the first letter capitalised, so a
+ * list reads as a list of titles. Display only; the stored name stays exactly
+ * as typed (the start field does not auto-capitalise, so "coffee after 2pm"
+ * reads as part of its sentence there). Only the first character changes,
+ * and a name whose second letter is already upper case ("iPhone in bed") is
+ * left alone, since "IPhone" would be wrong.
+ */
+export function displayName(name: string): string {
+  const s = name.trim();
+  if (!s) return s;
+  if (s.length > 1 && s[1] !== s[1].toLowerCase()) return s;
+  return s[0].toUpperCase() + s.slice(1);
+}

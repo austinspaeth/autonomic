@@ -28,7 +28,7 @@ import { router } from 'expo-router';
 import { requestInsightsCard } from '../../store/nav';
 import { fmtShort, isPastDay, todayKey } from '../../lib/dates';
 import { runAfterInteractions } from '../../lib/defer';
-import { activeExperiments, dayState, journalStatus, keysBetween } from '../../lib/experiments';
+import { activeExperiments, dayState, displayName, journalStatus, keysBetween } from '../../lib/experiments';
 import type { AppState, Experiment } from '../../lib/types';
 import { useStateWhen } from '../../store/store';
 import { pingFeature } from '../../store/ping';
@@ -106,7 +106,7 @@ export function ExperimentsSection({ dk }: { dk: string }) {
           return (
             <Row
               key={e.id}
-              title={e.name}
+              title={displayName(e.name)}
               sub={status}
               noDivider={i === 0}
               onPress={() => openExperiment(openSheet, e.id, 'journal')}
@@ -114,7 +114,7 @@ export function ExperimentsSection({ dk }: { dk: string }) {
                 <CheckButton
                   on={on}
                   past={past}
-                  label={`${e.name}, ${past ? fmtShort(dk) : 'today'}`}
+                  label={`${displayName(e.name)}, ${past ? fmtShort(dk) : 'today'}`}
                   onPress={() => toggleCheck(e.id, dk)}
                 />
               ) : undefined}

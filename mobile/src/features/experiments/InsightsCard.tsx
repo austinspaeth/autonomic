@@ -13,7 +13,7 @@ import { Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSheets } from '../../components/Sheet';
 import { Icon } from '../../components/Icon';
 import { usePalette } from '../../theme';
-import { delayLabel, GROUP_LABEL, GROUP_ORDER, type Group } from '../../lib/experiments';
+import { delayLabel, displayName, GROUP_LABEL, GROUP_ORDER, type Group } from '../../lib/experiments';
 import type { Experiment } from '../../lib/types';
 import { useStateWhen } from '../../store/store';
 import { CardRow, InsightCard } from '../insights/Card';
@@ -55,7 +55,7 @@ export function ExperimentsInsightsCard({ onLayout }: { onLayout?: (e: LayoutCha
             </View>
             {groups[g].map((e) => (
               <CardRow key={e.id} onPress={() => openExperiment(openSheet, e.id, 'insights')}>
-                <Text numberOfLines={1} style={{ flex: 1, color: p.text, fontSize: 14.5, fontWeight: '700' }}>{e.name}</Text>
+                <Text numberOfLines={1} style={{ flex: 1, color: p.text, fontSize: 14.5, fontWeight: '700' }}>{displayName(e.name)}</Text>
                 <Text numberOfLines={1} style={{ color: p.textDim, fontSize: 12.5, fontWeight: '600' }}>
                   {e.result ? delayLabel(e.result.lag) : 'Collecting'}
                 </Text>

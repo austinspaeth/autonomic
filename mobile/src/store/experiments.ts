@@ -19,7 +19,7 @@ import { addCustomType } from '../lib/typeCatalog';
 import { todayKey, uid } from '../lib/dates';
 import { profileCtx } from '../lib/scoring';
 import { typesFor } from '../lib/typeResolve';
-import { evaluateExperiment, MAX_RUNNING, runningCount, type LabelOf } from '../lib/experiments';
+import { displayName, evaluateExperiment, MAX_RUNNING, runningCount, type LabelOf } from '../lib/experiments';
 import { logError } from '../lib/diagnostics/errorLog';
 import type { AppState, Experiment } from '../lib/types';
 
@@ -157,7 +157,8 @@ export function addExperimentAsTrigger(id: string): boolean {
   const e = getState().experiments?.[id];
   if (!e || e.result?.verdict !== 'negative') return false;
   if (isTriggerNamed(getState(), e.name)) return true;
-  const key = addCustomType('triggers', e.name);
+  // Capitalised like every other trigger in the picker.
+  const key = addCustomType('triggers', displayName(e.name));
   if (key) pingFeature('experiment-trigger');
   return !!key;
 }
