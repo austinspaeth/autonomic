@@ -55,7 +55,22 @@
       name: 'Autonomic Pro code',
       description: 'A one-time code that unlocks Autonomic Pro for a set time. Nothing renews.',
       url: 'https://autonomic.care/pro/',
-      offers: PRO_PLANS.map((p) => ({ '@type': 'Offer', name: `Autonomic Pro, ${p.label}`, price: p.price.toFixed(2), priceCurrency: 'USD' }))
+      brand: { '@type': 'Brand', name: 'Autonomic' },
+      /* availability is what Search Console flagged as missing. A code is
+         digital and minted on payment, so it is always InStock. No review or
+         aggregateRating on purpose: the App Store stars are for the app, not
+         this product, and are not shown on this page, and Google treats a
+         rating that is not about the product or not visible as spam. Both are
+         non-critical; offers alone qualifies for product snippets. */
+      offers: PRO_PLANS.map((p) => ({
+        '@type': 'Offer',
+        name: `Autonomic Pro, ${p.label}`,
+        price: p.price.toFixed(2),
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/InStock',
+        url: 'https://autonomic.care/pro/',
+        seller: { '@id': 'https://autonomic.care/#organization' }
+      }))
     }
   ];
 
