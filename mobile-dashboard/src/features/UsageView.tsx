@@ -962,7 +962,10 @@ function ReviewNotes({ days, platform }: { days: string[]; platform: PlatformKey
           );
         })
       ) : (
-        <Note>No notes yet. Builds from the release that added the in-app note send them.</Note>
+        <Note>
+          No typed notes yet. Until the in-app note box, &quot;Send me a note&quot; opened email, so the taps counted above went to your inbox and
+          their text was never stored here.
+        </Note>
       )}
     </>
   );
@@ -1558,7 +1561,7 @@ function RangeSection({
               { label: 'Offered a review', value: int(ra.offered), sub: `${int(ra.card)} in-app card · ${int(ra.prompt)} store prompt` },
               { label: 'Intent', value: `${int(ra.intent)} · ${pct(ra.intentPct, 1)}`, sub: 'Tapped through to a review or a note, of the cards raised' },
               { label: 'Left a review', value: int(ra.review) },
-              { label: 'Sent a note instead', value: int(ra.note) },
+              { label: 'Sent a note instead', value: int(ra.note), sub: 'Tapped the note button; older builds open email' },
               { label: 'Dismissed the card', value: int(ra.dismissed) },
               { label: 'Neither', value: int(ra.ignored), sub: 'Card raised, nothing tapped' },
             ]}

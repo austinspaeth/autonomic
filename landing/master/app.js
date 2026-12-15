@@ -4549,7 +4549,7 @@
     }
     var rows = (reviewNotes.data || []).filter(function (r) { return !r.dev; });
     if (!rows.length) {
-      host.innerHTML = reviewNotes.data ? head + '<p class="note">No notes yet. Builds from the release that added the in-app note send them.</p>' : '';
+      host.innerHTML = reviewNotes.data ? head + '<p class="note">No typed notes yet. Until the in-app note box, "Send me a note" opened email, so the review card\'s note taps went to your inbox and their text was never stored here.</p>' : '';
       return;
     }
     host.innerHTML = head + '<div class="mini-rows">' + rows.slice(0, 100).map(function (r) {
