@@ -69,7 +69,11 @@ export const api = {
   /** Every access code and whether it has been used. */
   codes: () => call<{ rows: AccessCode[] }>('CODES'),
   /** A new access code; an empty `code` asks the server to generate one. */
-  createCode: (payload: { kind?: 'days' | 'promo'; days: number; code?: string; note?: string }) =>
+  createCode: (payload: {
+    kind?: 'days' | 'promo' | 'discount'; days: number; code?: string; note?: string;
+    /** Discount only: % off at autonomic.care/pro; empty uses / days = no limit. */
+    percentOff?: number; maxUses?: number | null; validDays?: number | null;
+  }) =>
     call<{ ok: boolean; code?: AccessCode; error?: string }>('CODE_CREATE', payload),
 };
 

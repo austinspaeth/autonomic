@@ -33,17 +33,31 @@ const PRESETS: { key: Preset; label: string }[] = [
 ];
 const PLATFORMS: Record<string, string> = { I: "iOS", A: "Android" };
 
-const lengthOf = (r: Pick<AccessCode, "days" | "kind">) =>
-  r.kind === "promo"
+const lengthOf = (r: Pick<AccessCode, "days" | "kind" | "percentOff">) =>
+  r.kind === "discount"
+    ? `${r.percentOff || 0}% off at /pro`
+    : r.kind === "promo"
     ? "$24.99/yr"
     : r.days >= FOREVER
       ? "Forever"
       : `${r.days} day${r.days === 1 ? "" : "s"}`;
-type Kind = "days" | "promo";
+type Kind = "days" | "promo" | "discount";
 const KINDS: { key: Kind; label: string }[] = [
   { key: "days", label: "Free access" },
   { key: "promo", label: "$24.99/year" },
+  { key: "discount", label: "Website %" },
 ];
+
+/** "3 of 50 used · ends Jan 9" for a website discount row. */
+const discountLine = (r: AccessCode) => {
+  const uses = `${r.uses || 0}${r.maxUses ? ` of ${r.maxUses}` : ""} used`;
+  const end = r.endsAt
+    ? `${r.status === "ended" ? "ended" : "ends"} ${new Date(r.endsAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+    : "";
+  return [r.note, r.status === "used up" ? "used up" : "", uses, end]
+    .filter(Boolean)
+    .join(" · ");
+};
 
 export function CodesView() {
   const [rows, setRows] = useState<AccessCode[] | null>(null);
@@ -90,6 +104,31 @@ export function CodesView() {
               {i ? <Divider /> : null}
               {isPaidCode(r) ? (
                 <PaidRow r={r} onCopy={() => copy(r.code)} />
+              ) : r.kind === "discount" ? (
+                <View style={s.row}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={s.paidHead}>
+                      <Text
+                        style={[s.code, r.used && { color: C.muted }]}
+                        numberOfLines={1}
+                      >
+                        {r.code}
+                        <Text style={s.len}>{`  ${lengthOf(r)}`}</Text>
+                      </Text>
+                      <Pill label="Website" />
+                    </View>
+                    <Text style={s.sub} numberOfLines={1}>
+                      {discountLine(r)}
+                    </Text>
+                  </View>
+                  <Pressable
+                    hitSlop={10}
+                    onPress={() => copy(r.code)}
+                    style={s.copy}
+                  >
+                    <SymbolView name="doc.on.doc" size={15} tintColor={C.dim} />
+                  </Pressable>
+                </View>
               ) : (
                 <View style={s.row}>
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -128,7 +167,10 @@ export function CodesView() {
       </Card>
 
       <Text style={s.hint}>
-        A Stripe code was bought on autonomic.care/pro, can be redeemed 5 times,
+        A website discount takes its percentage off every plan at
+        autonomic.care/pro (the Promo code box, or a /pro/?promo=CODE link),
+        cannot be redeemed in the app, and counts a use when a purchase with it
+        is paid. A Stripe code was bought on autonomic.care/pro, can be redeemed 5 times,
         and its time runs from the first redemption. It is made by the payment,
         never here. A free-access code adds its days on top of whatever access
         the phone still has. A $24.99/year code opens that plan's purchase and
@@ -188,6 +230,7 @@ function PaidRow({ r, onCopy }: { r: AccessCode; onCopy: () => void }) {
         ) : null}
         <Text style={s.sub} numberOfLines={2}>
           {paidLine(v)}
+          {r.discount ? ` · ${r.discount} ${r.percentOff || 0}% off` : ""}
         </Text>
       </View>
       <Pressable hitSlop={10} onPress={onCopy} style={s.copy}>
@@ -204,9 +247,15 @@ function CodeForm({ done }: { done: (made: AccessCode) => void }) {
   const [note, setNote] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [percent, setPercent] = useState("20");
+  const [maxUses, setMaxUses] = useState("");
+  const [validDays, setValidDays] = useState("");
   const days =
     preset === "custom" ? Math.round(Number(custom)) : Number(preset);
-  const valid = kind === "promo" || (days >= 1 && days <= FOREVER);
+  const pct = Math.round(Number(percent));
+  const valid =
+    kind === "promo" ||
+    (kind === "discount" ? pct >= 1 && pct <= 90 : days >= 1 && days <= FOREVER);
 
   return (
     <View style={{ gap: 14 }}>
@@ -218,6 +267,31 @@ function CodeForm({ done }: { done: (made: AccessCode) => void }) {
           value={preset}
           onChange={setPreset}
         />
+      ) : null}
+      {kind === "discount" ? (
+        <>
+          <NumberField
+            label="Percent off"
+            value={percent}
+            onChange={setPercent}
+            decimal={false}
+            hint="1 to 90, off every plan"
+          />
+          <NumberField
+            label="Uses"
+            value={maxUses}
+            onChange={setMaxUses}
+            decimal={false}
+            hint="Empty for unlimited"
+          />
+          <NumberField
+            label="Days valid"
+            value={validDays}
+            onChange={setValidDays}
+            decimal={false}
+            hint="Empty for no end"
+          />
+        </>
       ) : null}
       {kind === "days" && preset === "custom" ? (
         <NumberField
@@ -251,9 +325,16 @@ function CodeForm({ done }: { done: (made: AccessCode) => void }) {
           try {
             const r = await api.createCode({
               kind,
-              days: kind === "promo" ? 0 : days,
+              days: kind === "days" ? days : 0,
               code,
               note,
+              ...(kind === "discount"
+                ? {
+                    percentOff: pct,
+                    maxUses: maxUses ? Math.round(Number(maxUses)) : null,
+                    validDays: validDays ? Math.round(Number(validDays)) : null,
+                  }
+                : {}),
             });
             if (!r?.ok || !r.code) {
               setError(r?.error || "Could not create the code.");

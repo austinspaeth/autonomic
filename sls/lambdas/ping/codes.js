@@ -336,6 +336,14 @@ const createCode = async (ddb, table, payload = {}, nowMs = Date.now()) => {
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = fixed || generateCode();
+    // A website discount code (lambdas/pay/discounts.js, `PK DISCOUNT`) may
+    // not share a string with an access code: one code, one meaning.
+    // eslint-disable-next-line no-await-in-loop
+    const other = await ddb.send(new GetCommand({ TableName: table, Key: { PK: 'DISCOUNT', SK: code } }));
+    if (other.Item && other.Item.PK === 'DISCOUNT') {
+      if (fixed) return { ok: false, error: 'That code already exists.' };
+      continue; // eslint-disable-line no-continue
+    }
     const row = {
       PK, SK: code, entityType: 'CODE', code, kind, days, note,
       createdAt: new Date(nowMs).toISOString(), redeemed: 0,
@@ -379,6 +387,7 @@ const createPaidCode = async (ddb, table, p, nowMs = Date.now()) => {
     currency: p.currency || 'usd',
     stripeSession: p.stripeSession,
     source: 'stripe',
+    ...(p.discount ? { discount: p.discount, percentOff: Number(p.percentOff) || 0 } : {}),
   };
   try {
     await ddb.send(new PutCommand({
@@ -418,6 +427,8 @@ const publicRow = (item, nowMs = Date.now()) => {
     activatedAt: item.activatedAt || null,
     expiresAt: item.expiresAt || null,
     redemptions: Array.isArray(item.redemptions) ? item.redemptions : [],
+    // Bought with a /pro/ discount code (lambdas/pay/discounts.js).
+    ...(item.discount ? { discount: item.discount, percentOff: Number(item.percentOff) || 0 } : {}),
   };
 };
 

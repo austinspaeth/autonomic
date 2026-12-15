@@ -17,7 +17,8 @@
  *   REVIEW_NOTES   {} -> every note left on the review card instead of a review
  *   CANCELS        {} -> cancellation survey words + device reports
  *   CODES          {} -> every access code and whether it has been used
- *   CODE_CREATE    { kind?, days, code?, note? } -> a new access code (never edited or deleted); kind "promo" sells the $24.99 year
+ *   CODE_CREATE    { kind?, days, code?, note? } -> a new access code (never edited or deleted); kind "promo" sells the $24.99 year;
+ *                  kind "discount" { percentOff, maxUses?, validDays?, code?, note? } is a % off at autonomic.care/pro
  *   STORE_VERSIONS { force } -> what is live in the App Store and on Play
  *   PUSH_KEY       -> { configured, publicKey } for background alerts
  *   PUSH_SUBSCRIBE { subscription, ua } -> registers this device
@@ -48,6 +49,7 @@ const { readHeardFroms } = require('../ping/heardFrom');
 const { readReviewNotes } = require('../ping/reviewNote');
 const { readCancels } = require('../ping/cancel');
 const { listCodes, createCode } = require('../ping/codes');
+const { listDiscounts, createDiscount } = require('../pay/discounts');
 /* The push half: registering a device here, sending to it from the hourly
    schedule. Both halves share one definition of a subscription's key so the
    job can find what this handler wrote. */
@@ -853,9 +855,16 @@ const handler = async (event) => {
       /* Access codes: days of full access the owner hands out. Created here and
          nowhere else; the app redeems them on the public /ping/cde route. There
          is deliberately no delete — see lambdas/ping/codes.js. */
-      case 'CODES':
-        return json(200, await listCodes(ddb, TABLE));
+      /* Website discount codes (lambdas/pay/discounts.js) are listed in the
+         same answer, kind "discount", so both dashboards show one list. */
+      case 'CODES': {
+        const [codes, discounts] = await Promise.all([listCodes(ddb, TABLE), listDiscounts(ddb, TABLE)]);
+        const rows = [...codes.rows, ...discounts]
+          .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return json(200, { ...codes, rows });
+      }
       case 'CODE_CREATE':
+        if (payload && payload.kind === 'discount') return json(200, await createDiscount(ddb, TABLE, payload));
         return json(200, await createCode(ddb, TABLE, payload));
       /* Read from Apple and Google rather than from us, cached in a row of
          its own (PK STORE#VERSIONS) that belongs to no dashboard user — there

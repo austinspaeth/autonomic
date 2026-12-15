@@ -440,6 +440,10 @@ functions:
       - httpApi:
           method: GET
           path: /pay/code
+      # A discount code check for the /pro/ page (lambdas/pay/discounts.js).
+      - httpApi:
+          method: GET
+          path: /pay/discount
       # Register https://api.autonomic.care/pay/webhook in Stripe with the
       # events checkout.session.completed and
       # checkout.session.async_payment_succeeded.

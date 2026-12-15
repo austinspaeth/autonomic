@@ -169,7 +169,7 @@ export type AccessCode = {
    *  spent only once that purchase succeeds. 'paid' was bought through
    *  Stripe (sls/lambdas/pay), redeemable up to `maxUses` times, and is never
    *  created here. */
-  kind?: 'days' | 'promo' | 'paid';
+  kind?: 'days' | 'promo' | 'paid' | 'discount';
   days: number;
   note: string;
   createdAt: string | null;
@@ -188,4 +188,11 @@ export type AccessCode = {
   activatedAt?: string | null;
   expiresAt?: string | null;
   redemptions?: { at: string; platform?: string; version?: string }[];
+  /* A paid code bought with a /pro/ discount code; and, on a 'discount' row
+     (a % off at autonomic.care/pro, sls/lambdas/pay/discounts.js), its terms.
+     `maxUses` is null there for unlimited. */
+  discount?: string | null;
+  percentOff?: number | null;
+  endsAt?: string | null;
+  status?: 'ok' | 'used up' | 'ended';
 };

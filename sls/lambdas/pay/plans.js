@@ -63,9 +63,18 @@ const rawBody = (event) => {
   return event.isBase64Encoded ? Buffer.from(raw, 'base64').toString('utf8') : raw;
 };
 
+/** A discount code as typed: letters and digits, uppercased, or null. The
+ *  same rule as ../ping/codes.js `normCode`, kept local so this file stays pure. */
+const normDiscount = (raw) => {
+  if (typeof raw !== 'string') return null;
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return s.length >= 6 && s.length <= 24 ? s : null;
+};
+
 /**
- * Decode `POST /pay/checkout`: `{ plan, email }`. Returns `{ plan, email }`,
- * or `{ error }` naming the field that is wrong (the 400 carries it).
+ * Decode `POST /pay/checkout`: `{ plan, email, discount? }`. Returns
+ * `{ plan, email }` (plus `discount` when one was typed), or `{ error }`
+ * naming the field that is wrong (the 400 carries it).
  */
 const readCheckout = (event) => {
   const raw = rawBody(event);
@@ -77,24 +86,44 @@ const readCheckout = (event) => {
   if (!p) return { error: 'bad plan' };
   const email = normEmail(b.email);
   if (!email) return { error: 'bad email' };
-  return { plan: p.plan, email };
+  if (b.discount === undefined || b.discount === null || b.discount === '') return { plan: p.plan, email };
+  const discount = normDiscount(b.discount);
+  if (!discount) return { error: 'bad discount' };
+  return { plan: p.plan, email, discount };
 };
 
-/** The Checkout Session parameters for one purchase. */
-const checkoutParams = (planKey, email, origin) => {
+/** What a plan costs with `pct` off, in cents. The /pro/ page uses the same
+ *  rounding to show the price, so the two cannot disagree by a cent. */
+const discountedCents = (amountCents, pct) => Math.round((amountCents * (100 - pct)) / 100);
+
+/**
+ * The Checkout Session parameters for one purchase. `discount` is
+ * `{ code, percentOff }` ALREADY CHECKED against the table by the caller; the
+ * charged amount is computed here and never taken from the request.
+ */
+const checkoutParams = (planKey, email, origin, discount = null) => {
   const p = planOf(planKey);
   if (!p) throw new Error(`unknown plan ${planKey}`);
   const base = ALLOWED_ORIGINS.includes(origin) ? origin : DEFAULT_ORIGIN;
   const metadata = { plan: p.plan, product: PRODUCT_TAG };
+  let amount = p.amountCents;
+  let name = productName(p);
+  if (discount && discount.code && discount.percentOff > 0) {
+    amount = discountedCents(p.amountCents, discount.percentOff);
+    name = `${name} (${discount.percentOff}% off)`;
+    // Stripe metadata values are strings.
+    metadata.discount = discount.code;
+    metadata.percentOff = String(discount.percentOff);
+  }
   return {
     mode: 'payment',
     line_items: [{
       quantity: 1,
       price_data: {
         currency: CURRENCY,
-        unit_amount: p.amountCents,
+        unit_amount: amount,
         product_data: {
-          name: productName(p),
+          name,
           description: 'A one-time code for the Autonomic app. It does not renew.',
         },
       },
@@ -112,5 +141,6 @@ const isSessionId = (s) => typeof s === 'string' && /^cs_(test_|live_)?[A-Za-z0-
 
 module.exports = {
   PLANS, CURRENCY, PRODUCT_TAG, ALLOWED_ORIGINS, DEFAULT_ORIGIN, EMAIL_MAX,
-  planOf, productName, allowedOrigin, headerOf, normEmail, rawBody, readCheckout, checkoutParams, isSessionId,
+  planOf, productName, allowedOrigin, headerOf, normEmail, normDiscount, rawBody, readCheckout, checkoutParams,
+  discountedCents, isSessionId,
 };

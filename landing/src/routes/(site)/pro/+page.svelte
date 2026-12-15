@@ -7,7 +7,13 @@
      The site ships no framework runtime (csr = false), so the plan picker and
      the checkout call are a plain inline script, emitted via {@html} at the foot
      of the page with the plans interpolated from $lib/proCodes. Without
-     JavaScript the page still reads, and the button says what it needs. -->
+     JavaScript the page still reads, and the button says what it needs.
+
+     A promo code (created in the dashboards' Codes view, kind "discount",
+     sls/lambdas/pay/discounts.js) is checked with GET /pay/discount and shown
+     as reduced prices; checkout checks it again and prices the session itself,
+     so nothing the page computes is ever charged. `?promo=CODE` applies one on
+     arrival, for a link in a newsletter or a post. -->
 <script lang="ts">
   import FeatureSeo from '$lib/v2/FeatureSeo.svelte';
   import Faq from '$lib/v2/Faq.svelte';
@@ -56,7 +62,7 @@
   /* The picker and the checkout call. Rules for this string (see the
      mdsvex widget notes): var only, no backticks, no template holes beyond the
      ones below, no apostrophes inside JS strings. */
-  const plansJson = JSON.stringify(PRO_PLANS.map((p) => ({ id: p.id, label: p.label, price: proPrice(p.price) })));
+  const plansJson = JSON.stringify(PRO_PLANS.map((p) => ({ id: p.id, label: p.label, price: proPrice(p.price), cents: p.price * 100 })));
   const script = `<script>
 (function () {
   var PLANS = ${plansJson};
@@ -76,6 +82,20 @@
   var goLabel = document.getElementById('pcGoLabel');
   var idle = goLabel.textContent;
   var plan = null;
+  var promo = null;
+  var wasEl = document.getElementById('pcWas');
+  var pBox = document.getElementById('pcPromo');
+  var pOpen = document.getElementById('pcPromoOpen');
+  var pRow = document.getElementById('pcPromoRow');
+  var pIn = document.getElementById('pcPromoIn');
+  var pApply = document.getElementById('pcPromoApply');
+  var pOk = document.getElementById('pcPromoOk');
+  var pText = document.getElementById('pcPromoText');
+  var pRemove = document.getElementById('pcPromoRemove');
+  var pErr = document.getElementById('pcPromoErr');
+  /* The server rounds the same way (sls/lambdas/pay/plans.js discountedCents). */
+  function money(c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); }
+  function priceOf(p) { return promo ? money(Math.round(p.cents * (100 - promo.pct) / 100)) : p.price; }
   function find(id) { for (var i = 0; i < PLANS.length; i++) if (PLANS[i].id === id) return PLANS[i]; return null; }
   function pick(id, focus) {
     var p = find(id); if (!p) return;
@@ -87,8 +107,54 @@
       if (on && focus) b.focus();
     });
     nameEl.textContent = p.label;
-    priceEl.textContent = p.price;
+    priceEl.textContent = priceOf(p);
+    wasEl.textContent = p.price;
+    wasEl.hidden = !promo;
   }
+  function reprice() {
+    btns.forEach(function (b) {
+      var p = find(b.getAttribute('data-plan'));
+      var now = b.querySelector('.pc-plan-p');
+      var was = b.querySelector('.pc-plan-was');
+      if (!p || !now || !was) return;
+      now.textContent = priceOf(p);
+      was.textContent = p.price;
+      was.hidden = !promo;
+    });
+    pick(plan, false);
+  }
+  function promoError(msg) { pErr.textContent = msg; pErr.hidden = !msg; }
+  function setPromo(d) {
+    promo = d;
+    pOk.hidden = !d;
+    pRow.hidden = !!d;
+    pOpen.hidden = true;
+    if (d) { pText.textContent = d.code + ': ' + d.pct + '% off'; promoError(''); }
+    reprice();
+  }
+  function applyPromo(raw) {
+    var v = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (v.length < 6) { promoError('That code is not valid. Please check it and try again.'); return; }
+    promoError('');
+    pApply.disabled = true;
+    fetch(API + '/pay/discount?code=' + encodeURIComponent(v)).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j || {} }; });
+    }).then(function (x) {
+      pApply.disabled = false;
+      if (x.s === 200 && x.j.ok) { setPromo({ code: x.j.code, pct: x.j.percentOff }); return; }
+      if (x.s === 409) promoError('That code has been used up or has ended.');
+      else if (x.s === 404) promoError('That code is not valid. Please check it and try again.');
+      else promoError('We could not check that code. Please try again in a moment.');
+    }, function () {
+      pApply.disabled = false;
+      promoError('We could not check that code. Check your connection and try again.');
+    });
+  }
+  pBox.hidden = false;
+  pOpen.addEventListener('click', function () { pOpen.hidden = true; pRow.hidden = false; pIn.focus(); });
+  pApply.addEventListener('click', function () { applyPromo(pIn.value); });
+  pIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyPromo(pIn.value); } });
+  pRemove.addEventListener('click', function () { setPromo(null); pIn.value = ''; pOpen.hidden = true; pRow.hidden = false; pIn.focus(); });
   btns.forEach(function (b, i) {
     b.addEventListener('click', function () { pick(b.getAttribute('data-plan'), false); });
     b.addEventListener('keydown', function (e) {
@@ -100,6 +166,7 @@
   });
   pick(find(q.get('plan')) ? q.get('plan') : (group.querySelector('[aria-checked="true"]') || btns[0]).getAttribute('data-plan'), false);
   if (q.get('canceled') === '1') { var n = document.getElementById('pcCanceled'); if (n) n.hidden = false; }
+  if (q.get('promo')) { pIn.value = q.get('promo'); pOpen.hidden = true; pRow.hidden = false; applyPromo(q.get('promo')); }
   function show(msg, field) {
     err.textContent = msg; err.hidden = false;
     email.setAttribute('aria-invalid', field ? 'true' : 'false');
@@ -122,13 +189,18 @@
     fetch(API + '/pay/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: plan, email: v })
+      body: JSON.stringify(promo ? { plan: plan, email: v, discount: promo.code } : { plan: plan, email: v })
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j || {} }; });
     }).then(function (x) {
       if (x.s === 200 && x.j.ok && x.j.url) { location.href = x.j.url; return; }
       busy(false);
       if (x.s === 503) show('Checkout is not open yet. Please try again a little later.', false);
+      else if (x.s === 409 || (x.s === 400 && /discount/i.test(String(x.j.error || '')))) {
+        setPromo(null);
+        pRow.hidden = false;
+        promoError(x.s === 409 ? 'That code has been used up or has ended, so it was removed.' : 'That code is not valid any more, so it was removed.');
+      }
       else if (x.s === 400 && /email/i.test(String(x.j.error || ''))) show('That email address does not look right. Please check it and try again.', true);
       else show('Something went wrong opening checkout. Please try again in a moment.', false);
     }, function () {
@@ -166,7 +238,7 @@
           {#each PRO_PLANS as p}
             <button type="button" class="pc-plan" role="radio" data-plan={p.id} aria-checked={p.id === initial.id ? 'true' : 'false'} tabindex={p.id === initial.id ? 0 : -1}>
               <span class="pc-plan-top"><span class="pc-plan-n">{p.label}</span><span class="pc-dot" aria-hidden="true">{@html CHECK}</span></span>
-              <span class="pc-plan-p">{proPrice(p.price)}</span>
+              <span class="pc-plan-price"><span class="pc-plan-p">{proPrice(p.price)}</span><s class="pc-plan-was" hidden></s></span>
               <span class="pc-plan-s">One payment. Doesn’t renew.</span>
             </button>
           {/each}
@@ -177,7 +249,16 @@
       </div>
 
       <form class="pc-sum" id="pcForm" novalidate>
-        <div class="pc-sum-row"><span>Autonomic Pro, <span id="pcName">{initial.label}</span></span><b id="pcPrice">{proPrice(initial.price)}</b></div>
+        <div class="pc-sum-row"><span>Autonomic Pro, <span id="pcName">{initial.label}</span></span><span class="pc-sum-p"><s id="pcWas" class="pc-was" hidden></s><b id="pcPrice">{proPrice(initial.price)}</b></span></div>
+        <div class="pc-promo" id="pcPromo" hidden>
+          <button type="button" class="pc-link" id="pcPromoOpen">Have a promo code?</button>
+          <div class="pc-promo-row" id="pcPromoRow" hidden>
+            <input id="pcPromoIn" type="text" placeholder="Promo code" aria-label="Promo code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" aria-describedby="pcPromoErr" />
+            <button type="button" class="pc-promo-apply" id="pcPromoApply">Apply</button>
+          </div>
+          <p class="pc-promo-ok" id="pcPromoOk" role="status" hidden>{@html CHECK}<span id="pcPromoText"></span><button type="button" class="pc-link" id="pcPromoRemove">Remove</button></p>
+          <p class="pc-err" id="pcPromoErr" role="alert" hidden></p>
+        </div>
         <label for="pcEmail">Where should we send your code?</label>
         <input id="pcEmail" name="email" type="email" placeholder="you@example.com" autocomplete="email" inputmode="email" required aria-describedby="pcEmailHelp pcErr" />
         <p class="pc-help" id="pcEmailHelp">We’ll email your code, and show it here as soon as you’ve paid. Buying it for someone? Use your own email and pass it on.</p>
@@ -242,6 +323,23 @@
   .pc-dot :global(svg) { width: 14px; height: 14px; opacity: 0; }
   .pc-plan[aria-checked='true'] .pc-dot { background: var(--red); border-color: var(--red); }
   .pc-plan[aria-checked='true'] .pc-dot :global(svg) { opacity: 1; }
+  .pc-plan-price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .pc-plan-was, .pc-was { font-size: 18px; font-weight: 700; color: var(--mute); }
+  .pc-plan-was[hidden], .pc-was[hidden] { display: none; }
+  .pc-plan[aria-checked='true'] .pc-plan-was { color: rgba(255,255,255,.6); }
+  .pc-sum-p { display: flex; align-items: baseline; gap: 8px; }
+  .pc-was { font-size: 15px; }
+  .pc-promo { padding: 14px 0 0; }
+  .pc-promo[hidden], .pc-promo-row[hidden], .pc-promo-ok[hidden], .pc-link[hidden] { display: none; }
+  .pc-link { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .pc-promo-row { display: flex; gap: 8px; }
+  .pc-sum .pc-promo-row input { height: 46px; min-width: 0; text-transform: uppercase; letter-spacing: .04em; }
+  .pc-sum .pc-promo-row input::placeholder { text-transform: none; letter-spacing: 0; }
+  .pc-promo-apply { flex: none; height: 46px; padding: 0 18px; border-radius: 14px; border: 1.5px solid var(--ink); background: #fff; color: var(--ink); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+  .pc-promo-apply:disabled { opacity: .6; cursor: progress; }
+  .pc-promo-ok { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14.5px; font-weight: 700; color: var(--ink); }
+  .pc-promo-ok :global(svg) { width: 16px; height: 16px; flex: none; color: var(--red); }
+  .pc-promo-ok .pc-link { margin-left: auto; font-weight: 600; color: var(--mute); }
   .pc-plan-p { font-size: 52px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
   .pc-plan-s { font-size: 13.5px; color: var(--mute); }
   .pc-plan[aria-checked='true'] .pc-plan-s { color: rgba(255,255,255,.72); }

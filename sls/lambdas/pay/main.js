@@ -2,9 +2,10 @@
  * Pro codes bought on autonomic.care/pro through Stripe Checkout. Public
  * routes, no accounts:
  *
- *   POST /pay/checkout  { plan: 'm1'|'m3'|'y1', email }
+ *   POST /pay/checkout  { plan: 'm1'|'m3'|'y1', email, discount? }
  *     -> 200 { ok: true, url }                      the Checkout page to send the buyer to
- *     -> 400 { ok: false, error }                    bad plan / bad email
+ *     -> 400 { ok: false, error }                    bad plan / bad email / bad discount
+ *     -> 409 { ok: false, error: 'discount used' }  the discount code is used up or ended
  *     -> 503 { ok: false, error: 'not configured' }  no Stripe keys in SSM yet
  *
  *   GET /pay/code?session_id=cs_...
@@ -13,6 +14,13 @@
  *     -> 404 { ok: false }                  no such session, or not one of ours
  *     A paid session the webhook has not reached yet is FULFILLED here, so the
  *     success page never waits on Stripe's delivery.
+ *
+ *   GET /pay/discount?code=SPRING20
+ *     -> 200 { ok: true, code, percentOff }   the page shows the reduced prices
+ *     -> 404 { ok: false }                    no such discount code
+ *     -> 409 { ok: false, used: true }        used up, or past its end date
+ *     A check only: nothing is spent. Checkout checks again and prices the
+ *     session itself, and a use is counted when it is paid (./discounts.js).
  *
  *   POST /pay/webhook   Stripe's events, signature checked over the EXACT raw
  *     body. checkout.session.completed (when paid) and
@@ -31,6 +39,7 @@ const {
 const { fulfil, readFulfilled, sessionVerdict } = require('./fulfil');
 const { makeSecretLoader, ssmFetcher } = require('./secrets');
 const { sendCodeEmail } = require('./email');
+const { readDiscount } = require('./discounts');
 
 const FULFIL_EVENTS = new Set(['checkout.session.completed', 'checkout.session.async_payment_succeeded']);
 
@@ -71,9 +80,16 @@ const createHandler = (deps) => {
     if (req.error) return response(400, { ok: false, error: req.error }, origin);
     const secrets = await deps.loadSecrets();
     if (!secrets) return response(503, { ok: false, error: 'not configured' }, origin);
+    let discount = null;
+    if (req.discount) {
+      const d = await readDiscount(deps.ddb, deps.table, req.discount, now());
+      if (d.status === 'used') return response(409, { ok: false, error: 'discount used' }, origin);
+      if (d.status !== 'ok') return response(400, { ok: false, error: 'bad discount' }, origin);
+      discount = d;
+    }
     const stripe = deps.stripeFor(secrets.secretKey);
     const session = await stripe.checkout.sessions.create(
-      checkoutParams(req.plan, req.email, origin || DEFAULT_ORIGIN),
+      checkoutParams(req.plan, req.email, origin || DEFAULT_ORIGIN, discount),
     );
     return response(200, { ok: true, url: session.url }, origin);
   };
@@ -99,6 +115,13 @@ const createHandler = (deps) => {
     return response(200, {
       ok: true, code: res.code, plan: res.plan, days: res.days, email: res.email, amountCents: res.amountCents,
     }, origin);
+  };
+
+  const discountCheck = async (event, origin) => {
+    const d = await readDiscount(deps.ddb, deps.table, event?.queryStringParameters?.code, now());
+    if (d.status === 'ok') return response(200, { ok: true, code: d.code, percentOff: d.percentOff }, origin);
+    if (d.status === 'used') return response(409, { ok: false, used: true }, origin);
+    return response(404, { ok: false }, origin);
   };
 
   const webhook = async (event) => {
@@ -141,6 +164,7 @@ const createHandler = (deps) => {
       }
       if (path === '/pay/checkout' && method === 'POST') return await checkout(event, origin);
       if (path === '/pay/code' && method === 'GET') return await code(event, origin);
+      if (path === '/pay/discount' && method === 'GET') return await discountCheck(event, origin);
       if (path === '/pay/webhook' && method === 'POST') return await webhook(event);
       return response(404, { ok: false }, origin);
     } catch (err) {

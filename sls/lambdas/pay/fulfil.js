@@ -13,6 +13,9 @@
  *      finished by the next one. On the rare collision with an unrelated code
  *      ("taken") a new code is swapped into the session row, conditionally.
  *      Then the session row is marked `ready`, the fast path for the poll.
+ *   DISCOUNT. A session that carried a discount code (./discounts.js) counts
+ *      one use of it, ONCE: only the run that won the claim in step 1 counts,
+ *      best effort, since the buyer has paid whether or not the count lands.
  *   3. EMAIL. Claimed with one conditional write (`emailClaimedAt`) so it is
  *      sent at most once, then stamped `emailedAt`. A failed send is logged and
  *      not retried: the success page already shows the code, and the owner can
@@ -20,7 +23,8 @@
  */
 const { GetCommand, PutCommand, UpdateCommand } = require('@aws-sdk/lib-dynamodb');
 const { createPaidCode, generateCode } = require('../ping/codes');
-const { planOf, PRODUCT_TAG, CURRENCY } = require('./plans');
+const { planOf, PRODUCT_TAG, CURRENCY, normDiscount } = require('./plans');
+const { countDiscountUse } = require('./discounts');
 
 const SESSION_PK = 'PAYSESSION';
 
@@ -60,7 +64,11 @@ const fulfil = async (deps, session, nowMs = Date.now()) => {
   const key = { PK: SESSION_PK, SK: session.id };
   const nowIso = new Date(nowMs).toISOString();
 
+  const discount = normDiscount(session.metadata?.discount);
+  const percentOff = Number(session.metadata?.percentOff) || 0;
+
   // 1. Claim.
+  let won = false;
   let row = {
     ...key,
     entityType: 'PAYSESSION',
@@ -71,9 +79,11 @@ const fulfil = async (deps, session, nowMs = Date.now()) => {
     amountCents: Number(session.amount_total) || p.amountCents,
     currency: session.currency || CURRENCY,
     createdAt: nowIso,
+    ...(discount ? { discount, percentOff } : {}),
   };
   try {
     await ddb.send(new PutCommand({ TableName: table, Item: row, ConditionExpression: 'attribute_not_exists(PK)' }));
+    won = true;
   } catch (err) {
     if (!isCondFail(err)) throw err;
     const got = await ddb.send(new GetCommand({ TableName: table, Key: key }));
@@ -94,6 +104,8 @@ const fulfil = async (deps, session, nowMs = Date.now()) => {
         amountCents: row.amountCents,
         currency: row.currency,
         stripeSession: session.id,
+        discount: row.discount,
+        percentOff: row.percentOff,
       }, nowMs);
       if (made.status !== 'taken') break;
       // Another code already holds this string. Swap in a new one, only if
@@ -124,6 +136,14 @@ const fulfil = async (deps, session, nowMs = Date.now()) => {
       ExpressionAttributeValues: { ':t': true },
     }));
     row = { ...row, ready: true };
+  }
+
+  if (won && discount) {
+    try {
+      await countDiscountUse(ddb, table, discount, nowMs);
+    } catch (err) {
+      log.error?.(`pay: counting discount for ${session.id} failed:`, err?.name || err?.message || err);
+    }
   }
 
   // 3. The email, once.

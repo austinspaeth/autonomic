@@ -11019,8 +11019,9 @@
   var codes = { data: null, status: 'idle', error: '' };
   var CD_FOREVER = 999;
 
-  function codeLength(days, kind) {
+  function codeLength(days, kind, pct) {
     if (kind === 'promo') return '$24.99/year';
+    if (kind === 'discount') return (pct || 0) + '% off at /pro';
     return days >= CD_FOREVER ? 'Forever' : days + (days === 1 ? ' day' : ' days');
   }
 
@@ -11097,11 +11098,12 @@
     var rows = d.rows || [];
     var used = rows.filter(function (r) { return r.used; }).length;
     var promo = rows.filter(function (r) { return r.kind === 'promo'; }).length;
+    var disc = rows.filter(function (r) { return r.kind === 'discount'; });
     var paid = paidSummary(rows);
-    var forever = rows.filter(function (r) { return r.kind !== 'promo' && r.kind !== 'paid' && r.days >= CD_FOREVER; }).length;
+    var forever = rows.filter(function (r) { return r.kind !== 'promo' && r.kind !== 'paid' && r.kind !== 'discount' && r.days >= CD_FOREVER; }).length;
     tiles.innerHTML = [
-      tile({ label: 'Codes', value: fmtInt(rows.length), meta: forever + ' forever · ' + (rows.length - forever - promo - paid.sold) + ' timed · ' + promo + ' $24.99/yr' +
-        (paid.sold ? ' · ' + paid.sold + ' paid' : '') }),
+      tile({ label: 'Codes', value: fmtInt(rows.length), meta: forever + ' forever · ' + (rows.length - forever - promo - paid.sold - disc.length) + ' timed · ' + promo + ' $24.99/yr' +
+        (paid.sold ? ' · ' + paid.sold + ' paid' : '') + (disc.length ? ' · ' + disc.length + ' discount' : '') }),
       tile({ label: 'Used', value: fmtInt(used), meta: 'redeemed, cannot be entered again' }),
       tile({ label: 'Unused', value: fmtInt(rows.length - used), meta: 'still waiting to be entered' })
     ].concat(paid.sold ? [
@@ -11115,11 +11117,24 @@
     host.innerHTML = '<table><thead><tr><th>Code</th><th>Gives</th><th>For</th><th>Status</th>' +
       '<th>Redeemed</th><th>Created</th><th></th></tr></thead><tbody>' +
       rows.map(function (r) {
+        if (r.kind === 'discount') {
+          var uses = (Number(r.uses) || 0) + (r.maxUses ? ' of ' + r.maxUses : '') + ' used';
+          var dpill = r.status === 'ok' ? 'pill green' : 'pill';
+          return '<tr><td><code>' + esc(r.code) + '</code> <span class="pill">Website</span></td>' +
+            '<td>' + esc(codeLength(0, 'discount', r.percentOff)) + '</td>' +
+            '<td>' + (r.note ? esc(r.note) : '<span class="na">–</span>') + '</td>' +
+            '<td><span class="' + dpill + '">' + esc(r.status === 'ok' ? 'active' : r.status) + '</span> <span class="note">' + esc(uses) + '</span></td>' +
+            '<td>' + (r.redeemedAt ? esc('Last ' + relTime(Date.parse(r.redeemedAt))) : '<span class="na">–</span>') +
+              (r.endsAt ? ' <span class="note">' + esc('ends ' + cdDate(r.endsAt)) + '</span>' : '') + '</td>' +
+            '<td>' + esc(r.createdAt ? relTime(Date.parse(r.createdAt)) : '–') + '</td>' +
+            '<td><button class="btn sm" data-copy-code="' + esc(r.code) + '">Copy</button></td></tr>';
+        }
         if (r.kind === 'paid') {
           var p = paidCode(r);
           var pill = p.status === 'active' ? 'pill green' : 'pill';
           return '<tr><td><code>' + esc(r.code) + '</code> <span class="pill">Stripe</span></td>' +
-            '<td>' + esc(p.plan) + (p.amount ? ' · ' + esc(p.amount) : '') + '</td>' +
+            '<td>' + esc(p.plan) + (p.amount ? ' · ' + esc(p.amount) : '') +
+              (r.discount ? ' <span class="note">' + esc(r.discount + ' ' + (r.percentOff || 0) + '% off') + '</span>' : '') + '</td>' +
             '<td>' + (p.email ? esc(p.email) : '<span class="na">–</span>') + '</td>' +
             '<td><span class="' + pill + '">' + esc(p.status) + '</span> <span class="note">' + esc(p.uses) + ' uses</span></td>' +
             '<td>' + (p.first
@@ -11145,20 +11160,31 @@
   function codeCreate() {
     var status = document.getElementById('cdStatus');
     var btn = document.getElementById('cdCreate');
-    var kind = document.getElementById('cdKind').value === 'promo' ? 'promo' : 'days';
+    var kv = document.getElementById('cdKind').value;
+    var kind = kv === 'promo' || kv === 'discount' ? kv : 'days';
     var days = Math.round(Number(document.getElementById('cdDays').value));
     if (kind === 'days' && !(days >= 1 && days <= CD_FOREVER)) {
       status.textContent = 'Days must be a whole number from 1 to ' + CD_FOREVER + '.';
       return;
     }
-    btn.disabled = true;
-    status.textContent = 'Creating…';
-    window.Api.call('CODE_CREATE', {
+    var payload = {
       kind: kind,
-      days: kind === 'promo' ? 0 : days,
+      days: kind === 'days' ? days : 0,
       code: document.getElementById('cdCode').value,
       note: document.getElementById('cdNote').value
-    }).then(function (res) {
+    };
+    if (kind === 'discount') {
+      payload.percentOff = Math.round(Number(document.getElementById('cdPercent').value));
+      if (!(payload.percentOff >= 1 && payload.percentOff <= 90)) {
+        status.textContent = 'Percent off must be a whole number from 1 to 90.';
+        return;
+      }
+      payload.maxUses = document.getElementById('cdMaxUses').value;
+      payload.validDays = document.getElementById('cdValidDays').value;
+    }
+    btn.disabled = true;
+    status.textContent = 'Creating…';
+    window.Api.call('CODE_CREATE', payload).then(function (res) {
       if (!res || !res.ok) {
         status.textContent = (res && res.error) || 'Could not create the code.';
         return;
@@ -11167,7 +11193,7 @@
       if (codes.data) codes.data.rows = [made].concat(codes.data.rows || []);
       document.getElementById('cdCode').value = '';
       document.getElementById('cdNote').value = '';
-      status.textContent = 'Created ' + made.code + ' · ' + codeLength(made.days, made.kind).toLowerCase();
+      status.textContent = 'Created ' + made.code + ' · ' + codeLength(made.days, made.kind, made.percentOff).toLowerCase();
       copyText(made.code).then(function () {
         status.textContent += ' · copied to the clipboard';
       }).catch(function () { /* the code is on screen either way */ });
@@ -11998,9 +12024,10 @@
     var cdKind = document.getElementById('cdKind');
     if (cdKind) cdKind.addEventListener('change', function () {
       // A price code is worth no days, so the length controls do nothing.
-      var promo = cdKind.value === 'promo';
+      var promo = cdKind.value !== 'days';
       document.getElementById('cdDays').disabled = promo;
       document.querySelectorAll('#cdPresets button').forEach(function (b) { b.disabled = promo; });
+      document.querySelectorAll('.cd-discount').forEach(function (f) { f.hidden = cdKind.value !== 'discount'; });
     });
     var cdPresets = document.getElementById('cdPresets');
     if (cdPresets) cdPresets.addEventListener('click', function (ev) {
