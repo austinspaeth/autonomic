@@ -208,3 +208,80 @@ describe('protocol history', () => {
     expect(info.today?.criteria.map((c) => c.key)).toContain('salt');
   });
 });
+
+/* ── Randomized: no edit sequence ever fails a past day ─────────────────────
+ * Simulates months of protocol edits (tightening, loosening, swapping, several
+ * on one day, and "rogue" edits that bypass the history as an older build
+ * after a rollback would) and checks every past day after every day:
+ *  (1) never stricter than the old behaviour (judged by the current protocol);
+ *  (2) a past day that was clean stays clean after later edits (except across
+ *      a day with a rogue edit, which no build can see to record). */
+describe('protocol history: randomized', () => {
+  let seed = 1;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
+  const randProto = (): Protocol => ({
+    triggers: { enabled: rnd() < 0.4, types: pick([[], ['caffeine'], ['alcohol'], ['caffeine', 'alcohol']]) },
+    hrv: { enabled: rnd() < 0.15 },
+    water: { enabled: rnd() < 0.7, liters: pick([1, 1.5, 2, 3]) },
+    salt: { enabled: rnd() < 0.5, mg: pick([1500, 2300, 4000]) },
+    meds: { enabled: false, types: [] },
+    activities: { enabled: false, types: [] },
+    sleep: { enabled: false, hours: 7 },
+  });
+  const randDay = (): DayRecord => day({
+    water: pick([0, 1, 1.5, 2, 2.5, 3]),
+    salt: pick([0, 0, 2000, 3000, 5000]),
+    triggers: rnd() < 0.3 ? { [pick(['caffeine', 'alcohol'])]: 1 } : {},
+  });
+
+  it('holds over 80 random histories', () => {
+    const START = '2026-01-01';
+    let checked = 0; let rescued = 0;
+    for (let run = 0; run < 80; run++) {
+      seed = run + 7;
+      const days: DaysMap = {};
+      for (let i = -15; i < 60; i++) if (rnd() < 0.9) days[addDays(START, i)] = randDay();
+      // Migration on START: history seeded from that day with the protocol then.
+      const settings: { protocol?: Protocol; protocolHistory?: AppState['settings']['protocolHistory'] } = { protocol: randProto() };
+      settings.protocolHistory = [{ from: START, protocol: resolveProtocol(settings.protocol) }];
+      let prevClean: Record<string, boolean> = {};
+      for (let t = 0; t < 60; t++) {
+        const dk = addDays(START, t);
+        let rogue = false;
+        const edits = rnd() < 0.35 ? 1 + Math.floor(rnd() * 3) : 0;
+        for (let e = 0; e < edits; e++) {
+          if (rnd() < 0.15) { settings.protocol = randProto(); rogue = true; }
+          else applyProtocolChange(settings, randProto(), dk);
+        }
+        const src = protocolSource(settings);
+        const cur = resolveProtocol(settings.protocol);
+        const now: Record<string, boolean> = {};
+        for (let i = -15; i < t; i++) {
+          const d = addDays(START, i);
+          const c = dayCleanliness(days, d, src, undefined, dk);
+          if (!c) continue;
+          now[d] = c.clean;
+          checked++;
+          const old = dayCleanliness(days, d, cur)!.clean;
+          if (old) expect(c.clean).toBe(true);           // (1)
+          if (!old && c.clean) rescued++;
+          if (!rogue && prevClean[d]) expect(c.clean).toBe(true); // (2)
+        }
+        prevClean = now;
+      }
+    }
+    expect(checked).toBeGreaterThan(20000);
+    expect(rescued).toBeGreaterThan(0);
+  });
+
+  it('a rollback edit is kept once this build edits again', () => {
+    const days: DaysMap = { [ago(5)]: day({ water: 1 }) };
+    const strict = { ...P0, water: { enabled: true, liters: 3 } };
+    const s = { protocol: strict, protocolHistory: [{ from: ago(30), protocol: strict }] };
+    s.protocol = P0; // an older build loosened the water goal to 1 L
+    expect(dayCleanliness(days, ago(5), protocolSource(s))!.clean).toBe(true);
+    applyProtocolChange(s, strict); // this build tightens again
+    expect(dayCleanliness(days, ago(5), protocolSource(s))!.clean).toBe(true);
+  });
+});

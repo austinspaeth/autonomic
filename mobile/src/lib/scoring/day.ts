@@ -626,6 +626,8 @@ export const DEFAULT_PROTOCOL: Protocol = {
 /** Fill a (possibly partial/absent) stored protocol with defaults. */
 export function resolveProtocol(p?: Partial<Protocol> | null): Protocol {
   if (!p) return DEFAULT_PROTOCOL;
+  // A timeline reaching here through an untyped context means its current one.
+  if (isProtocolTimeline(p)) return resolveProtocol(p.current);
   return {
     triggers: { ...DEFAULT_PROTOCOL.triggers, ...p.triggers },
     hrv: { ...DEFAULT_PROTOCOL.hrv, ...p.hrv },
@@ -739,10 +741,16 @@ export function protocolOn(src: ProtocolSource, dk: string, today: string = toda
 export function recordProtocolChange(
   history: ProtocolChange[] | undefined, prev: Protocol, next: Protocol, dk: string,
 ): ProtocolChange[] {
-  const list = history && history.length ? [...history] : [{ from: dk, protocol: prev }];
+  const had = !!(history && history.length);
+  const list = had ? [...history!] : [{ from: dk, protocol: prev }];
+  // The current protocol was changed somewhere history did not see (an older
+  // build after a rollback, an imported journal). Record it before replacing
+  // it, or the past days it judged clean would lose it as a candidate.
+  const stray = !sameProtocol(resolveProtocol(list[list.length - 1].protocol), prev);
+  if (stray) list.push({ from: dk, protocol: prev });
   const last = list[list.length - 1];
-  if (sameProtocol(resolveProtocol(last.protocol), next)) return history && history.length ? history : list;
-  if (last.from === dk && list.length > 1) list[list.length - 1] = { from: dk, protocol: next };
+  if (sameProtocol(resolveProtocol(last.protocol), next)) return had && !stray ? history! : list;
+  if (!stray && last.from === dk && list.length > 1) list[list.length - 1] = { from: dk, protocol: next };
   else list.push({ from: dk, protocol: next });
   return list;
 }
