@@ -24,7 +24,7 @@ import { MMKV } from 'react-native-mmkv';
 import Constants from 'expo-constants';
 import * as StoreReview from 'expo-store-review';
 import { todayKey } from '../dates';
-import { resolveProtocol } from '../scoring/day';
+import { protocolSource } from '../scoring/day';
 import { getState } from '../../store/store';
 import { pingReviewAsked } from '../../store/ping';
 import { getInstalledAtMs, getTier } from '../../store/tier';
@@ -94,7 +94,7 @@ export function reviewVerdict(): ReviewVerdict {
     days: s.days,
     dk,
     ctx: profileCtx(s.profile),
-    protocol: resolveProtocol(s.settings.protocol),
+    protocol: protocolSource(s.settings),
     custom: s.customTypes,
     memory: reviewMemory(),
     appVersion: appVersion(),

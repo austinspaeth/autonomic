@@ -21,7 +21,7 @@ import { buildCategories, cycleSymptomsCard, type AnalysisCard, type BpPeriod, t
 import { SCORE_COLORS, profileCtx } from '../../src/lib/scoring';
 import type { Profile } from '../../src/lib/types';
 import { hexA } from '../../src/lib/color';
-import { resolveProtocol, type DaysMap } from '../../src/lib/scoring/day';
+import { protocolSource, type DaysMap } from '../../src/lib/scoring/day';
 import { acBuckets, catFromBands, type BucketView, type CustomRange, type Mode } from '../../src/lib/analysis/buckets';
 import { HrvFilterLinks, HrvProgress, HrvProgressSkeleton, type Filt } from '../../src/features/HrvProgress';
 import { SectionSkeleton } from '../../src/features/ProgressSkeleton';
@@ -484,11 +484,11 @@ export default function AnalysisScreen() {
   // shortening a window the veil already hides. The cache is dropped wholesale
   // whenever any build input changes.
   const buildArgs = useMemo(
-    () => ({ days, ...profileCtx(profile), protocol: resolveProtocol(state.settings.protocol), customTypes: state.customTypes, hrCurve }),
+    () => ({ days, ...profileCtx(profile), protocol: protocolSource(state.settings), customTypes: state.customTypes, hrCurve }),
     // `units` is not read by the build's arguments: the cards format through
     // lib/units, so a new identity here is what drops the cached documents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [days, profile, state.settings.protocol, state.customTypes, units],
+    [days, profile, state.settings.protocol, state.settings.protocolHistory, state.customTypes, units],
   );
   // What the document is *actually* built from. Frozen while the tab is
   // unfocused: a journal edit made elsewhere doesn't rebuild this pre-mounted

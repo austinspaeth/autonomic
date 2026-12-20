@@ -34,7 +34,7 @@
 import { addDays, dateFromKey } from '../dates';
 import { profileCtx, type ScoreContext } from '../scoring';
 import { detectDownturn } from '../scoring/downturn';
-import { resolveProtocol } from '../scoring/day';
+import { protocolSource } from '../scoring/day';
 import { INSIGHT_OUTCOMES, OUTCOME_FAMILY, keyRange } from '../trends';
 import type { AppState } from '../types';
 import { WELCOME_CHANGE, findBiggestChange, type BiggestChange } from './change';
@@ -248,7 +248,7 @@ export function buildInsights(state: AppState, dk: string, opts: {
   const started = Date.now();
   const ctx: ScoreContext = opts.ctx || {
     ...profileCtx(state.profile),
-    protocol: resolveProtocol(state.settings.protocol),
+    protocol: protocolSource(state.settings),
     customTypes: state.customTypes,
   };
 

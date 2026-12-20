@@ -32,9 +32,9 @@
  * memory and performs the ask.
  */
 import { addDays, todayKey } from '../dates';
-import type { CustomTypes, Protocol } from '../types';
+import type { CustomTypes } from '../types';
 import type { ScoreContext } from '../scoring';
-import { DEFAULT_PROTOCOL, type DaysMap } from '../scoring/day';
+import { DEFAULT_PROTOCOL, type DaysMap, type ProtocolSource } from '../scoring/day';
 import { detectDownturn } from '../scoring/downturn';
 import { detectStrain } from '../scoring/strain';
 import { detectUpturn, MIN_TODAY, type Upturn } from '../scoring/upturn';
@@ -68,7 +68,7 @@ export interface ReviewInput {
   /** Day being evaluated (today, in practice). */
   dk?: string;
   ctx?: ScoreContext;
-  protocol?: Protocol;
+  protocol?: ProtocolSource;
   custom?: CustomTypes;
   memory: ReviewMemory;
   appVersion: string;

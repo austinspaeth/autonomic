@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon';
 import { SheetControls, SheetFooter } from '../components/Sheet';
 import { Button, Stepper } from '../components/ui';
 import { radius, usePalette } from '../theme';
-import { resolveProtocol } from '../lib/scoring/day';
+import { applyProtocolChange, resolveProtocol } from '../lib/scoring/day';
 import { typesFor } from '../lib/typeCatalog';
 import { todayKey } from '../lib/dates';
 import { mutate, useAppState } from '../store/store';
@@ -68,7 +68,9 @@ export function ProtocolEditor({ controls }: { controls: SheetControls }) {
 
   const onSave = () => {
     mutate((s) => {
-      s.settings.protocol = proto;
+      // Recorded with its date: a stricter protocol applies from today on and
+      // never re-judges an earlier day (protocolForDay).
+      applyProtocolChange(s.settings, proto);
       if (!s.settings.protocolSetOn) s.settings.protocolSetOn = todayKey();
     });
     pingFeature('protocol');

@@ -49,7 +49,7 @@ import { hasAccessGrant, useAccessGrant, useTier } from '../store/tier';
 import { saleSku, yearlySku, subscribe, useIap, useBillingUnavailable, useCanRaiseOffer, useConfirmedPrices } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
-import { resolveProtocol } from '../lib/scoring/day';
+import { protocolSource } from '../lib/scoring/day';
 import { detectDownturn } from '../lib/scoring/downturn';
 import { detectStrain } from '../lib/scoring/strain';
 import { discountPct, founderVerdict } from '../lib/upsell/founder';
@@ -158,7 +158,7 @@ export function FounderOfferCard() {
       const ctx = profileCtx(state.profile);
       // Either detector behind the Journal's warning card defers this offer.
       // It only lives for one day, so a bad day must not spend it.
-      const downturn = !!detectDownturn(state.days, dk, ctx, resolveProtocol(state.settings.protocol), state.customTypes)
+      const downturn = !!detectDownturn(state.days, dk, ctx, protocolSource(state.settings), state.customTypes)
         || !!detectStrain(state.days, dk, ctx);
       if (downturn) v = ask(true);
     }

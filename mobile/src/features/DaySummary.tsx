@@ -31,7 +31,7 @@ import { fonts, radius, type as T, usePalette } from '../theme';
 import { SCORE_COLORS, GRADE_LABEL, GRADE_PTS, catFromBands, profileCtx } from '../lib/scoring';
 import {
   OUTLOOK_GUIDE, SCORE_TOTAL_WEIGHT, SCORE_WEIGHTS, TOMORROW, TRAINING_ONLY, TRAINING_LIFT_MAX, SCORE_TIPS, blueZone, protocolCriteria,
-  readingPeriod, resolveProtocol, scoreCat, scoreSet, sleepGrade, sleepHours, stagesForWindow, streakInfo, streakTier,
+  readingPeriod, protocolSource, resolveProtocol, scoreCat, scoreSet, sleepGrade, sleepHours, stagesForWindow, streakInfo, streakTier,
   type ScoreComp, type ScoreSetResult,
 } from '../lib/scoring/day';
 import { detectDownturn, type Downturn } from '../lib/scoring/downturn';
@@ -265,8 +265,8 @@ export function DaySummary({ dk }: { dk: string }) {
   // Trailing-week trend check. Lives out here rather than inside the hero: the
   // warning is its own card below the Outlook, sized like Milestones/Protocol.
   const downturn = useMemo(
-    () => detectDownturn(state.days, dk, ctx, resolveProtocol(state.settings.protocol), state.customTypes),
-    [state.days, dk, ctx, state.settings.protocol, state.customTypes],
+    () => detectDownturn(state.days, dk, ctx, protocolSource({ protocol: state.settings.protocol, protocolHistory: state.settings.protocolHistory }), state.customTypes),
+    [state.days, dk, ctx, state.settings.protocol, state.settings.protocolHistory, state.customTypes],
   );
 
   // The second way the same card fires: the score has NOT broken, but the
@@ -973,7 +973,7 @@ function InvestigateButton({ label, title, build }: {
   const press = () => {
     if (tier === 'free') { openPaywall(); return; }
     const s = getState();
-    const ctx = { ...profileCtx(s.profile), protocol: resolveProtocol(s.settings.protocol) };
+    const ctx = { ...profileCtx(s.profile), protocol: protocolSource(s.settings) };
     const { prompt, rangeText } = build(s, ctx);
     openSheet((c) => <PromptSheet title={title} rangeText={rangeText} prompt={prompt} controls={c} />);
   };
@@ -1103,8 +1103,8 @@ function StreakCard({ dk }: { dk: string }) {
   // streakInfo walks the whole day history; don't redo it for the accordion
   // toggle re-renders below.
   const si = useMemo(
-    () => streakInfo(state.days, dk, resolveProtocol(state.settings.protocol), state.customTypes),
-    [state.days, dk, state.settings.protocol, state.customTypes],
+    () => streakInfo(state.days, dk, protocolSource({ protocol: state.settings.protocol, protocolHistory: state.settings.protocolHistory }), state.customTypes),
+    [state.days, dk, state.settings.protocol, state.settings.protocolHistory, state.customTypes],
   );
   const tier = streakTier(si.current);
   const icon = si.current >= 14 ? 'moon' : si.current >= 7 ? 'rocket' : si.current >= 3 ? 'flame' : 'sparkles';

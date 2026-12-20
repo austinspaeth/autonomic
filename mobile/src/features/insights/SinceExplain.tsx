@@ -26,7 +26,7 @@ import { useSheets } from '../../components/Sheet';
 import { fmtMonthDay, todayKey } from '../../lib/dates';
 import { fonts, radius, usePalette } from '../../theme';
 import { getState } from '../../store/store';
-import { resolveProtocol } from '../../lib/scoring/day';
+import { protocolSource } from '../../lib/scoring/day';
 import { insightsAnchor, setInsightsAnchor } from '../../lib/insights/anchorMemory';
 import { changeSinceStart } from '../../lib/insights/watch';
 import type { SinceStart } from '../../lib/insights';
@@ -50,7 +50,7 @@ function computeSince(anchor: string | null): SinceStart | null {
   const state = getState();
   const ctx = {
     ...profileCtx(state.profile),
-    protocol: resolveProtocol(state.settings.protocol),
+    protocol: protocolSource(state.settings),
     customTypes: state.customTypes,
   };
   return changeSinceStart(state.days, todayKey(), ctx, anchor);

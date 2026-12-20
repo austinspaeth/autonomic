@@ -23,7 +23,7 @@ import {
 } from './scoring';
 import {
   scoreCat, scoreSet, sleepHours, sleepGrade,
-  protocolCriteria, resolveProtocol, type DaysMap,
+  protocolCriteria, protocolSource, resolveProtocol, type DaysMap,
 } from './scoring/day';
 import { detectDownturn } from './scoring/downturn';
 import { detectStrain } from './scoring/strain';
@@ -416,7 +416,7 @@ function buildPacing(state: AppState, days: DaysMap, dk: string, ctx: ScoreConte
   if (!hasOwnData(days) && !days[dk]?.load?.readAt) return { frames: [awaitingFrame(now)] };
 
   const isToday = dk === keyOf(now);
-  const downturn = detectDownturn(days, dk, ctx, resolveProtocol(state.settings?.protocol), state.customTypes);
+  const downturn = detectDownturn(days, dk, ctx, protocolSource(state.settings), state.customTypes);
   const strain = downturn ? null : detectStrain(days, dk, ctx);
   const nows = isToday ? frameTimes(now) : [new Date(`${dk}T23:59:00`)];
   const views = buildBudgetAt(state, dk, ctx, {

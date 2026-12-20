@@ -9,11 +9,11 @@
  */
 import { addDays, dateFromKey, todayKey } from '../dates';
 import { TRIGGER_TYPES } from '../registry';
-import type { CustomTypes, Protocol } from '../types';
+import type { CustomTypes } from '../types';
 import type { ScoreContext } from './index';
 import {
   DEFAULT_PROTOCOL, activityGrade, dayCleanliness, sleepHours, sleepInterruption,
-  type DaysMap,
+  type DaysMap, type ProtocolSource,
 } from './day';
 import { keyRange, metricSeries } from '../trends/series';
 import { gutDay } from '../digestion';
@@ -66,7 +66,7 @@ export function detectDownturn(
   days: DaysMap,
   dk: string,
   ctx: ScoreContext = {},
-  protocol: Protocol = DEFAULT_PROTOCOL,
+  protocol: ProtocolSource = DEFAULT_PROTOCOL,
   custom?: CustomTypes,
 ): Downturn | null {
   // Scored-day extraction comes from the shared trend engine (../trends), so

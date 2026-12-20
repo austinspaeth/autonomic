@@ -44,7 +44,7 @@ import { hasAccessGrant, useAccessGrant, useTier } from '../store/tier';
 import { saleSku, yearlySku, subscribe, useIap, useBillingUnavailable, useCanRaiseOffer, useConfirmedPrices } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
-import { resolveProtocol } from '../lib/scoring/day';
+import { protocolSource } from '../lib/scoring/day';
 import { detectDownturn } from '../lib/scoring/downturn';
 import { detectStrain } from '../lib/scoring/strain';
 import { profileCtx } from '../lib/scoring';
@@ -125,7 +125,7 @@ export function HolidayOfferCard() {
       const ctx = profileCtx(state.profile);
       // Either detector behind the Journal's warning card defers this card into
       // a later hour. Four days is long enough that nothing is lost by waiting.
-      const bad = !!detectDownturn(state.days, dk, ctx, resolveProtocol(state.settings.protocol), state.customTypes)
+      const bad = !!detectDownturn(state.days, dk, ctx, protocolSource(state.settings), state.customTypes)
         || !!detectStrain(state.days, dk, ctx);
       if (bad) v = ask(true);
     }

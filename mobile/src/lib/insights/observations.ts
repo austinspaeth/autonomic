@@ -22,7 +22,7 @@
 import { isEvening, isMorning } from '../analysis/buckets';
 import { dateFromKey, fmtMonthDay } from '../dates';
 import { trustedReadings } from '../hrvQuality';
-import { resolveProtocol, streakInfo } from '../scoring/day';
+import { protocolSource, streakInfo } from '../scoring/day';
 import { READING_TYPES } from '../registry';
 import type { AppState, Entry } from '../types';
 import type { DayMatrix } from './matrix';
@@ -307,7 +307,7 @@ const symptomPair: ObservationProbe = (input) => {
 
 /** A clean-day streak worth knowing about. */
 const streak: ObservationProbe = (input) => {
-  const info = streakInfo(input.matrix.days, input.dk, resolveProtocol(input.state.settings.protocol), input.state.customTypes);
+  const info = streakInfo(input.matrix.days, input.dk, protocolSource(input.state.settings), input.state.customTypes);
   if (!info || info.current < 4) return null;
   return {
     id: 'streak',

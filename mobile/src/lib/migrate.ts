@@ -16,6 +16,7 @@ import { validExertionBpm } from './exertion';
 import { addDays, todayKey, uid } from './dates';
 import { MED_TYPES } from './registry';
 import { isPlausibleHpa, type PressureMap } from './pressure';
+import { resolveProtocol } from './scoring/day';
 import type {
   AppState,
   BodyTempMap,
@@ -33,6 +34,7 @@ import type {
   Meal,
   Movement,
   Protocol,
+  ProtocolChange,
   SleepRecord,
   ThemeSetting,
   TriggerLog,
@@ -560,6 +562,20 @@ export function migrate(s: unknown): AppState {
   // Day the protocol was first saved (feeds the "Getting started" milestone).
   // Keep only a valid day key; journals that saved a protocol before this stamp
   // existed backfill from their last-updated date so the milestone stays done.
+  // Protocol history (optional, append-only). Keep only well-formed entries in
+  // their recorded order; a journal with none (every journal from before it
+  // existed) is seeded with ONE entry, today's protocol from today, so days
+  // before today are judged as before-history (protocolForDay: no salt rule).
+  const rawHistory = (rawSettings as Record<string, unknown>).protocolHistory;
+  const history = Array.isArray(rawHistory)
+    ? rawHistory.flatMap((h): ProtocolChange[] => {
+      if (!isPlainObject(h) || typeof h.from !== 'string' || !DATE_KEY_RE.test(h.from)) return [];
+      const pr = cleanProtocol(h.protocol);
+      return pr ? [{ from: h.from, protocol: pr }] : [];
+    })
+    : [];
+  settings.protocolHistory = history.length ? history : [{ from: todayKey(), protocol: resolveProtocol(settings.protocol) }];
+
   if (settings.protocolSetOn !== undefined && (typeof settings.protocolSetOn !== 'string' || !DATE_KEY_RE.test(settings.protocolSetOn))) delete settings.protocolSetOn;
   if (settings.protocol && !settings.protocolSetOn) {
     const lu = typeof meta.lastUpdated === 'string' ? meta.lastUpdated.slice(0, 10) : '';

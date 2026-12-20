@@ -38,7 +38,7 @@ import { getInstalledAtMs, useTier } from '../store/tier';
 import { saleSku, monthlySku, yearlySku, subscribe, useIap, useBillingUnavailable, useCanRaiseOffer, useConfirmedPrices } from '../store/iap';
 import { StoreBlockedNotice } from './Paywall';
 import { todayKey } from '../lib/dates';
-import { resolveProtocol } from '../lib/scoring/day';
+import { protocolSource } from '../lib/scoring/day';
 import { detectDownturn } from '../lib/scoring/downturn';
 import { detectStrain } from '../lib/scoring/strain';
 import { dueMilestone, liveOffer } from '../lib/upsell/annual';
@@ -125,7 +125,7 @@ export function AnnualOfferCard() {
     // milestone is not spent, so it lands on a calmer open instead.
     if (state.settings.crashAlert?.lastFired === todayKey()) return;
     if (detectDownturn(state.days, todayKey(), profileCtx(state.profile),
-      resolveProtocol(state.settings.protocol), state.customTypes)) return;
+      protocolSource(state.settings), state.customTypes)) return;
     // Same for the warning card's other detector: a caution on the Journal and
     // an ask for money under it is exactly the pairing to avoid.
     if (detectStrain(state.days, todayKey(), profileCtx(state.profile))) return;

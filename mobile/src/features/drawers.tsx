@@ -11,7 +11,7 @@ import { Button, DaySaveButton, HelpDot, ProgressBar, Segmented } from '../compo
 import type { HelpContent } from '../lib/help';
 import { Icon } from '../components/Icon';
 import { GRADE_COLORS, SALT_WHITE, SALT_WHITE_SOFT, WATER_BLUE, WATER_BLUE_SOFT, fonts, radius, usePalette } from '../theme';
-import { resolveProtocol, saltGoalMg, waterGoalL } from '../lib/scoring/day';
+import { applyProtocolChange, resolveProtocol, saltGoalMg, waterGoalL } from '../lib/scoring/day';
 import { BM_KINDS, BM_VOLUMES, bmLabel } from '../lib/registry';
 import { LogPickerSheet } from './LogPicker';
 import { LogGroupCard, logGroupSheetOptions } from './LogGroupCard';
@@ -160,7 +160,7 @@ function WaterGoalCard({ controls }: { controls: SheetControls }) {
     const proto = resolveProtocol(s.settings.protocol);
     // Settings-only write: no ensureDay/mutate, so the O(history) memos keyed on
     // `days` don't recompute for a goal change.
-    s.settings.protocol = { ...proto, water: { ...proto.water, liters: roundL(liters) } };
+    applyProtocolChange(s.settings, { ...proto, water: { ...proto.water, liters: roundL(liters) } });
     save();
     controls.close();
   };
@@ -300,7 +300,7 @@ function SaltGoalCard({ controls }: { controls: SheetControls }) {
   const onSave = () => {
     const s = getState();
     const proto = resolveProtocol(s.settings.protocol);
-    s.settings.protocol = { ...proto, salt: { ...proto.salt, mg } };
+    applyProtocolChange(s.settings, { ...proto, salt: { ...proto.salt, mg } });
     save();
     controls.close();
   };

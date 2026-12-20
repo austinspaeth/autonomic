@@ -21,7 +21,7 @@ import { Platform } from 'react-native';
 import { getState } from '../../store/store';
 import { todayKey } from '../dates';
 import { profileCtx } from '../scoring';
-import { resolveProtocol } from '../scoring/day';
+import { protocolSource } from '../scoring/day';
 import { liveOffer } from '../upsell/annual';
 import { annualMemory } from '../upsell/annualMemory';
 import { founderMemory } from '../upsell/founderMemory';
@@ -65,7 +65,7 @@ export function reviewCardInput(opts: CardContextOpts): ReviewCardInput {
     dk,
     today,
     ctx: profileCtx(s.profile),
-    protocol: resolveProtocol(s.settings.protocol),
+    protocol: protocolSource(s.settings),
     custom: s.customTypes,
     memory: reviewCardMemory(),
     nowMs: Date.now(),

@@ -9,7 +9,8 @@
 import { validExertionBpm } from '../exertion';
 import { ageFromBirthday } from '../dates';
 import { normMedian } from '../hrvNorms';
-import type { Band, CustomTypes, Entry, Protocol, ScoreCat } from '../types';
+import type { Band, CustomTypes, Entry, ScoreCat } from '../types';
+import type { ProtocolSource } from './day';
 import type { HelpContent } from '../help';
 
 // One unified grade scale shared with the day-score bands (SCORE_CATS in day.ts):
@@ -282,7 +283,7 @@ export interface ScoreContext {
   age?: number | null;
   height?: string | number;
   /** Clean-day protocol used by dayCleanliness/streakInfo (defaults applied). */
-  protocol?: Protocol;
+  protocol?: ProtocolSource;
   /** state.customTypes, so labels resolve for user-created types too. */
   customTypes?: CustomTypes;
   /** Resolves an entry's sampled HR curve from the waveform sidecar, injected

@@ -63,7 +63,8 @@ old web app so old `export.json` files import directly.
   "settings": { "theme": "light" | "dark",
                 "units": "imperial" | "metric",   // display only; undefined = imperial (lib/units)
                 "reminder": { "enabled": true, "time": "08:00" },  // daily morning nudge; source of truth for the OS schedule
-                "cycle": { "enabled": true, "mode": "regular" } },  // cycle-aware tracking (lib/cycle); phases are derived, never stored
+                "cycle": { "enabled": true, "mode": "regular" },   // cycle-aware tracking (lib/cycle); phases are derived, never stored
+                "protocolHistory": [ { "from": "YYYY-MM-DD", "protocol": { /* Protocol */ } } ] },  // append-only; past days are judged by protocolForDay (scoring/day.ts), so a stricter protocol never shortens an earlier streak
   "profile": { "sex", "birthday", "weight", "height", "pacemaker?", "cpap?" },  // read into every ScoreContext via profileCtx: age recentres the baseline RMSSD band, pacemaker and cpap change grading (below)
   "customTypes": { "meds": { "custom-magnesium": { /* pure-JSON TypeDef */ } } },  // user-created types (activities/meds/symptoms/triggers)
   "hiddenTypes": { "symptoms": ["nausea"] },  // built-in types the user deleted (only allowed while unused)

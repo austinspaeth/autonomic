@@ -20,7 +20,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { radius, usePalette } from '../theme';
 import { historyDeps, useStateWhen } from '../store/store';
-import { resolveProtocol } from '../lib/scoring/day';
+import { protocolSource } from '../lib/scoring/day';
 import { findTrend, trendGate, type TrendMetricId } from '../lib/trends';
 import { noteTrendShown, trendMemory } from '../lib/trends/memory';
 import { profileCtx } from '../lib/scoring';
@@ -44,11 +44,11 @@ export function TrendCard({ dk }: { dk: string }) {
     () => (search === null ? null : findTrend(
       state.days, dk,
       profileCtx(state.profile),
-      resolveProtocol(state.settings.protocol),
+      protocolSource({ protocol: state.settings.protocol, protocolHistory: state.settings.protocolHistory }),
       state.customTypes,
       search,
     )),
-    [search, state.days, dk, state.profile, state.settings.protocol, state.customTypes],
+    [search, state.days, dk, state.profile, state.settings.protocol, state.settings.protocolHistory, state.customTypes],
   );
 
   // A pinned claim and a fresh finding both carry `metric` + `headline`, which

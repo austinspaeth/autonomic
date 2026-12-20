@@ -18,7 +18,7 @@ import { runAfterInteractions } from '@/lib/defer';
 import { useSyncExternalStore } from 'react';
 import { hasOwnData } from '../lib/demo';
 import { logError } from '../lib/diagnostics/errorLog';
-import { resolveProtocol } from '../lib/scoring/day';
+import { protocolSource } from '../lib/scoring/day';
 import type { InsightReport } from '../lib/insights';
 import { computeInsights } from '../lib/insights/cache';
 import { insightsAnchor } from '../lib/insights/anchorMemory';
@@ -82,7 +82,7 @@ function refresh(): void {
       if (!hasOwnData(state.days)) { set(false); return; }
       const ctx = {
         ...profileCtx(state.profile),
-        protocol: resolveProtocol(state.settings.protocol),
+        protocol: protocolSource(state.settings),
         customTypes: state.customTypes,
       };
       refreshInsightsBadge(computeInsights(state, todayKey(), { ctx, anchor: insightsAnchor() }));
