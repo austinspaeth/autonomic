@@ -34,7 +34,7 @@ import { MORNING_AHEAD, morningFireTimes, type NotificationCopy } from './notifi
 import { logError } from './diagnostics/errorLog';
 import { alertsEnabled } from './budget/alerts';
 import { pingNotifyEnabled } from '../store/ping';
-import { resolveProtocol } from './scoring/day';
+import { protocolSource } from './scoring/day';
 import { detectDownturn } from './scoring/downturn';
 import { detectStrain } from './scoring/strain';
 import { readPressure } from './pressure';
@@ -398,7 +398,7 @@ export async function checkCrashRisk(): Promise<void> {
     if (!ca?.enabled || ca.lastFired === dk) return;
     if (!(await Notifications.getPermissionsAsync()).granted) return;
     const ctx = profileCtx(s.profile);
-    const w = detectDownturn(s.days, dk, ctx, resolveProtocol(s.settings.protocol), s.customTypes);
+    const w = detectDownturn(s.days, dk, ctx, protocolSource(s.settings), s.customTypes);
     if (!w) return;
     await ensureCrashChannel();
     await Notifications.scheduleNotificationAsync({
@@ -456,7 +456,7 @@ export async function checkPressureAlert(): Promise<void> {
     const link = low ? pressureLink() : null;
     if (!link) return;
     const ctx = profileCtx(s.profile);
-    const downturn = detectDownturn(s.days, dk, ctx, resolveProtocol(s.settings.protocol), s.customTypes);
+    const downturn = detectDownturn(s.days, dk, ctx, protocolSource(s.settings), s.customTypes);
     const otherWarning = s.settings.crashAlert?.lastFired === dk || !!downturn || !!detectStrain(s.days, dk, ctx);
     const verdict = pressureAlertVerdict({
       enabled: pa?.enabled, lastFired: pa?.lastFired, dk, hour: new Date().getHours(),

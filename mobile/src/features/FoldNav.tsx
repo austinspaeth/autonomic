@@ -32,7 +32,7 @@ import { HEADER_CONTENT_HEIGHT } from '../components/Header';
 import { fonts, GRADE_COLORS, usePalette } from '../theme';
 import { currentPacingFrame, getLastWidgetPayload, liveWidgetOpts, subscribeWidgetPayload, type WidgetPayload } from '../lib/widgets';
 import { profileCtx } from '../lib/scoring';
-import { resolveProtocol, scoreSet, type ScoreSetResult } from '../lib/scoring/day';
+import { protocolSource, scoreSet, type ScoreSetResult } from '../lib/scoring/day';
 import { detectDownturn } from '../lib/scoring/downturn';
 import { detectStrain } from '../lib/scoring/strain';
 import { trustedReadings } from '../lib/hrvQuality';
@@ -251,7 +251,7 @@ function todayBudget(): { budget: BudgetView; dk: string } {
   const dk = todayKey();
   const ctx = profileCtx(state.profile);
   const o = liveWidgetOpts();
-  const downturn = detectDownturn(state.days, dk, ctx, resolveProtocol(state.settings.protocol), state.customTypes);
+  const downturn = detectDownturn(state.days, dk, ctx, protocolSource(state.settings), state.customTypes);
   const strain = downturn ? null : detectStrain(state.days, dk, ctx);
   const budget = buildBudget(state, dk, ctx, {
     now: new Date(), addDays,

@@ -13,7 +13,7 @@ import { useSheets } from '../../components/Sheet';
 import { ACCENT, radius, usePalette } from '../../theme';
 import { getState } from '../../store/store';
 import { todayKey } from '../../lib/dates';
-import { resolveProtocol } from '../../lib/scoring/day';
+import { protocolSource } from '../../lib/scoring/day';
 import { dayHasOwnData } from '../../lib/demo';
 import {
   APPOINTMENT_CARD, CRASH_CARD, IMPACT_CARD, REPORT_CARDS, buildDataExport, buildDoctorPrompt, buildPrompt, reportDateRange,
@@ -93,7 +93,7 @@ export function AiReportList({ guard, from = 'insights' }: {
     const { rangeText } = reportDateRange(range, todayKey(), state.days);
     const ctx = {
       ...profileCtx(state.profile),
-      protocol: resolveProtocol(state.settings.protocol),
+      protocol: protocolSource(state.settings),
       customTypes: state.customTypes,
     };
 

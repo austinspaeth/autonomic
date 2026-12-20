@@ -70,7 +70,7 @@ import {
 import { HeaderBrand, HeaderCog } from '../../src/features/HeaderChrome';
 import { SinceExplain } from '../../src/features/insights/SinceExplain';
 import { todayKey } from '../../src/lib/dates';
-import { resolveProtocol } from '../../src/lib/scoring/day';
+import { protocolSource } from '../../src/lib/scoring/day';
 import type { AppState } from '../../src/lib/types';
 import { emptyReport, type InsightReport } from '../../src/lib/insights';
 import { computeInsights } from '../../src/lib/insights/cache';
@@ -159,7 +159,7 @@ export default function InsightsScreen() {
       anchor: insightsAnchor(),
       ctx: {
         ...profileCtx(source.profile),
-        protocol: resolveProtocol(source.settings.protocol),
+        protocol: protocolSource(source.settings),
         customTypes: source.customTypes,
       },
     };

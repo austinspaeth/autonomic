@@ -20,7 +20,7 @@ import { alertsEnabled, decidePacingAlert, loggedWindows, type PacingAlertKind }
 import { noteAlertFired, readAlertMemory } from '../lib/budget/alertMemory';
 import { health } from '../lib/health';
 import { canAskForReminders, requestReminderPermission } from '../lib/reminders';
-import { resolveProtocol } from '../lib/scoring/day';
+import { protocolSource } from '../lib/scoring/day';
 import { detectDownturn } from '../lib/scoring/downturn';
 import { detectStrain } from '../lib/scoring/strain';
 import { loadWaveformId } from '../lib/waveforms';
@@ -69,7 +69,7 @@ async function run(now: Date): Promise<void> {
 
     const dk = todayKey();
     const ctx = profileCtx(s.profile);
-    const protocol = resolveProtocol(s.settings.protocol);
+    const protocol = protocolSource(s.settings);
     const downturn = detectDownturn(s.days, dk, ctx, protocol, s.customTypes);
     const strain = downturn ? null : detectStrain(s.days, dk, ctx);
     // `brief`: an alert reads nothing from the accuracy strip or the ceiling

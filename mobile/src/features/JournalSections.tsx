@@ -194,7 +194,7 @@ function SaltSection({ dk, onPress }: { dk: string; onPress: () => void }) {
   const pct = Math.min(1, salt / goal);
   return (
     <Card>
-      <SectionHeader title="Sodium Intake" />
+      <SectionHeader title="Salt Intake" />
       <Pressable onPress={onPress} style={({ pressed }) => [{ paddingHorizontal: 14, paddingBottom: 14 }, pressed && { opacity: 0.6 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Icon name="salt" size={21} color={p.textDim} />

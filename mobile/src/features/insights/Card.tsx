@@ -19,7 +19,7 @@ import { getState } from '../../store/store';
 import { useTier } from '../../store/tier';
 import { usePaywall } from '../Paywall';
 import { PromptSheet } from '../PromptSheet';
-import { resolveProtocol } from '../../lib/scoring/day';
+import { protocolSource } from '../../lib/scoring/day';
 import { buildCorrelationsPrompt } from '../../lib/insights/prompt';
 import { INSIGHTS_HELP } from '../../lib/insights';
 import type { HelpContent } from '../../lib/help';
@@ -260,7 +260,7 @@ export function CorrelationsAiButton({ list, change, label }: {
     const state = getState();
     const ctx = {
       ...profileCtx(state.profile),
-      protocol: resolveProtocol(state.settings.protocol),
+      protocol: protocolSource(state.settings),
       customTypes: state.customTypes,
     };
     const { prompt, rangeText } = buildCorrelationsPrompt(state, ctx, list, change);

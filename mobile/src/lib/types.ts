@@ -371,6 +371,10 @@ export interface Protocol {
   sleep: { enabled: boolean; hours: number };
 }
 
+/** One recorded protocol change (settings.protocolHistory): `protocol` is in
+ *  effect from day `from` on. Append-only; see protocolForDay in scoring/day.ts. */
+export interface ProtocolChange { from: string; protocol: Protocol }
+
 /** User-defined type defs per kind (state.customTypes shape). */
 export type CustomTypes = Partial<Record<'activities' | 'meds' | 'symptoms' | 'triggers', Record<string, TypeDef>>>;
 
@@ -402,6 +406,10 @@ export interface AppState {
     cameraLayout?: CameraLayout;
     /** Clean-day protocol; undefined falls back to DEFAULT_PROTOCOL. */
     protocol?: Protocol;
+    /** Every protocol change, oldest first (append-only). Past days are judged
+     *  against it so a stricter protocol never rewrites an earlier streak.
+     *  Optional: journals and exports from before it load without one. */
+    protocolHistory?: ProtocolChange[];
     /** Day key stamped the first time a protocol is saved (never cleared) —
      *  completes the "Getting started" protocol milestone. */
     protocolSetOn?: string;

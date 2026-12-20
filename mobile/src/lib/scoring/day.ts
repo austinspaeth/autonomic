@@ -8,7 +8,7 @@ import { dateFromKey, keyOf, todayKey } from '../dates';
 import { hrvCaptureUsedToday } from '../gating';
 import { isTrustedReading } from '../hrvQuality';
 import { ACTIVITY_TYPES, MED_TYPES, TRIGGER_TYPES } from '../registry';
-import type { Band, CustomTypes, DayRecord, Entry, Protocol, ScoreCat, SleepRecord, SleepStages } from '../types';
+import type { Band, CustomTypes, DayRecord, Entry, Protocol, ProtocolChange, ScoreCat, SleepRecord, SleepStages } from '../types';
 import {
   BANDS, GRADE_PTS, computeScores, numOr, restingHrBands, rmssdUBands, totalPower,
   type ScoreContext,
@@ -626,6 +626,8 @@ export const DEFAULT_PROTOCOL: Protocol = {
 /** Fill a (possibly partial/absent) stored protocol with defaults. */
 export function resolveProtocol(p?: Partial<Protocol> | null): Protocol {
   if (!p) return DEFAULT_PROTOCOL;
+  // A timeline reaching here through an untyped context means its current one.
+  if (isProtocolTimeline(p)) return resolveProtocol(p.current);
   return {
     triggers: { ...DEFAULT_PROTOCOL.triggers, ...p.triggers },
     hrv: { ...DEFAULT_PROTOCOL.hrv, ...p.hrv },
@@ -637,19 +639,149 @@ export function resolveProtocol(p?: Partial<Protocol> | null): Protocol {
   };
 }
 
+/* ── Protocol history ─────────────────────────────────────────────────────
+ * The protocol is edited, and a day must be judged by the rules it was lived
+ * under: turning the salt requirement on today must not retroactively fail
+ * every earlier day that had no salt logged. So `settings.protocolHistory`
+ * records each change (`{ from, protocol }`, append-only), and a past day is
+ * CLEAN when it passes ANY protocol in effect from that day onward (the one it
+ * was lived under, every later one, and the current one):
+ *  - tightening (a requirement switched on, a goal raised, a med added) only
+ *    ever applies from the day it was made;
+ *  - loosening (switched off, goal lowered) applies retroactively, because a
+ *    day that passes today's rules was a clean day by today's rules too;
+ *  - the current protocol is always a candidate, so a past day is never judged
+ *    more strictly than it was before history existed, and no protocol edit
+ *    can ever shorten a past streak. (Merging the candidates into one "loosest"
+ *    protocol is NOT equivalent: swapping one requirement for another merges
+ *    into a protocol with no requirements, which passes nothing.)
+ * Days before the first recorded entry (every journal from before history was
+ * kept) are judged by that first entry WITHOUT the salt requirement, which did
+ * not exist before 2.3.0 and is the one requirement nobody can have had then.
+ * `settings.protocol` stays the current protocol for every other reader.
+ */
+
+/** What dayCleanliness / streakInfo / detectDownturn accept: a plain protocol
+ *  (judges every day by it, the old behaviour) or a timeline. */
+export interface ProtocolTimeline { current: Protocol; history: ProtocolChange[] }
+export type ProtocolSource = Protocol | ProtocolTimeline;
+
+export const isProtocolTimeline = (p: unknown): p is ProtocolTimeline =>
+  !!p && typeof p === 'object' && Array.isArray((p as ProtocolTimeline).history) && !!(p as ProtocolTimeline).current;
+
+/** The CURRENT protocol of a source (goals, today's checklist). */
+export function currentProtocolOf<T extends Partial<Protocol>>(p?: T | ProtocolTimeline | null): T | Protocol | null | undefined {
+  return isProtocolTimeline(p) ? p.current : p;
+}
+
+/** Build the source the historical readers should use from settings. With no
+ *  history it is just the current protocol, which is the old behaviour. */
+export function protocolSource(settings?: { protocol?: Protocol; protocolHistory?: ProtocolChange[] } | null): ProtocolSource {
+  const current = resolveProtocol(settings?.protocol);
+  const history = settings?.protocolHistory;
+  return history && history.length ? { current, history } : current;
+}
+
+const withoutSalt = (p: Protocol): Protocol =>
+  p.salt.enabled ? { ...p, salt: { ...p.salt, enabled: false } } : p;
+
+/** Index of the history entry in effect on dk (the LAST with from <= dk, so
+ *  same-day edits win in order), or -1 before history began. */
+function entryIndexFor(history: ProtocolChange[], dk: string): number {
+  for (let i = history.length - 1; i >= 0; i--) if (history[i].from <= dk) return i;
+  return -1;
+}
+
+/** The protocol a day `dk` was lived under (see the block comment above):
+ *  the entry in effect then, or before history the first entry without the
+ *  salt requirement, which did not exist yet. Pure: `history` must be in the
+ *  order it was recorded (append-only). */
+export function protocolForDay(history: ProtocolChange[] | undefined, current: Protocol, dk: string): Protocol {
+  if (!history || !history.length) return current;
+  const i = entryIndexFor(history, dk);
+  return i < 0 ? withoutSalt(resolveProtocol(history[0].protocol)) : resolveProtocol(history[i].protocol);
+}
+
+/** Every protocol a past day may be judged clean by, the one it was lived
+ *  under FIRST, then each later entry and the current protocol, de-duplicated.
+ *  Memoized per history array + current, keyed by entry index (-1 = before). */
+const candidateCache = new WeakMap<ProtocolChange[], { current: Protocol; byIndex: Map<number, Protocol[]> }>();
+function candidatesFor(history: ProtocolChange[], current: Protocol, dk: string): Protocol[] {
+  let hit = candidateCache.get(history);
+  if (!hit || hit.current !== current) {
+    hit = { current, byIndex: new Map() };
+    candidateCache.set(history, hit);
+  }
+  const i = entryIndexFor(history, dk);
+  const cached = hit.byIndex.get(i);
+  if (cached) return cached;
+  const list = [protocolForDay(history, current, dk)];
+  for (let j = i + 1; j < history.length; j++) list.push(resolveProtocol(history[j].protocol));
+  list.push(current);
+  const seen = new Set<string>();
+  const out = list.filter((p) => { const k = JSON.stringify(p); if (seen.has(k)) return false; seen.add(k); return true; });
+  hit.byIndex.set(i, out);
+  return out;
+}
+
+/** Resolve a source to the protocol for one day. Today (and later) is always
+ *  the current protocol exactly, so the live checklist and the widget agree. */
+export function protocolOn(src: ProtocolSource, dk: string, today: string = todayKey()): Protocol {
+  if (!isProtocolTimeline(src)) return src;
+  if (dk >= today) return src.current;
+  return protocolForDay(src.history, src.current, dk);
+}
+
+/** Record a protocol save. Appends `{ from: dk, protocol: next }` when it
+ *  differs from the protocol in effect; a second change on the same day
+ *  replaces that day's entry, EXCEPT the first entry, which also stands for
+ *  every day before history began and so is never overwritten. An empty
+ *  history is seeded with the previous protocol first, for the same reason.
+ *  Returns a NEW array (never mutates). */
+export function recordProtocolChange(
+  history: ProtocolChange[] | undefined, prev: Protocol, next: Protocol, dk: string,
+): ProtocolChange[] {
+  const had = !!(history && history.length);
+  const list = had ? [...history!] : [{ from: dk, protocol: prev }];
+  // The current protocol was changed somewhere history did not see (an older
+  // build after a rollback, an imported journal). Record it before replacing
+  // it, or the past days it judged clean would lose it as a candidate.
+  const stray = !sameProtocol(resolveProtocol(list[list.length - 1].protocol), prev);
+  if (stray) list.push({ from: dk, protocol: prev });
+  const last = list[list.length - 1];
+  if (sameProtocol(resolveProtocol(last.protocol), next)) return had && !stray ? history! : list;
+  if (!stray && last.from === dk && list.length > 1) list[list.length - 1] = { from: dk, protocol: next };
+  else list.push({ from: dk, protocol: next });
+  return list;
+}
+
+/** Write a new current protocol AND record it in the history, on `settings`
+ *  in place. Every protocol save goes through this (editor, goal cards). */
+export function applyProtocolChange(
+  settings: { protocol?: Protocol; protocolHistory?: ProtocolChange[] }, next: Protocol, dk: string = todayKey(),
+): void {
+  const prev = resolveProtocol(settings.protocol);
+  settings.protocolHistory = recordProtocolChange(settings.protocolHistory, prev, resolveProtocol(next), dk);
+  settings.protocol = next;
+}
+
+export function sameProtocol(a: Protocol, b: Protocol): boolean {
+  return JSON.stringify(resolveProtocol(a)) === JSON.stringify(resolveProtocol(b));
+}
+
 /** Daily water goal (liters): the clean-day protocol amount when one is set,
  *  otherwise the 2.5 L default. The protocol holds the ONE goal number, whether
  *  or not water is an enabled requirement — `enabled` only decides whether the
  *  goal counts toward the clean-day streak, not what the goal is. */
-export function waterGoalL(p?: Partial<Protocol> | null): number {
-  const w = resolveProtocol(p).water;
+export function waterGoalL(p?: Partial<Protocol> | ProtocolTimeline | null): number {
+  const w = resolveProtocol(currentProtocolOf(p)).water;
   return w.liters > 0 ? w.liters : DEFAULT_PROTOCOL.water.liters;
 }
 
 /** Daily salt goal (milligrams of salt), the `waterGoalL` rule: the protocol
  *  holds the one number whether or not salt is an enabled requirement. */
-export function saltGoalMg(p?: Partial<Protocol> | null): number {
-  const v = resolveProtocol(p).salt;
+export function saltGoalMg(p?: Partial<Protocol> | ProtocolTimeline | null): number {
+  const v = resolveProtocol(currentProtocolOf(p)).salt;
   return v.mg > 0 ? v.mg : DEFAULT_PROTOCOL.salt.mg;
 }
 
@@ -721,11 +853,26 @@ export function protocolCriteria(days: DaysMap, dk: string, protocol: Protocol =
   return criteria;
 }
 
-export function dayCleanliness(days: DaysMap, dk: string, protocol: Protocol = DEFAULT_PROTOCOL, custom?: CustomTypes): Cleanliness | null {
+/** A day's clean-day verdict. Given a timeline, the day is judged by the
+ *  protocol in effect for it (`protocolOn`); given a plain protocol, by that. */
+export function dayCleanliness(days: DaysMap, dk: string, protocol: ProtocolSource = DEFAULT_PROTOCOL, custom?: CustomTypes, today?: string): Cleanliness | null {
   if (!days[dk]) return null;
-  const criteria = protocolCriteria(days, dk, protocol, custom);
-  const clean = criteria.length > 0 && criteria.filter((c) => !c.pending).every((c) => c.pass);
-  return { clean, criteria };
+  const judge = (p: Protocol): Cleanliness => {
+    const criteria = protocolCriteria(days, dk, p, custom);
+    return { clean: criteria.length > 0 && criteria.filter((c) => !c.pending).every((c) => c.pass), criteria };
+  };
+  const t = today ?? todayKey();
+  if (!isProtocolTimeline(protocol) || dk >= t) return judge(protocolOn(protocol, dk, t));
+  // A past day on a timeline: clean under ANY protocol in effect from then on.
+  // Criteria shown are the passing protocol's, else the one it was lived under.
+  const candidates = candidatesFor(protocol.history, protocol.current, dk);
+  const first = judge(candidates[0]);
+  if (first.clean) return first;
+  for (let k = 1; k < candidates.length; k++) {
+    const c = judge(candidates[k]);
+    if (c.clean) return c;
+  }
+  return first;
 }
 
 export const streakTier = (n: number) =>
@@ -741,14 +888,14 @@ export interface StreakInfo {
   today: Cleanliness | null; isToday: boolean;
 }
 
-export function streakInfo(days: DaysMap, dk: string, protocol: Protocol = DEFAULT_PROTOCOL, custom?: CustomTypes): StreakInfo {
+export function streakInfo(days: DaysMap, dk: string, protocol: ProtocolSource = DEFAULT_PROTOCOL, custom?: CustomTypes): StreakInfo {
   const today = todayKey();
-  const cur = dayCleanliness(days, dk, protocol, custom);
+  const cur = dayCleanliness(days, dk, protocol, custom, today);
   const cursor = dateFromKey(dk);
   if (dk === today && (!cur || !cur.clean)) cursor.setDate(cursor.getDate() - 1);
   let current = 0;
   for (;;) {
-    const c = dayCleanliness(days, keyOf(cursor), protocol);
+    const c = dayCleanliness(days, keyOf(cursor), protocol, custom, today);
     if (!c || !c.clean) break;
     current++;
     cursor.setDate(cursor.getDate() - 1);
@@ -758,7 +905,7 @@ export function streakInfo(days: DaysMap, dk: string, protocol: Protocol = DEFAU
   if (keys.length) {
     const end = dateFromKey(dk);
     for (let cd = dateFromKey(keys[0]); cd <= end; cd.setDate(cd.getDate() + 1)) {
-      const c = dayCleanliness(days, keyOf(cd), protocol);
+      const c = dayCleanliness(days, keyOf(cd), protocol, custom, today);
       if (c && c.clean) { run++; if (run > longest) longest = run; }
       else run = 0;
     }
@@ -766,7 +913,7 @@ export function streakInfo(days: DaysMap, dk: string, protocol: Protocol = DEFAU
   let cleanN = 0, total = 0;
   const e = dateFromKey(dk);
   for (let i = 0; i < 30; i++) {
-    const c = dayCleanliness(days, keyOf(new Date(e.getFullYear(), e.getMonth(), e.getDate() - i)), protocol);
+    const c = dayCleanliness(days, keyOf(new Date(e.getFullYear(), e.getMonth(), e.getDate() - i)), protocol, custom, today);
     if (c) { total++; if (c.clean) cleanN++; }
   }
   return { current, longest, rate: total ? Math.round((cleanN / total) * 100) : null, today: cur, isToday: dk === today };

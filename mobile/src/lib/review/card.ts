@@ -38,9 +38,9 @@
  * Pure: no store, no MMKV, no Linking, no React. The shell is ./cardMemory and
  * the card is ../../features/ReviewRequestCard.
  */
-import type { CustomTypes, Protocol } from '../types';
+import type { CustomTypes } from '../types';
 import type { ScoreContext } from '../scoring';
-import { DEFAULT_PROTOCOL, type DaysMap } from '../scoring/day';
+import { DEFAULT_PROTOCOL, type DaysMap, type ProtocolSource } from '../scoring/day';
 import { detectDownturn } from '../scoring/downturn';
 import { detectStrain } from '../scoring/strain';
 import { engagedDayCount } from '../engaged';
@@ -115,7 +115,7 @@ export interface ReviewCardInput {
   /** Today, so a back-dated Journal can be told from the present. */
   today: string;
   ctx?: ScoreContext;
-  protocol?: Protocol;
+  protocol?: ProtocolSource;
   custom?: CustomTypes;
   memory: ReviewCardMemory;
   nowMs: number;

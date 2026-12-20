@@ -18,9 +18,9 @@
  */
 import { addDays } from '../dates';
 import type { ScoreContext } from '../scoring';
-import { DEFAULT_PROTOCOL, type DaysMap } from '../scoring/day';
+import { DEFAULT_PROTOCOL, type DaysMap, type ProtocolSource } from '../scoring/day';
 import { detectDownturn } from '../scoring/downturn';
-import type { CustomTypes, Protocol } from '../types';
+import type { CustomTypes } from '../types';
 import { OUTCOME_FAMILY, phraseOf, TREND_METRICS, TREND_PRIORITY, type TrendMetricId } from './metrics';
 import { keyRange, metricSeries } from './series';
 import { compareWindows, type TrendDelta, type TrendDirection } from './compare';
@@ -68,7 +68,7 @@ export function findTrend(
   days: DaysMap,
   dk: string,
   ctx: ScoreContext = {},
-  protocol: Protocol = DEFAULT_PROTOCOL,
+  protocol: ProtocolSource = DEFAULT_PROTOCOL,
   custom?: CustomTypes,
   exclude: string[] = [],
 ): TrendFinding | null {
