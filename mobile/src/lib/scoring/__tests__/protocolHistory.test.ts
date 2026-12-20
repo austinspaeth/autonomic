@@ -4,7 +4,7 @@
  * streak. Loosening applies retroactively. See protocolForDay in ../day.ts.
  */
 import {
-  DEFAULT_PROTOCOL, applyProtocolChange, dayCleanliness, loosestProtocol, protocolForDay,
+  DEFAULT_PROTOCOL, applyProtocolChange, dayCleanliness, protocolForDay,
   protocolSource, recordProtocolChange, resolveProtocol, streakInfo, type DaysMap,
 } from '../day';
 import { addDays, todayKey } from '../../dates';
@@ -174,12 +174,21 @@ describe('protocol history', () => {
     expect(h.length).toBe(3);
   });
 
-  it('loosestProtocol: disjoint trigger selections do not become "avoid all"', () => {
-    const a = resolveProtocol({ ...P0, triggers: { enabled: true, types: ['caffeine'] } });
-    const b = resolveProtocol({ ...P0, triggers: { enabled: true, types: ['pizza'] } });
-    expect(loosestProtocol(a, b).triggers.enabled).toBe(false);
-    const all = resolveProtocol({ ...P0, triggers: { enabled: true, types: [] } });
-    expect(loosestProtocol(all, a).triggers).toEqual({ enabled: true, types: ['caffeine'] });
+  it('swapping one requirement for another never fails a day the old code passed', () => {
+    const hrvOnly: Protocol = { ...P0, water: { enabled: false, liters: 1 }, hrv: { enabled: true } };
+    const days: DaysMap = { [ago(5)]: day({ water: 2 }) };
+    const src = { current: P0, history: [{ from: ago(10), protocol: hrvOnly }, { from: ago(2), protocol: P0 }] };
+    // Under the current (water-only) protocol it passes, so it still does.
+    expect(dayCleanliness(days, ago(5), P0)!.clean).toBe(true);
+    expect(dayCleanliness(days, ago(5), src)!.clean).toBe(true);
+  });
+
+  it('disjoint trigger selections: a day passing either one stays clean', () => {
+    const caf = resolveProtocol({ ...P0, water: { enabled: false, liters: 1 }, triggers: { enabled: true, types: ['caffeine'] } });
+    const piz = resolveProtocol({ ...P0, water: { enabled: false, liters: 1 }, triggers: { enabled: true, types: ['pizza'] } });
+    const days: DaysMap = { [ago(5)]: day({ triggers: { pizza: 1 } }) };
+    const src = { current: piz, history: [{ from: ago(10), protocol: caf }, { from: ago(2), protocol: piz }] };
+    expect(dayCleanliness(days, ago(5), src)!.clean).toBe(true); // passes caffeine rule in effect then
   });
 
   it('milestones judge past days by their own protocol', () => {

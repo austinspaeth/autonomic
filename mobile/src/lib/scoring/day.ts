@@ -642,12 +642,17 @@ export function resolveProtocol(p?: Partial<Protocol> | null): Protocol {
  * under: turning the salt requirement on today must not retroactively fail
  * every earlier day that had no salt logged. So `settings.protocolHistory`
  * records each change (`{ from, protocol }`, append-only), and a past day is
- * judged by the LOOSEST of every protocol in effect from that day onward:
+ * CLEAN when it passes ANY protocol in effect from that day onward (the one it
+ * was lived under, every later one, and the current one):
  *  - tightening (a requirement switched on, a goal raised, a med added) only
  *    ever applies from the day it was made;
  *  - loosening (switched off, goal lowered) applies retroactively, because a
  *    day that passes today's rules was a clean day by today's rules too;
- *  - so no protocol edit can ever shorten a past streak.
+ *  - the current protocol is always a candidate, so a past day is never judged
+ *    more strictly than it was before history existed, and no protocol edit
+ *    can ever shorten a past streak. (Merging the candidates into one "loosest"
+ *    protocol is NOT equivalent: swapping one requirement for another merges
+ *    into a protocol with no requirements, which passes nothing.)
  * Days before the first recorded entry (every journal from before history was
  * kept) are judged by that first entry WITHOUT the salt requirement, which did
  * not exist before 2.3.0 and is the one requirement nobody can have had then.
@@ -675,63 +680,46 @@ export function protocolSource(settings?: { protocol?: Protocol; protocolHistory
   return history && history.length ? { current, history } : current;
 }
 
-const intersect = (a: string[], b: string[]) => a.filter((k) => b.includes(k));
+const withoutSalt = (p: Protocol): Protocol =>
+  p.salt.enabled ? { ...p, salt: { ...p.salt, enabled: false } } : p;
 
-/** The looser of two protocols, requirement by requirement: a requirement is on
- *  only when both have it on, a goal is the smaller, a required list is what
- *  both require, and the triggers to avoid are what both avoid. */
-export function loosestProtocol(a: Protocol, b: Protocol): Protocol {
-  const on = (x: { enabled: boolean }, y: { enabled: boolean }) => x.enabled && y.enabled;
-  let triggers: Protocol['triggers'];
-  if (!on(a.triggers, b.triggers)) triggers = { enabled: false, types: [] };
-  else if (!a.triggers.types.length) triggers = { enabled: true, types: [...b.triggers.types] };
-  else if (!b.triggers.types.length) triggers = { enabled: true, types: [...a.triggers.types] };
-  else {
-    const both = intersect(a.triggers.types, b.triggers.types);
-    // Empty selection means "avoid ALL", so two disjoint selections must not
-    // collapse into the strictest rule there is.
-    triggers = both.length ? { enabled: true, types: both } : { enabled: false, types: [] };
-  }
-  return {
-    triggers,
-    hrv: { enabled: on(a.hrv, b.hrv) },
-    water: { enabled: on(a.water, b.water), liters: Math.min(a.water.liters, b.water.liters) },
-    salt: { enabled: on(a.salt, b.salt), mg: Math.min(a.salt.mg, b.salt.mg) },
-    meds: { enabled: on(a.meds, b.meds), types: intersect(a.meds.types, b.meds.types) },
-    activities: { enabled: on(a.activities, b.activities), types: intersect(a.activities.types, b.activities.types) },
-    sleep: { enabled: on(a.sleep, b.sleep), hours: Math.min(a.sleep.hours, b.sleep.hours) },
-  };
+/** Index of the history entry in effect on dk (the LAST with from <= dk, so
+ *  same-day edits win in order), or -1 before history began. */
+function entryIndexFor(history: ProtocolChange[], dk: string): number {
+  for (let i = history.length - 1; i >= 0; i--) if (history[i].from <= dk) return i;
+  return -1;
 }
 
-/** Suffix-loosest per history entry: [i] = loosest(entry i, every later
- *  entry, current). Memoized per history array + current. */
-const suffixCache = new WeakMap<ProtocolChange[], { current: Protocol; suffix: Protocol[] }>();
-function suffixFor(history: ProtocolChange[], current: Protocol): Protocol[] {
-  const hit = suffixCache.get(history);
-  if (hit && hit.current === current) return hit.suffix;
-  const suffix: Protocol[] = new Array(history.length);
-  let acc = current;
-  for (let i = history.length - 1; i >= 0; i--) {
-    acc = loosestProtocol(resolveProtocol(history[i].protocol), acc);
-    suffix[i] = acc;
-  }
-  suffixCache.set(history, { current, suffix });
-  return suffix;
-}
-
-/** The protocol a day `dk` is judged by (see the block comment above). Pure:
- *  `history` must be in the order it was recorded (append-only). */
+/** The protocol a day `dk` was lived under (see the block comment above):
+ *  the entry in effect then, or before history the first entry without the
+ *  salt requirement, which did not exist yet. Pure: `history` must be in the
+ *  order it was recorded (append-only). */
 export function protocolForDay(history: ProtocolChange[] | undefined, current: Protocol, dk: string): Protocol {
   if (!history || !history.length) return current;
-  const suffix = suffixFor(history, current);
-  // The LAST entry in effect on dk wins (same-day edits append in order).
-  for (let i = history.length - 1; i >= 0; i--) {
-    if (history[i].from <= dk) return suffix[i];
+  const i = entryIndexFor(history, dk);
+  return i < 0 ? withoutSalt(resolveProtocol(history[0].protocol)) : resolveProtocol(history[i].protocol);
+}
+
+/** Every protocol a past day may be judged clean by, the one it was lived
+ *  under FIRST, then each later entry and the current protocol, de-duplicated.
+ *  Memoized per history array + current, keyed by entry index (-1 = before). */
+const candidateCache = new WeakMap<ProtocolChange[], { current: Protocol; byIndex: Map<number, Protocol[]> }>();
+function candidatesFor(history: ProtocolChange[], current: Protocol, dk: string): Protocol[] {
+  let hit = candidateCache.get(history);
+  if (!hit || hit.current !== current) {
+    hit = { current, byIndex: new Map() };
+    candidateCache.set(history, hit);
   }
-  // Before history: the first entry, loosened by everything after it, judged
-  // without the salt requirement that did not exist yet.
-  const first = suffix[0];
-  return first.salt.enabled ? { ...first, salt: { ...first.salt, enabled: false } } : first;
+  const i = entryIndexFor(history, dk);
+  const cached = hit.byIndex.get(i);
+  if (cached) return cached;
+  const list = [protocolForDay(history, current, dk)];
+  for (let j = i + 1; j < history.length; j++) list.push(resolveProtocol(history[j].protocol));
+  list.push(current);
+  const seen = new Set<string>();
+  const out = list.filter((p) => { const k = JSON.stringify(p); if (seen.has(k)) return false; seen.add(k); return true; });
+  hit.byIndex.set(i, out);
+  return out;
 }
 
 /** Resolve a source to the protocol for one day. Today (and later) is always
@@ -861,9 +849,22 @@ export function protocolCriteria(days: DaysMap, dk: string, protocol: Protocol =
  *  protocol in effect for it (`protocolOn`); given a plain protocol, by that. */
 export function dayCleanliness(days: DaysMap, dk: string, protocol: ProtocolSource = DEFAULT_PROTOCOL, custom?: CustomTypes, today?: string): Cleanliness | null {
   if (!days[dk]) return null;
-  const criteria = protocolCriteria(days, dk, protocolOn(protocol, dk, today), custom);
-  const clean = criteria.length > 0 && criteria.filter((c) => !c.pending).every((c) => c.pass);
-  return { clean, criteria };
+  const judge = (p: Protocol): Cleanliness => {
+    const criteria = protocolCriteria(days, dk, p, custom);
+    return { clean: criteria.length > 0 && criteria.filter((c) => !c.pending).every((c) => c.pass), criteria };
+  };
+  const t = today ?? todayKey();
+  if (!isProtocolTimeline(protocol) || dk >= t) return judge(protocolOn(protocol, dk, t));
+  // A past day on a timeline: clean under ANY protocol in effect from then on.
+  // Criteria shown are the passing protocol's, else the one it was lived under.
+  const candidates = candidatesFor(protocol.history, protocol.current, dk);
+  const first = judge(candidates[0]);
+  if (first.clean) return first;
+  for (let k = 1; k < candidates.length; k++) {
+    const c = judge(candidates[k]);
+    if (c.clean) return c;
+  }
+  return first;
 }
 
 export const streakTier = (n: number) =>
