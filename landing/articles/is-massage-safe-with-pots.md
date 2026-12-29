@@ -111,7 +111,7 @@ There is no POTS research comparing types, so think in terms of pressure, heat, 
 | Type | What happens in your body | POTS-friendly tweak |
 | --- | --- | --- |
 | Swedish or relaxation | Long, gliding strokes while you lie down. Lowered blood pressure the most of the types in one study of 150 clients | Light to medium pressure, 30 to 60 minutes, table warmer off |
-| Deep tissue | Firm, slow pressure. Rare serious side effects reported to NCCIH some involved vigorous types like this | Ask for medium at most, especially the first time, and say "lighter" whenever you need to |
+| Deep tissue | Firm, slow pressure. Some of the rare serious side effects reported to NCCIH involved vigorous types like this | Ask for medium at most, especially the first time, and say "lighter" whenever you need to |
 | Trigger point or sports | Focused, often painful pressure. Raised systolic blood pressure in one study | Pain is not the goal; ask the therapist to skip or soften it |
 | Hot stone | Warmth on top of lying still. No studies in POTS that we found | Skip it at first, or ask for warm rather than hot and fewer stones |
 | Lymphatic drainage | Very light, rhythmic strokes, still lying down. No studies in POTS that we found | Light pressure suits many people, but use the same slow stand-up plan |
