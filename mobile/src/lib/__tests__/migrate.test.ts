@@ -226,7 +226,7 @@ describe('migrate: top-level sections', () => {
     const valid = {
       triggers: { enabled: true, types: [] },
       water: { enabled: true, liters: 2 },
-      meds: { enabled: false, types: ['ldn'] },
+      meds: { enabled: false, types: ['coq10'] },
       activities: { enabled: false, types: [] },
       sleep: { enabled: true, hours: 7.5 },
     };
@@ -397,6 +397,7 @@ describe('migrate: day load', () => {
     },
     hrAboveMin: 96,
     hrBands: [60, 30, 6],
+    hrAboveSlots: [[70, 8, 2, 0], [71, 4.5, 3, 1]],
     hrBelowMin: 210,
     hrBelowByHour: [0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 60, 60, 60, 0, 0, 0, 0, 0, 0, 0, 0],
     hrCoverageMin: 812,

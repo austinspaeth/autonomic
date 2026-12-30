@@ -14,7 +14,7 @@ export const BUDGET_HELP: Record<'today' | 'spend' | 'why' | 'accuracy', HelpCon
     why: 'Pacing works when the ceiling is yours rather than a general rule, and a number in minutes is one you can hold against your own afternoon. The budget is a ceiling, never a target: there is nothing to gain by using it up, and a day that ends well under it is not a day wasted.',
   },
   spend: {
-    what: 'Everything charged against today, largest first. Logged activities are charged by how long they lasted and how heavy that kind of thing is for this population. Minutes above your own exertion line are charged separately. Upright time is charged lightly per minute and heavily per day, which is how standing actually works. Restorative entries appear as a credit and give minutes back.',
+    what: 'Everything charged against today, largest first. Logged activities are charged by how long they lasted and how heavy that kind of thing is for this population. Minutes above your own exertion line are charged too, but time inside an activity you logged is only counted once. Upright time is charged lightly per minute and heavily per day, which is how standing actually works. Restorative entries appear as a credit and give minutes back.',
     why: 'Most pacing tools bill for heart rate alone, which misses standing in a queue, a hot shower, an argument and three hours of hard thinking. Those are what put this population on the floor, so they are billed here too. Seeing where the day went is also what makes the budget arguable, which it should be.',
   },
   why: {

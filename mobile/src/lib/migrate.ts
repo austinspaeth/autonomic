@@ -16,6 +16,7 @@ import { validExertionBpm } from './exertion';
 import { addDays, todayKey, uid } from './dates';
 import { MED_TYPES } from './registry';
 import { isPlausibleHpa, type PressureMap } from './pressure';
+import { dropMissingTypes } from './protocolTypes';
 import { resolveProtocol } from './scoring/day';
 import type {
   AppState,
@@ -230,6 +231,9 @@ function cleanLoad(v: unknown): DayLoad | undefined {
   const bands = Array.isArray(v.hrBands)
     ? v.hrBands.map((b) => n(b) ?? 0)
     : null;
+  const slots = Array.isArray(v.hrAboveSlots)
+    ? v.hrAboveSlots.filter(Array.isArray).map((s: unknown[]) => s.map((x) => n(x) ?? 0)).filter((s) => s.length > 1)
+    : null;
   const longest = isPlainObject(v.longestStretch)
     ? { startMin: n(v.longestStretch.startMin) ?? 0, endMin: n(v.longestStretch.endMin) ?? 0 }
     : null;
@@ -244,6 +248,7 @@ function cleanLoad(v: unknown): DayLoad | undefined {
     uprightByHour: byHour,
     hrAboveMin: n(v.hrAboveMin),
     hrBands: bands,
+    ...(slots ? { hrAboveSlots: slots } : {}),
     hrBelowMin: n(v.hrBelowMin),
     hrBelowByHour: hours(v.hrBelowByHour),
     hrCoverageMin: n(v.hrCoverageMin),
@@ -634,6 +639,11 @@ export function migrate(s: unknown): AppState {
     delete out.customTypes.activities.upperBody;
     delete out.customTypes.activities.lowerBody;
   }
+  // A requirement whose type was deleted has no row left in the editor to
+  // untick (lib/protocolTypes). `deleteType` drops it now; this repairs the
+  // journals that were already stuck. The history needs no edit: the current
+  // protocol is always a candidate for a past day, so this can only loosen.
+  if (out.settings.protocol) out.settings.protocol = dropMissingTypes(out.settings.protocol, out);
 
   const days = isPlainObject(src.days) ? (src.days as Record<string, unknown>) : {};
   // One-time reframing: historically a day stored the bedtime entered that

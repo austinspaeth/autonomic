@@ -67,6 +67,10 @@ export function hrBandEffort(bands: number[] | null | undefined): number | null 
   return bands.reduce((sum, min, i) => sum + min * hrBoostFor(HR_BAND_OFFSETS[i] ?? 0), 0);
 }
 
+/** Minutes per slot of `DayLoad.hrAboveSlots`. Fine enough to tell a walk from
+ *  the errand after it, coarse enough to be a few dozen numbers on a hard day. */
+export const HR_SLOT_MIN = 10;
+
 /**
  * Take `minutes` off a band set from the TOP down, and return what is left.
  *
@@ -381,6 +385,8 @@ export interface HrAboveResult {
   aboveMin: number;
   /** Minutes per HR_BAND_EDGES band. Sums to `aboveMin` up to rounding. */
   bands: number[];
+  /** The same minutes by when they fell: `[slot, ...minutes per band]`. */
+  slots: number[][];
   coverageMin: number;
   stretches: number;
   longest: Span | null;
@@ -409,6 +415,16 @@ export function hrMinutesAbove(
 
   let aboveMin = 0;
   const bands = HR_BAND_EDGES.map(() => 0);
+  const slots = new Map<number, number[]>();
+  const place = (fromMin: number, toMin: number, band: number) => {
+    for (let s = Math.floor(fromMin / HR_SLOT_MIN); s * HR_SLOT_MIN < toMin; s++) {
+      const len = Math.min(toMin, (s + 1) * HR_SLOT_MIN) - Math.max(fromMin, s * HR_SLOT_MIN);
+      if (len <= 0) continue;
+      const row = slots.get(s) ?? HR_BAND_EDGES.map(() => 0);
+      row[band] += len;
+      slots.set(s, row);
+    }
+  };
   let coverageMin = 0;
   let stretches = 0;
   let peak = 0;
@@ -461,7 +477,11 @@ export function hrMinutesAbove(
       // which for a crossing is the midpoint between the line and the peak
       // end, never the midpoint of an interval half of which sat below it.
       const hi = Math.max(a, b);
-      bands[hrBandOf((frac === 1 ? (a + b) / 2 : (lineBpm + hi) / 2) - lineBpm)] += charged;
+      const band = hrBandOf((frac === 1 ? (a + b) / 2 : (lineBpm + hi) / 2) - lineBpm);
+      bands[band] += charged;
+      // The above part of a rise is the interval's end, of a fall its start.
+      const from = a > lineBpm ? pts[i - 1].t / 60 : pts[i].t / 60 - charged;
+      place(from, from + charged, band);
       // A run opens and closes at the CROSSING, not at the samples either
       // side, so the longest stretch is not padded by the approach to it. The
       // above part of an entry sits at the interval's end and of an exit at
@@ -477,6 +497,10 @@ export function hrMinutesAbove(
   return {
     aboveMin: Math.round(aboveMin),
     bands: bands.map((m) => Math.round(m)),
+    slots: [...slots.entries()]
+      .sort((x, y) => x[0] - y[0])
+      .map(([s, row]) => [s, ...row.map((m) => Math.round(m * 10) / 10)])
+      .filter((row) => row.slice(1).some((m) => m > 0)),
     coverageMin: Math.round(coverageMin),
     stretches,
     longest,
@@ -734,6 +758,110 @@ function activityParts(day: DayRecord | undefined, types: Record<string, TypeDef
   return out;
 }
 
+/** Minutes of the passive record that fell in one stretch of the clock and
+ *  have not yet been claimed by a logged activity. */
+interface Pool {
+  startMin: number;
+  endMin: number;
+  left: number[];
+}
+
+/** Claim up to `want` minutes of one band from a pool, bounded by the time the
+ *  activity and the pool actually share. */
+function claim(pool: Pool, band: number, win: Span, want: number): number {
+  const shared = Math.min(pool.endMin, win.endMin) - Math.max(pool.startMin, win.startMin);
+  const take = Math.max(0, Math.min(pool.left[band], shared, want));
+  pool.left[band] -= take;
+  return take;
+}
+
+/** Where the charged upright minutes fell: exact spans when the day kept them
+ *  all, else the hourly totals. */
+function uprightPools(load: DayLoad): Pool[] {
+  const up = uprightMinutes(load);
+  if (!up) return [];
+  const spans = load.uprightSpans;
+  if (up.source !== 'stand' && spans && spans.length < UPRIGHT_SPANS_MAX) {
+    const of = (kind: 'walk' | 'still', cap: number) => mergeSpans(spans.filter((s) => s.kind === kind), cap);
+    return [...of('walk', MAX_SPAN_MIN), ...(up.source === 'walk+still' ? of('still', Infinity) : [])]
+      .map((s) => ({ ...s, left: [s.endMin - s.startMin] }));
+  }
+  const hours = uprightHours(load);
+  if (!hours) return [];
+  return new Array(HOURS).fill(0).map((_, h) => ({
+    startMin: h * 60,
+    endMin: (h + 1) * 60,
+    left: [(hours.walk?.[h] || 0) + (hours.still?.[h] || 0) + (hours.stand?.[h] || 0)],
+  }));
+}
+
+/** Types whose own minutes come off the upright row whole (`Parts.walkedMin`). */
+const ON_FOOT = new Set(['walk', 'run', 'hike']);
+
+/**
+ * The passive minutes that are a logged activity seen a second time.
+ *
+ * A walk logged after the fact is already in the day twice over: the watch
+ * counted the heart rate it raised and the minutes upright, and then the entry
+ * charged the same half hour again. `hrCoveredMin` caught that only for an
+ * entry carrying an AVERAGE heart rate above the line, which an imported
+ * workout has and a hand-logged one usually does not (errands and every
+ * user-created activity ask for min and max alone), so the people logging
+ * most carefully were the ones charged double.
+ *
+ * So each minute is charged ONCE, at the dearer of the two prices: an activity
+ * absorbs passive effort from its own window up to its own cost, and whatever
+ * the heart did beyond that stays on the heart-rate row. That bound matters as
+ * much as the fix does. A light walk at 130 bpm is priced by its type alone
+ * when no average was entered, and letting it erase the heart-rate minutes
+ * outright would mean writing the walk down made a hard afternoon cheap.
+ *
+ * An entry whose average heart rate DID price it keeps the older rule for its
+ * heart-rate minutes (all of them, in `buildBurn`); here it only marks its
+ * window as spoken for, so a second entry over the same time cannot claim it.
+ * Needs a time on the entry and the slots on the day; without either nothing
+ * is claimed, which is what every day did before.
+ */
+function loggedOverlap(
+  day: DayRecord | undefined, types: Record<string, TypeDef>, lineBpm: number | null,
+): { bands: number[]; uprightMin: number } {
+  const out = { bands: HR_BAND_EDGES.map(() => 0), uprightMin: 0 };
+  const load = day?.load;
+  if (!load || !day?.activities?.length) return out;
+  const upright = uprightPools(load);
+  const hr: Pool[] = (load.hrAboveSlots || []).map(([slot, ...mins]) => ({
+    startMin: slot * HR_SLOT_MIN, endMin: (slot + 1) * HR_SLOT_MIN, left: HR_BAND_EDGES.map((_, i) => mins[i] || 0),
+  }));
+
+  day.activities
+    .map((a) => ({ a, c: entryCost(a, types[a.type], lineBpm) }))
+    .filter(({ c }) => !c.credit)
+    // Heart-rate-priced entries first: their window is spoken for in full.
+    .sort((x, y) => Number(y.c.hrBoost > 1) - Number(x.c.hrBoost > 1))
+    .forEach(({ a, c }) => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(a.time ?? '').trim());
+      if (!m) return;
+      const startMin = Number(m[1]) * 60 + Number(m[2]);
+      const win = { startMin, endMin: startMin + c.minutes };
+
+      let up = 0;
+      upright.forEach((p) => { up += claim(p, 0, win, c.minutes - up); });
+      if (!ON_FOOT.has(a.type)) out.uprightMin += up;
+
+      const priced = c.hrBoost > 1;
+      let room = priced ? Infinity : Math.max(0, c.effortMin - up * UPRIGHT_PER_MIN);
+      for (let b = HR_BAND_EDGES.length - 1; b >= 0; b--) {
+        const price = hrBoostFor(HR_BAND_OFFSETS[b]) * HR_PER_MIN;
+        hr.forEach((p) => {
+          const took = claim(p, b, win, room / price);
+          room -= took * price;
+          if (!priced) out.bands[b] += took;
+        });
+      }
+    });
+  return out;
+}
+
 /** The upright minutes and where they came from, best source first. */
 export function uprightMinutes(load: DayLoad | undefined | null): { min: number; source: 'stand' | 'walk+still' | 'walk' } | null {
   if (!load) return null;
@@ -842,6 +970,7 @@ export function buildBurn(input: BurnInput): Burn {
   const { day, types, lineBpm, multiplier, past } = input;
   const load = day?.load;
   const parts = activityParts(day, types, lineBpm);
+  const overlap = loggedOverlap(day, types, lineBpm);
   const rows: SpendRow[] = [];
 
   /* --- heart rate above the line --- */
@@ -851,7 +980,11 @@ export function buildBurn(input: BurnInput): Burn {
   const hrTrusted = load?.hrAboveMin != null && (load.hrCoverageMin || 0) >= HR_COUNT_MIN_COVERAGE;
   if (hrTrusted && load) {
     // Minutes a logged workout already paid for are not charged twice.
-    const bands = load.hrBands && load.hrBands.length ? hrBandsLess(load.hrBands, parts.hrCoveredMin) : null;
+    const bands = load.hrBands && load.hrBands.length
+      // The time-matched minutes come off their own bands BEFORE the older
+      // rule takes the rest off the top.
+      ? hrBandsLess(load.hrBands.map((m, i) => Math.max(0, m - (overlap.bands[i] || 0))), parts.hrCoveredMin)
+      : null;
     const net = bands
       ? bands.reduce((a, b) => a + b, 0)
       : Math.max(0, (load.hrAboveMin || 0) - parts.hrCoveredMin);
@@ -891,8 +1024,9 @@ export function buildBurn(input: BurnInput): Burn {
   let uprightEffort = 0;
   const up = uprightMinutes(load);
   if (up && up.min > 0) {
-    // Logged walks are already charged as activities.
-    const net = Math.max(0, up.min - parts.walkedMin);
+    // Logged walks are already charged as activities, and so is any other
+    // activity's own time on its feet.
+    const net = Math.max(0, up.min - parts.walkedMin - overlap.uprightMin);
     const detail =
       up.source === 'stand' ? `${hm(net)} standing or walking`
         : up.source === 'walk+still' ? `${hm(net)} walking or standing, estimated`
