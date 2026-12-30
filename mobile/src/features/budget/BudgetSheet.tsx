@@ -533,15 +533,18 @@ function WhyCard({ dk, budget }: { dk: string; budget: BudgetView }) {
       {budget.envelope.inputs.map((i) => (
         <CardRow key={i.id} bg={p.bg} tall>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flex: 1, minWidth: 0 }}>
+            {/* Wraps: on a narrow phone or at a larger text size the comparison
+                drops to its own line. Squeezed onto one, the label ran
+                underneath it. */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 10, rowGap: 3, marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1, maxWidth: '100%' }}>
                 {i.value ? (
                   <>
                     <Text style={{ fontFamily: fonts.numHeavy, fontSize: 16, color: p.text, fontVariant: ['tabular-nums'] }}>{i.value}</Text>
                     {i.unit ? <Text style={{ fontSize: 11, color: p.textDim }}>{i.unit}</Text> : null}
                   </>
                 ) : null}
-                <Text style={{ fontSize: 13, color: hexA(p.text, 0.72) }} numberOfLines={1}>{i.label}</Text>
+                <Text style={{ flexShrink: 1, fontSize: 13, color: hexA(p.text, 0.72) }} numberOfLines={2}>{i.label}</Text>
               </View>
               {/* The grade ladder the rest of the app uses, so a reading that
                   is poor here is the same colour it is on the Outlook tiles.

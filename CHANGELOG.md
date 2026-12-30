@@ -9,6 +9,11 @@ crosses to a new `x.x` (a unit test fails if the shipping minor has no entry).
 
 ## Unreleased
 
+- **The pacing sheet's reading rows no longer print one text over another** (reported by a
+  user on an iPhone 12). In "What makes up your budget" the label could not shrink and ran
+  underneath "5 below your usual" on a narrow phone or at a larger text size. The
+  comparison now drops to its own line when the two do not fit. **JS only**.
+
 - **Any HRV reading can be switched between Baseline and Training** in its edit form. The
   "Kind of reading" control only appeared on Apple Watch and Garmin readings, so a strap,
   camera or hand-entered one started under the wrong kind could only be deleted.
