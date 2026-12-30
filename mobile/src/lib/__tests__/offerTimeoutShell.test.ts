@@ -15,7 +15,7 @@ const fetchMock = jest.fn(async () => ({ ok: true, status: 204, json: async () =
 jest.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   AppState: { addEventListener: () => ({ remove() {} }) },
-}));
+}), { virtual: true });
 jest.mock('react-native-mmkv', () => ({
   MMKV: class {
     getString(k: string) { return kv.get(k); }
@@ -24,7 +24,7 @@ jest.mock('react-native-mmkv', () => ({
     remove(k: string) { kv.delete(k); }
     contains(k: string) { return kv.has(k); }
   },
-}));
+}), { virtual: true });
 jest.mock('expo-constants', () => ({ default: { expoConfig: { version: '2.2.0' } } }), { virtual: true });
 jest.mock('../../store/errorReport', () => ({ reportFault: () => undefined }));
 jest.mock('../../store/tier', () => ({ getTier: () => 'free' }));
