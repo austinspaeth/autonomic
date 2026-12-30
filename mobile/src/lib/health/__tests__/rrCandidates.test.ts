@@ -3,7 +3,7 @@
  * session window auto-sync; everything else found in the day becomes a manual
  * pick on the waiting card.
  */
-import { dayStartMs, isPickable, partitionCandidates, pickSessionCandidate, rrSeconds } from '../rrCandidates';
+import { dayStartMs, isPickable, partitionCandidates, pickSessionCandidate, reachesSession, rrSeconds } from '../rrCandidates';
 
 const MIN = 60000;
 const c = (startMs: number, endMs: number) => ({ startMs, endMs });
@@ -116,6 +116,16 @@ describe('pickSessionCandidate', () => {
     const four = cand('four', 101, 4);
     const five = cand('five', 101, 5);
     expect(pickSessionCandidate([four, five], from, to)!.endMs).toBe(five.endMs);
+  });
+});
+
+describe('reachesSession', () => {
+  const start = 103 * MIN;
+  it('refuses the baseline that ended just before this session, inside the grace', () => {
+    expect(reachesSession(c(97 * MIN, 102 * MIN), start)).toBe(false);
+  });
+  it('accepts a session the watch started ahead of the phone', () => {
+    expect(reachesSession(c(101 * MIN, 106 * MIN), start)).toBe(true);
   });
 });
 

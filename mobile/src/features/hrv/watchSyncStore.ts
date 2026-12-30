@@ -19,8 +19,12 @@
 import { health } from '../../lib/health';
 import { requestEcgAuth } from '../../lib/health/ecg';
 import { ecgNative } from '../../../modules/ecg-health';
-import { dayStartMs, isPickable, partitionCandidates, pickSessionCandidate, type RrCandidate } from '../../lib/health/rrCandidates';
+import { dayStartMs, isPickable, partitionCandidates, pickSessionCandidate, reachesSession, type RrCandidate } from '../../lib/health/rrCandidates';
 import { findRrCandidates } from '../../lib/health/rrSearch';
+import { filedFromSample } from '../../lib/health/updateSet';
+import { kindUndecided } from '../../lib/hrvKind';
+import { keyOf, pad } from '../../lib/dates';
+import { getState } from '../../store/store';
 import type { SessionConfig } from './Session';
 
 export type WatchCandidate = RrCandidate;
@@ -35,7 +39,8 @@ const SETTLE_TICKS = 2;
 // A reading counts if it overlaps the session window stretched by 3 minutes on
 // each side: the watch clock can drift, hand-off takes a moment, and a Breathe
 // session started just before or after the in-app reading is clearly the one
-// the wearer means.
+// the wearer means. A reading that was over before the session began is not
+// (`reachesSession`): that is the baseline taken just before a training reading.
 const GRACE_MS = 3 * 60000;
 
 export type WatchSyncStatus = 'idle' | 'syncing' | 'noauth' | 'unavailable' | 'found';
@@ -81,6 +86,16 @@ export function stopWatchSync() {
 export const minimizeWatchSync = () => set({ minimized: true });
 export const restoreWatchSync = () => set({ minimized: false });
 
+/** The journal already holds this sample under a kind somebody chose. Offering
+ *  it as a manual pick would rewrite that reading as this session's kind. */
+function alreadyFiled(c: WatchCandidate): boolean {
+  const d = new Date(c.startMs);
+  const entry = filedFromSample(
+    getState().days[keyOf(d)], 'reading', c.key, 'hrv', `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  );
+  return !!entry && !kindUndecided(entry);
+}
+
 const keysOf = (cands: WatchCandidate[]) => cands.map((c) => c.key).join('|');
 
 export function startWatchSync({ windowStartMs, windowEndMs, config }: {
@@ -116,15 +131,17 @@ export function startWatchSync({ windowStartMs, windowEndMs, config }: {
       // error) for unauthorized reads, so querying both sources is always safe.
       const all = await findRrCandidates({ fromMs: dayStartMs(windowStartMs), toMs: Date.now() });
       if (!live() || state.status !== 'syncing') return;
-      const { inWindow, outside } = partitionCandidates(all, fromMs, toMs);
+      const mine = all.filter((c) => reachesSession(c, windowStartMs));
+      const earlier = all.filter((c) => !reachesSession(c, windowStartMs));
+      const { inWindow, outside } = partitionCandidates(mine, fromMs, toMs);
       // The manual-pick list only offers readings worth evaluating: real
       // beat-to-beat data, at least 4 minutes long (MIN_PICK_MS).
-      const nearby = outside.filter(isPickable);
+      const nearby = [...outside, ...earlier].filter((c) => isPickable(c) && !alreadyFiled(c));
       // The same floor decides an AUTO-sync. A short in-window sample is not
       // the session; it is something the watch happened to record nearby, and
       // taking it would silently score the day off a reading that resolves no
       // frequency domain at all. Keep waiting instead.
-      const best = pickSessionCandidate(all, fromMs, toMs);
+      const best = pickSessionCandidate(mine, fromMs, toMs);
       if (best) {
         if (settle > 0) { settle -= 1; }
         else {

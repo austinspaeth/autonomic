@@ -18,7 +18,7 @@ import { useToast } from '../components/Toast';
 import { usePalette } from '../theme';
 import { entryFields, isDivider, READING_TYPES, readingLabel } from '../lib/registry';
 import { applyFormFields, saveBlocker } from '../lib/entryFormSave';
-import { isWristHrv, kindOf, kindUndecided, withKind, type HrvKind } from '../lib/hrvKind';
+import { isHrv, kindOf, kindUndecided, withKind, type HrvKind } from '../lib/hrvKind';
 import { computeScores, profileCtx } from '../lib/scoring';
 import { health, healthAppName } from '../lib/health';
 import { deleteEntry, getState, storeWaveform, upsertEntry } from '../store/store';
@@ -67,12 +67,12 @@ export function EntryForm({ typeMap, arrKey, dk, type, existing, prefill = null,
   // dead button. Any edit clears it, since the form it described has changed.
   const [blocked, setBlocked] = useState<string | null>(null);
   const set = (k: string, v: string | boolean) => { setBlocked(null); setField(k, v); };
-  // A wrist reading's kind is the wearer's answer, not something the phone
-  // chose before it began, so its form can change it. Undecided shows neither
-  // segment chosen, and saving without touching it leaves it undecided.
-  const wrist = arrKey === 'readings' && !!existing && isWristHrv(existing);
+  // Any saved HRV reading can be switched between baseline and training,
+  // whatever took it. An undecided one (a wrist reading nobody has named)
+  // shows neither segment chosen, and saving without touching it leaves it so.
+  const hrv = arrKey === 'readings' && !!existing && isHrv(existing);
   const [kind, setKind] = useState<HrvKind | null>(null);
-  const shownKind: HrvKind | '' = kind ?? (existing && wrist && !kindUndecided(existing) ? kindOf(existing) : '');
+  const shownKind: HrvKind | '' = kind ?? (existing && hrv && !kindUndecided(existing) ? kindOf(existing) : '');
   // A custom type keeps the spelling its owner gave it ("Vitamin C").
   useDeleteButton(controls, existing ? {
     title: `Delete this ${def.userDefined ? def.label : def.label.toLowerCase()}?`,
@@ -89,7 +89,7 @@ export function EntryForm({ typeMap, arrKey, dk, type, existing, prefill = null,
       const rise = String(r.sustainedDelta ?? '').trim();
       r.metThreshold = metThresholdFor(rise === '' ? null : Number(rise), ageFromBirthday(getState().profile.birthday));
     }
-    if (wrist && kind) r = withKind(r, kind);
+    if (hrv && kind) r = withKind(r, kind);
     r.scores = computeScores(r, scoreCtx());
     // A prefill may carry inline waveform arrays (an imported workout's HR
     // trace) — those go to the sidecar, never into the journal blob.
@@ -117,9 +117,9 @@ export function EntryForm({ typeMap, arrKey, dk, type, existing, prefill = null,
   return (
     <View>
       <Text style={{ fontSize: 21, fontWeight: '700', color: p.text, marginBottom: 16 }}>
-        {(existing ? 'Edit ' : '') + (wrist ? (kind ? READING_TYPES[withKind(existing!, kind).type].label : readingLabel(existing!)) : def.label)}
+        {(existing ? 'Edit ' : '') + (hrv ? (kind ? READING_TYPES[withKind(existing!, kind).type].label : readingLabel(existing!)) : def.label)}
       </Text>
-      {wrist ? (
+      {hrv ? (
         <View style={{ marginBottom: 16 }}>
           <FieldLabel>Kind of reading</FieldLabel>
           <Segmented
