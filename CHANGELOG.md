@@ -9,6 +9,19 @@ crosses to a new `x.x` (a unit test fails if the shipping minor has no entry).
 
 ## Unreleased
 
+- **A training reading taken right after the baseline came back as the baseline** (Apple
+  Watch; reported by a user Dec 30). The watch-sync card accepts a sample up to three
+  minutes before the session, so a baseline that had just ended qualified, and it was
+  already in Apple Health while the training series was still on the watch. The card
+  showed the baseline's numbers as the training result and, since the sample's key
+  matched, rewrote the baseline entry as Training; the real training reading then arrived
+  through the Health import and was labelled Training too. A sample that was over before
+  the session began is now never taken automatically (`reachesSession`), and one already
+  filed under a chosen kind is not offered in "Found in Apple Health today" either. The
+  quiet import had the same gap: `claimWatchIntent` now takes the sample's end and
+  refuses one that ended before the session. Entries already mislabelled are not
+  repaired. **JS only**, so it can go out as an OTA update.
+
 - **A medication logged without a dose could not be edited** (reported by a trial user
   Nov 21 and again Dec 4). Changing only its Time or Notes and tapping Save did nothing
   visible: `EntryForm.save` refused any form whose number fields were all empty, Amount

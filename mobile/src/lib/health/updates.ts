@@ -176,7 +176,11 @@ export function importUpdates(set: HealthUpdateSet, selected: Set<string> | null
     // A watch reading has no kind of its own: the session the phone started
     // for it says (`claimWatchIntent`), and otherwise its card asks.
     if (r.type === 'hrv' && r.rr && source === 'watch') {
-      const intent = r.startMs != null ? claimWatchIntent(r.startMs) : null;
+      const intent = r.startMs != null ? claimWatchIntent(
+        r.startMs,
+        // Beats plus the time lost at each seam: when the sample ended.
+        r.startMs + [...r.rr, ...(r.seamGapsMs ?? [])].reduce((t, v) => t + v, 0),
+      ) : null;
       entry = intent ? applyIntent(entry, intent) : { ...entry, kindOpen: true };
     }
     if (r.rr) storeWaveform(entry.id, rrWaveform({ ...r, rr: r.rr }));

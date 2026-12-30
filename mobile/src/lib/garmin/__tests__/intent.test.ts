@@ -1,6 +1,7 @@
 import {
   applyIntent, armGarminIntent, claimGarminIntent, intentMatches, INTENT_WINDOW_MS,
   resetGarminIntent, type GarminIntent,
+  armWatchIntent, claimWatchIntent,
 } from '../intent';
 import { mapHrvPayload } from '../../watch/payload';
 import type { Entry } from '../../types';
@@ -58,5 +59,15 @@ describe('Garmin reading intent', () => {
     });
     expect(mapped).not.toBeNull();
     expect(intentMatches(mapped!.entry, training)).toBe(true);
+  });
+});
+
+describe('Apple Watch reading intent', () => {
+  const FIVE = 5 * 60_000;
+  it('leaves the baseline taken just before a training session alone', () => {
+    armWatchIntent(training);
+    expect(claimWatchIntent(ARMED - FIVE - 60_000, ARMED - 60_000)).toBeNull();
+    // Still there for the training reading itself, watch slightly ahead.
+    expect(claimWatchIntent(ARMED - 20_000, ARMED - 20_000 + FIVE)).toEqual(training);
   });
 });

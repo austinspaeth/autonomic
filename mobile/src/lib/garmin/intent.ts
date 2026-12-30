@@ -89,10 +89,13 @@ export function claimGarminIntent(entry: Entry): GarminIntent | null {
 /** An Apple Watch session the phone started (`beginCollection`). */
 export function armWatchIntent(intent: GarminIntent) { pendingWatch = intent; }
 
-/** The watch session's intent, consumed, when a Health sample that began at
- *  `startMs` is the reading it was for. */
-export function claimWatchIntent(startMs: number): GarminIntent | null {
+/** The watch session's intent, consumed, when a Health sample that ran from
+ *  `startMs` to `endMs` is the reading it was for. A sample that was over before
+ *  the session began never is: it is the reading taken before it, and claiming
+ *  here would file a baseline as the training reading that followed. */
+export function claimWatchIntent(startMs: number, endMs: number): GarminIntent | null {
   if (!pendingWatch || !(Math.abs(startMs - pendingWatch.armedAtMs) <= INTENT_WINDOW_MS)) return null;
+  if (endMs <= pendingWatch.armedAtMs) return null;
   const hit = pendingWatch;
   pendingWatch = null;
   return hit;

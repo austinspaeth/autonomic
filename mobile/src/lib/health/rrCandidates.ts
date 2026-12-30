@@ -56,6 +56,19 @@ export function partitionCandidates<T extends { startMs: number; endMs: number }
   return { inWindow, outside };
 }
 
+/**
+ * Could `c` be the session that began at `sessionStartMs`? Not if it was
+ * already over by then.
+ *
+ * The grace before the window is for a watch session started a little ahead of
+ * the phone's, which is still running when the phone starts. It also reaches
+ * the reading taken just BEFORE this one: a baseline that ended a minute before
+ * a training session overlapped the grace, was already in Apple Health while
+ * the training series was still on the watch, and so was shown as the training
+ * result and written over the baseline.
+ */
+export const reachesSession = (c: { endMs: number }, sessionStartMs: number) => c.endMs > sessionStartMs;
+
 /** Milliseconds of `c` that fall inside [fromMs, toMs]. */
 export const overlapMs = (c: { startMs: number; endMs: number }, fromMs: number, toMs: number) =>
   Math.max(0, Math.min(c.endMs, toMs) - Math.max(c.startMs, fromMs));
