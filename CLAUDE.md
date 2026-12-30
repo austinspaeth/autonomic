@@ -3404,6 +3404,9 @@ old web app so old `export.json` files import directly.
   `state.hiddenTypes`, only while unused — `typeInUse` guards). Custom defs are
   pure JSON (no summary/detail functions) so they survive export/import. UI code
   must resolve types through `typesFor(state, kind)`, never the raw registry maps.
+  Deleting a type also drops it from the clean-day protocol
+  (`lib/protocolTypes.ts`, run by `deleteType` and by `migrate`), because the
+  protocol editor lists only types that exist.
 - **The welcome wizard is three steps: Before you begin → Connect your data →
   Take your first HRV reading.** The first folds the disclaimer and the privacy
   promise into one scrolling view and carries NO acknowledge checkbox — the

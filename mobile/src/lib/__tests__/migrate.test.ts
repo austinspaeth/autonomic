@@ -226,7 +226,7 @@ describe('migrate: top-level sections', () => {
     const valid = {
       triggers: { enabled: true, types: [] },
       water: { enabled: true, liters: 2 },
-      meds: { enabled: false, types: ['ldn'] },
+      meds: { enabled: false, types: ['coq10'] },
       activities: { enabled: false, types: [] },
       sleep: { enabled: true, hours: 7.5 },
     };

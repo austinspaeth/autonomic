@@ -9,6 +9,8 @@
  */
 import type { TypeDef } from './types';
 import type { LoadWeight } from './budget/load';
+import { dropMissingTypes } from './protocolTypes';
+import { applyProtocolChange, resolveProtocol } from './scoring/day';
 import { getState, save } from '../store/store';
 import { BUILTIN, CUSTOM_FIELDS, CUSTOM_ICON, slugify, typesFor, type TypeKind } from './typeResolve';
 
@@ -73,7 +75,8 @@ export function editType(kind: TypeKind, key: string, name: string, opts?: { dos
 /** Delete a type (custom → removed; built-in → hidden). Caller checks typeInUse.
  *  An edited built-in has both a same-key override and a built-in behind it, so
  *  drop the override *and* hide the built-in — otherwise the override would keep
- *  the row visible past the hide. */
+ *  the row visible past the hide. A protocol requirement for it goes too: the
+ *  editor only lists types that exist, so it could never be unticked after. */
 export function deleteType(kind: TypeKind, key: string) {
   const state = getState();
   if (state.customTypes?.[kind]?.[key]) {
@@ -86,5 +89,8 @@ export function deleteType(kind: TypeKind, key: string) {
     const list = state.hiddenTypes?.[kind] || [];
     if (!list.includes(key)) state.hiddenTypes = { ...(state.hiddenTypes || {}), [kind]: [...list, key] };
   }
+  const protocol = resolveProtocol(state.settings.protocol);
+  const next = dropMissingTypes(protocol, state);
+  if (next !== protocol) applyProtocolChange(state.settings, next);
   save();
 }

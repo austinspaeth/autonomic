@@ -1,4 +1,4 @@
-jest.mock('react-native-mmkv', () => ({ MMKV: class { getString() { return undefined; } set() {} delete() {} getBoolean() { return undefined; } } }));
+jest.mock('react-native-mmkv', () => ({ MMKV: class { getString() { return undefined; } set() {} delete() {} getBoolean() { return undefined; } } }), { virtual: true });
 
 /* eslint-disable import/first -- the mock above must be registered first */
 import { versionStep } from '../storeMemory';

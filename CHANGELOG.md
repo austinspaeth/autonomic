@@ -9,6 +9,12 @@ crosses to a new `x.x` (a unit test fails if the shipping minor has no entry).
 
 ## Unreleased
 
+- **A deleted medication stayed on the clean-day protocol** (reported by a user
+  Dec 30: sodium, deleted after moving to the salt tracker). `deleteType` left the key in the protocol, and the
+  editor lists only types that exist, so the requirement could not be unticked and failed
+  every day. Deleting a type now drops it from the protocol (`lib/protocolTypes.ts`, pure
+  + tested), and `migrate` repairs journals already stuck, on load. **JS only**.
+
 - **Any HRV reading can be switched between Baseline and Training** in its edit form. The
   "Kind of reading" control only appeared on Apple Watch and Garmin readings, so a strap,
   camera or hand-entered one started under the wrong kind could only be deleted.
