@@ -9,6 +9,13 @@ crosses to a new `x.x` (a unit test fails if the shipping minor has no entry).
 
 ## Unreleased
 
+- **Any HRV reading can be switched between Baseline and Training** in its edit form. The
+  "Kind of reading" control only appeared on Apple Watch and Garmin readings, so a strap,
+  camera or hand-entered one started under the wrong kind could only be deleted.
+  `withKind` now carries the average heart rate across, since the two types keep it under
+  different keys (`avgHr` / `hr`) and a hand-entered reading holds only its own. The
+  question on the card is still asked only of undecided wrist readings. **JS only**.
+
 - **A training reading taken right after the baseline came back as the baseline** (Apple
   Watch; reported by a user Dec 30). The watch-sync card accepts a sample up to three
   minutes before the session, so a baseline that had just ended qualified, and it was

@@ -21,10 +21,16 @@ export type HrvKind = 'baseline' | 'training';
 
 const typeOf = (k: HrvKind) => (k === 'training' ? 'breathHrv' : 'hrv');
 
-/** A reading from a watch: the only readings whose kind may be switched after
- *  the fact, since everything else was chosen on the phone before it began. */
-export function isWristHrv(r: Entry): boolean {
-  return (r.type === 'hrv' || r.type === 'breathHrv') && (r.source === 'watch' || r.source === 'garmin');
+/** An HRV reading of either kind, from any source. All of them can be switched
+ *  in the edit form: a kind chosen on the phone can be chosen wrong too, and
+ *  deleting the reading used to be the only way out of that. */
+export function isHrv(r: Entry): boolean {
+  return r.type === 'hrv' || r.type === 'breathHrv';
+}
+
+/** A reading from a watch: the only readings that can arrive undecided. */
+function isWristHrv(r: Entry): boolean {
+  return isHrv(r) && (r.source === 'watch' || r.source === 'garmin');
 }
 
 /**
@@ -46,11 +52,20 @@ export function kindOf(r: Entry): HrvKind {
   return r.type === 'breathHrv' ? 'training' : 'baseline';
 }
 
+/** Where each type keeps its average heart rate. */
+const hrKeyOf = (type: string) => (type === 'breathHrv' ? 'hr' : 'avgHr');
+
 /** The entry as the wearer described it. Only the label and its grading move:
- *  the beats, and every metric computed from them, are the same either way
- *  (`computeHrv` writes both `hr` and `avgHr`, which is what the two read). */
+ *  the beats, and every metric computed from them, are the same either way.
+ *  The average heart rate is carried across, because the two types keep it
+ *  under different keys: a capture writes both, but a hand-entered reading has
+ *  only its own, and one whose heart rate was corrected has a stale other. */
 export function withKind(r: Entry, kind: HrvKind): Entry {
-  return { ...r, type: typeOf(kind), kindOpen: false };
+  const type = typeOf(kind);
+  const out: Entry = { ...r, type, kindOpen: false };
+  const from = hrKeyOf(r.type); const to = hrKeyOf(type);
+  if (from !== to && r[from] !== undefined) out[to] = r[from];
+  return out;
 }
 
 /** The name of an undecided wrist reading, or null when the registry's own

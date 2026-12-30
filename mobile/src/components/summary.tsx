@@ -563,7 +563,8 @@ function HrvSummaryBody({ r, days, ctx, type, afterGrade }: SummaryProps & { typ
   const total = [vlf, lf, hf].some((v) => v != null) ? [vlf, lf, hf].reduce((a, b) => a! + (b || 0), 0)! : null;
   const lfhf = lf != null && hf ? lf / hf : null;
   const lfhfEx = (rr2: Entry) => { const a = parseFloat(rr2.lowPower as string), b = parseFloat(rr2.highPower as string); return !isNaN(a) && !isNaN(b) && b !== 0 ? a / b : null; };
-  const e = expectedHf(r.style);
+  // A training reading switched to baseline keeps its style; it no longer applies.
+  const e = type === 'breathHrv' ? expectedHf(r.style) : null;
   // Each metricHistory scans (and per-day sorts) the whole journal; cache while
   // the sheet re-renders without a data change.
   const upto = useViewedReading();
