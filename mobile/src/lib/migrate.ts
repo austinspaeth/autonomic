@@ -231,9 +231,6 @@ function cleanLoad(v: unknown): DayLoad | undefined {
   const bands = Array.isArray(v.hrBands)
     ? v.hrBands.map((b) => n(b) ?? 0)
     : null;
-  const slots = Array.isArray(v.hrAboveSlots)
-    ? v.hrAboveSlots.filter(Array.isArray).map((s: unknown[]) => s.map((x) => n(x) ?? 0)).filter((s) => s.length > 1)
-    : null;
   const longest = isPlainObject(v.longestStretch)
     ? { startMin: n(v.longestStretch.startMin) ?? 0, endMin: n(v.longestStretch.endMin) ?? 0 }
     : null;
@@ -248,7 +245,6 @@ function cleanLoad(v: unknown): DayLoad | undefined {
     uprightByHour: byHour,
     hrAboveMin: n(v.hrAboveMin),
     hrBands: bands,
-    ...(slots ? { hrAboveSlots: slots } : {}),
     hrBelowMin: n(v.hrBelowMin),
     hrBelowByHour: hours(v.hrBelowByHour),
     hrCoverageMin: n(v.hrCoverageMin),

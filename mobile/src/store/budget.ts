@@ -191,7 +191,6 @@ export async function refreshDayLoad(
           : null,
         hrAboveMin: above ? above.aboveMin : null,
         hrBands: above ? above.bands : null,
-        hrAboveSlots: above ? above.slots : null,
         hrBelowMin: settled,
         hrBelowByHour: hrMinutesBelowByHour(read.hr, restLine, excluded),
         hrCoverageMin: above ? above.coverageMin : null,
@@ -508,14 +507,8 @@ export function repriceStoredDays(dk: string = todayKey()): void {
       // A lossy curve still carries its SPACING, which is all the cadence is,
       // and a curve pinned at the cap is itself evidence the day was sampled
       // finely. That is enough for ./baseline to tell the instruments apart.
-      // It keeps its peaks where they fell too, which is enough to say WHEN the
-      // stored minutes happened; how many there were stays as stored.
       if (action === 'stamp') {
-        todo.push({ k, next: {
-          hrSampleGapMin: load.hrSampleGapMin ?? typicalGapMin(curve),
-          hrAboveSlots: hrMinutesAbove(curve, load.lineBpm)?.slots ?? null,
-          pricedVersion: PRICE_VERSION,
-        } });
+        todo.push({ k, next: { hrSampleGapMin: load.hrSampleGapMin ?? typicalGapMin(curve), pricedVersion: PRICE_VERSION } });
         continue;
       }
 
@@ -527,7 +520,6 @@ export function repriceStoredDays(dk: string = todayKey()): void {
         next: {
           hrAboveMin: above ? above.aboveMin : null,
           hrBands: above ? above.bands : null,
-          hrAboveSlots: above ? above.slots : null,
           hrCoverageMin: above ? above.coverageMin : null,
           hrStretches: above ? above.stretches : null,
           longestStretch: above?.longest ?? null,

@@ -321,12 +321,6 @@ export interface DayLoad {
    *  keeps. Null means UNKNOWN — a day read before bands existed, charged
    *  flat rather than guessed at; an empty array means "looked, nothing". */
   hrBands: number[] | null;
-  /** WHEN those minutes fell: `[slot, ...minutes per band]` for each
-   *  HR_SLOT_MIN slot of the day holding any (budget/burn.ts). It is what lets
-   *  an activity logged AFTER the read be recognised as the thing that raised
-   *  the heart rate, so the same minutes are not charged twice. Absent on a day
-   *  with no curve left to read it from. */
-  hrAboveSlots?: number[][] | null;
   /** Minutes the heart sat BELOW the user's own recovery line while awake.
    *  Genuine parasympathetic time, and the budget pays it back. */
   hrBelowMin: number | null;

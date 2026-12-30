@@ -9,22 +9,8 @@ crosses to a new `x.x` (a unit test fails if the shipping minor has no entry).
 
 ## Unreleased
 
-- **A logged activity was charged to the pacing budget twice** (reported by a user Dec 30:
-  a walk or cooking, logged with a time and a min and max heart rate over what the Apple
-  Watch had already recorded). `buildBurn` only took an activity's minutes off the
-  heart-rate row when the entry carried an AVERAGE heart rate above the exertion line,
-  and errands and every user-created activity have no average field; upright time came
-  off for walk, run and hike alone. The day now also stores WHEN its minutes above the
-  line fell (`DayLoad.hrAboveSlots`, ten-minute slots), and `loggedOverlap` matches each
-  activity to the watch's minutes by time of day. A minute is charged once, at the dearer
-  of the two prices, so logging something never doubles it and never makes a hard stretch
-  cheaper either. Entries with an average heart rate above the line keep the old
-  heart-rate rule. `PRICE_VERSION` 5 fills the slots in for the last 42 days from their
-  stored curves, so past double charges come off too. The match uses the entry's time as
-  its START, so one left at the time it was logged is not matched. **JS only**.
-
-- **A deleted medication stayed on the clean-day protocol** (same report: sodium, deleted
-  after moving to the salt tracker). `deleteType` left the key in the protocol, and the
+- **A deleted medication stayed on the clean-day protocol** (reported by a user
+  Dec 30: sodium, deleted after moving to the salt tracker). `deleteType` left the key in the protocol, and the
   editor lists only types that exist, so the requirement could not be unticked and failed
   every day. Deleting a type now drops it from the protocol (`lib/protocolTypes.ts`, pure
   + tested), and `migrate` repairs journals already stuck, on load. **JS only**.

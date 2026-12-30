@@ -57,15 +57,12 @@ export const CURVE_MAX = 400;
  * charged for nothing at all. Those days are re-read from their curves. 4 is
  * the cadence being read by TIME rather than by interval count
  * (./burn `cadenceByTimeMin`), so a dense burst — a workout, a strap reading —
- * can no longer collapse the tolerance and wipe out the rest of the day. 5 is
- * the minutes above the line also being stored by WHEN they fell
- * (`hrAboveSlots`), so a logged activity and the heart rate it raised are one
- * charge rather than two.
+ * can no longer collapse the tolerance and wipe out the rest of the day.
  *
  * BUMP THIS whenever a change to ./burn or ./upright would give a stored day a
  * different answer from the same curve, and the repair runs once more.
  */
-export const PRICE_VERSION = 5;
+export const PRICE_VERSION = 4;
 
 export type RepriceAction =
   /** Already priced under the current rules, or there is nothing to work from. */

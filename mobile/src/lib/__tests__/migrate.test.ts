@@ -397,7 +397,6 @@ describe('migrate: day load', () => {
     },
     hrAboveMin: 96,
     hrBands: [60, 30, 6],
-    hrAboveSlots: [[70, 8, 2, 0], [71, 4.5, 3, 1]],
     hrBelowMin: 210,
     hrBelowByHour: [0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 60, 60, 60, 0, 0, 0, 0, 0, 0, 0, 0],
     hrCoverageMin: 812,

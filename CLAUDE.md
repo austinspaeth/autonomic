@@ -2137,13 +2137,6 @@ old web app so old `export.json` files import directly.
   lives on the DAY rather than in the flags store, so an imported journal is
   re-priced too; **bump `PRICE_VERSION` whenever a change to `burn.ts` or
   `upright.ts` would give a stored day a different answer from the same curve.**
-  **A logged activity and the watch's record of it are ONE charge**
-  (`loggedOverlap` in `budget/burn.ts`): `DayLoad.hrAboveSlots` keeps WHEN the
-  minutes above the line fell, and each entry absorbs the heart-rate and upright
-  effort inside its own window (its time is the START) up to its own cost, so a
-  minute is charged at the dearer price, never both, and logging never makes a
-  hard stretch cheaper. An entry with an average HR above the line keeps the
-  older all-of-its-minutes rule (`hrCoveredMin`).
   **The ceiling is fitted only from COMPARABLE days.** Spend is a lower bound
   set by how much of the day the app saw, which is fine while every day is
   watched alike — the whole scale is then self-consistent and the bar fills at
